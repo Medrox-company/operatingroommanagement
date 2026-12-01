@@ -1,4 +1,8 @@
 'use client';
+// i18n-presentation-enabled
+import { t, tr } from '../../lib/i18n/translate';
+import { useAppLanguage } from '../../contexts/LanguageContext';
+
 
 import React, { useEffect, useId } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
@@ -22,7 +26,7 @@ import './mobile-cliniq.css';
 export const MobileScreen: React.FC<{ children: React.ReactNode; className?: string }> = ({
   children,
   className = '',
-}) => (
+}) => { useAppLanguage(); return (
   <div
     className={`mobile-ios-screen md:hidden h-full w-full overflow-y-auto hide-scrollbar ${className}`}
     style={{ paddingBottom: 'calc(6rem + env(safe-area-inset-bottom, 0px))' }}
@@ -31,10 +35,10 @@ export const MobileScreen: React.FC<{ children: React.ReactNode; className?: str
       className="flex flex-col gap-5 px-5"
       style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 18px)' }}
     >
-      {children}
+      {tr(children)}
     </div>
   </div>
-);
+); };
 
 /**
  * MobileHeader
@@ -50,27 +54,26 @@ export const MobileHeader: React.FC<{
   secondary?: React.ReactNode;
   embedded?: boolean;
   showDesignSelector?: boolean;
-}> = ({ title, right, description, secondary, embedded = false, showDesignSelector = true }) => (
+}> = ({ title, right, description, secondary, embedded = false }) => { useAppLanguage(); return (
   <header className={`mobile-ios-header ${embedded ? '' : 'mobile-module-header'}`}>
     <div className="mobile-heading-toolbar">
-      <h1>{title}</h1>
-      {(right || showDesignSelector) && (
+      <h1>{tr(title)}</h1>
+      {tr(right && (
         <div className="mobile-heading-actions">
-          {right}
-          {showDesignSelector && <MobileDesignSelector />}
+          {tr(right)}
         </div>
-      )}
+      ))}
     </div>
-    {(description || secondary) && (
+    {tr((description || secondary) && (
       <div className="mobile-heading-copy">
-        {description && <p className="mobile-heading-description">{description}</p>}
-        {secondary}
+        {tr(description && <p className="mobile-heading-description">{tr(description)}</p>)}
+        {tr(secondary)}
       </div>
-    )}
+    ))}
   </header>
-);
+); };
 
-// Kept as a no-op for existing headers; the accepted mobile design is now the only one.
+/** Retained for older imports; appearance selection is no longer exposed. */
 export const MobileDesignSelector: React.FC = () => null;
 
 export const MobileModuleHeader: React.FC<{
@@ -80,12 +83,12 @@ export const MobileModuleHeader: React.FC<{
   right?: React.ReactNode;
   children?: React.ReactNode;
   className?: string;
-}> = ({ kicker, title, right, children, className = '' }) => (
+}> = ({ kicker, title, right, children, className = '' }) => { useAppLanguage(); return (
   <section className={`timeline-mobile-hero mobile-module-hero ${className}`}>
-    <MobileHeader embedded kicker={kicker} title={title} right={right} />
-    {children && <div className="mt-4">{children}</div>}
+    <MobileHeader embedded kicker={tr(kicker)} title={tr(title)} right={right} />
+    {tr(children && <div className="mt-4">{tr(children)}</div>)}
   </section>
-);
+); };
 
 export interface MobileHeaderMetric {
   label: string;
@@ -97,26 +100,26 @@ export interface MobileHeaderMetric {
 
 export const MobileHeaderMetrics: React.FC<{
   items: MobileHeaderMetric[];
-}> = ({ items }) => (
+}> = ({ items }) => { useAppLanguage(); return (
   <div className="grid grid-cols-2 gap-3">
-    {items.map(item => (
+    {tr(items.map(item => (
       <div
         key={item.label}
         className="m-unified-card mobile-header-metric min-w-0 p-4"
       >
         <div className="min-w-0">
           <p className="m-unified-card-title">
-            {item.label}
+            {tr(item.label)}
           </p>
           <p className="mt-3 leading-none whitespace-nowrap">
-            <span className="text-[22px] font-extrabold tabular-nums" style={{ color: item.color }}>{item.value}</span>
-            {item.suffix && <span className="ml-1.5 text-[12px] font-medium" style={{ color: 'var(--m-muted)' }}>{item.suffix}</span>}
+            <span className="text-[22px] font-extrabold tabular-nums" style={{ color: item.color }}>{tr(item.value)}</span>
+            {tr(item.suffix && <span className="ml-1.5 text-[12px] font-medium" style={{ color: 'var(--m-muted)' }}>{tr(item.suffix)}</span>)}
           </p>
         </div>
       </div>
-    ))}
+    )))}
   </div>
-);
+); };
 
 /**
  * MobileCard
@@ -129,6 +132,7 @@ export const MobileCard: React.FC<{
   onClick?: () => void;
   as?: 'div' | 'button';
 }> = ({ children, className = '', onClick, as = 'div' }) => {
+  useAppLanguage();
   const style: React.CSSProperties = {
     background: 'var(--m-card)',
     border: '1px solid var(--m-border)',
@@ -143,13 +147,13 @@ export const MobileCard: React.FC<{
         className={`m-unified-card mobile-glass-card w-full text-left p-4 outline-none select-none active:scale-[0.99] transition-transform ${className}`}
         style={style}
       >
-        {children}
+        {tr(children)}
       </button>
     );
   }
   return (
     <div className={`m-unified-card mobile-glass-card p-4 ${className}`} style={style}>
-      {children}
+      {tr(children)}
     </div>
   );
 };
@@ -174,6 +178,7 @@ export function MobilePillTabs<T extends string>({
   onChange: (v: T) => void;
   className?: string;
 }) {
+  useAppLanguage();
   const indicatorId = useId();
   const reduceMotion = useReducedMotion();
   return (
@@ -185,7 +190,7 @@ export function MobilePillTabs<T extends string>({
         background: 'var(--m-chip-track)',
       }}
     >
-      {tabs.map(tab => {
+      {tr(tabs.map(tab => {
         const active = tab.id === value;
         return (
           <button
@@ -196,7 +201,7 @@ export function MobilePillTabs<T extends string>({
             className="relative rounded-xl text-xs font-semibold py-2.5 px-1.5 transition-colors outline-none truncate"
             style={{ color: active ? 'var(--m-accent)' : 'var(--m-muted)' }}
           >
-            {active && (
+            {tr(active && (
               <motion.span
                 layoutId={`mobile-pill-active-${indicatorId}`}
                 className="absolute inset-0 rounded-xl"
@@ -206,11 +211,11 @@ export function MobilePillTabs<T extends string>({
                 }}
                 transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 36 }}
               />
-            )}
-            <span className="relative truncate text-[11px]">{tab.label}</span>
+            ))}
+            <span className="relative truncate text-[11px]">{tr(tab.label)}</span>
           </button>
         );
-      })}
+      }))}
     </div>
   );
 }
@@ -222,14 +227,14 @@ export function MobilePillTabs<T extends string>({
 export const MobileSectionLabel: React.FC<{ children: React.ReactNode; className?: string }> = ({
   children,
   className = '',
-}) => (
+}) => { useAppLanguage(); return (
   <p
     className={`text-[13px] font-bold px-1 ${className}`}
     style={{ color: 'var(--m-accent)' }}
   >
-    {children}
+    {tr(children)}
   </p>
-);
+); };
 
 /**
  * MobileSheet
@@ -243,6 +248,7 @@ export const MobileSheet: React.FC<{
   subtitle?: string;
   children: React.ReactNode;
 }> = ({ open, onClose, title, subtitle, children }) => {
+  useAppLanguage();
   useEffect(() => {
     if (!open) return;
     const prev = document.body.style.overflow;
@@ -254,7 +260,7 @@ export const MobileSheet: React.FC<{
 
   return (
     <AnimatePresence>
-      {open && (
+      {tr(open && (
         <motion.div
           key="sheet-root"
           className="md:hidden fixed inset-0 z-[300] flex flex-col justify-end"
@@ -264,7 +270,7 @@ export const MobileSheet: React.FC<{
           transition={{ duration: 0.2 }}
         >
           <motion.div
-            className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+            className="app-dialog-backdrop absolute inset-0"
             onClick={onClose}
           />
           <motion.div
@@ -272,11 +278,7 @@ export const MobileSheet: React.FC<{
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={{ type: 'spring', stiffness: 420, damping: 38 }}
-            className="relative w-full max-h-[90vh] rounded-t-[28px] overflow-hidden flex flex-col"
-            style={{
-              background: 'var(--m-card-solid)',
-              boxShadow: '0 -20px 60px rgba(23,43,99,0.25)',
-            }}
+            className="app-dialog-surface app-dialog-bottom-sheet relative w-full max-h-[90dvh] overflow-hidden flex flex-col"
           >
             {/* Drag handle */}
             <div className="pt-2.5 pb-1 flex items-center justify-center shrink-0">
@@ -284,41 +286,41 @@ export const MobileSheet: React.FC<{
             </div>
 
             {/* Header */}
-            {(title || subtitle) && (
+            {tr((title || subtitle) && (
               <div className="flex items-start justify-between gap-4 px-6 pt-3 pb-4 shrink-0">
                 <div className="min-w-0">
-                  {subtitle && (
+                  {tr(subtitle && (
                     <p className="text-[11px] font-semibold leading-none" style={{ color: 'var(--m-muted)' }}>
-                      {subtitle}
+                      {tr(subtitle)}
                     </p>
-                  )}
-                  {title && (
+                  ))}
+                  {tr(title && (
                     <h2 className="text-xl font-extrabold mt-1.5 leading-tight text-balance" style={{ color: 'var(--m-text)' }}>
-                      {title}
+                      {tr(title)}
                     </h2>
-                  )}
+                  ))}
                 </div>
                 <button
                   onClick={onClose}
-                  aria-label="Zavřít"
+                  aria-label={tr("Zavřít")}
                   className="w-9 h-9 rounded-full flex items-center justify-center transition-colors shrink-0"
                   style={{ background: 'var(--m-card)', boxShadow: '0 4px 12px rgba(23,43,99,0.08)', color: 'var(--m-text)' }}
                 >
                   <X className="w-4 h-4" strokeWidth={2.25} />
                 </button>
               </div>
-            )}
+            ))}
 
             {/* Content */}
             <div
               className="overflow-y-auto px-6 pb-6 hide-scrollbar"
               style={{ paddingBottom: 'calc(1.5rem + env(safe-area-inset-bottom, 0px))' }}
             >
-              {children}
+              {tr(children)}
             </div>
           </motion.div>
         </motion.div>
-      )}
+      ))}
     </AnimatePresence>
   );
 };
@@ -333,7 +335,7 @@ export const MobileSearchInput: React.FC<{
   label?: string;
   placeholder?: string;
   icon?: React.ReactNode;
-}> = ({ value, onChange, label = 'Vyhledat', placeholder, icon }) => (
+}> = ({ value, onChange, label = 'Vyhledat', placeholder, icon }) => { useAppLanguage(); return (
   <div
     className="mobile-search-field flex min-h-[52px] items-center gap-3 rounded-2xl px-3 py-1"
     style={{
@@ -342,26 +344,26 @@ export const MobileSearchInput: React.FC<{
       boxShadow: '0 4px 12px rgba(23,43,99,0.05)',
     }}
   >
-    {icon && <div className="shrink-0" style={{ color: 'var(--m-muted)' }} aria-hidden="true">{icon}</div>}
+    {tr(icon && <div className="shrink-0" style={{ color: 'var(--m-muted)' }} aria-hidden="true">{tr(icon)}</div>)}
     <input
       type="text"
       value={value}
       onChange={e => onChange(e.target.value)}
-      aria-label={label}
-      placeholder={placeholder}
+      aria-label={tr(label)}
+      placeholder={tr(placeholder)}
       className="mobile-search-input min-h-11 min-w-0 flex-1 bg-transparent outline-none text-base placeholder:text-[var(--m-muted)]"
       style={{ color: 'var(--m-text)' }}
     />
-    {value && (
+    {tr(value && (
       <button
         type="button"
         onClick={() => onChange('')}
-        aria-label={`Smazat hledání: ${value}`}
+        aria-label={t("Smazat hledání: {0}", tr(value))}
         className="mobile-search-clear w-11 h-11 rounded-full flex items-center justify-center shrink-0"
         style={{ background: 'var(--m-bg)', color: 'var(--m-muted)' }}
       >
         <X className="w-4 h-4" strokeWidth={2.5} aria-hidden="true" />
       </button>
-    )}
+    ))}
   </div>
-);
+); };

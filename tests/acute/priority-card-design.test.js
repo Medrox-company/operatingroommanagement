@@ -94,7 +94,10 @@ test('light-phone color variants stay theme-gated and do not darken the light su
     assert.ok(Math.min(r, g, b) > 200 && alpha > 0 && alpha < 1, `${urgency} phone floor stays pale and translucent`);
   }
   assert.ok(Number(value(lightCard, '--acute-card-wash')) < Number(value(ruleFor('.acute-card'), '--acute-card-wash')));
-  assert.match(value(ruleFor(':root:not(.m-dark) .acute-module, :root:not(.m-dark) .acute-dialog'), '--acute-text'), /^#[0-9a-f]{6}$/i);
+  assert.match(value(ruleFor(':root:not(.m-dark) .acute-module'), '--acute-text'), /^#[0-9a-f]{6}$/i);
+  const lightDialog = ruleFor(":root[data-app-theme='light'] .acute-dialog");
+  assert.equal(value(lightDialog, '--acute-text'), 'var(--app-dialog-light-ink)');
+  assert.equal(value(lightDialog, '--acute-card'), 'var(--app-dialog-light-card)');
 });
 
 test('color treatment preserves reduced motion and mobile single-column geometry', () => {

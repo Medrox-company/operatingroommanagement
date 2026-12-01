@@ -1,3 +1,4 @@
+import { readCzechPresentationFile } from '../helpers/presentation-source.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -7,8 +8,8 @@ import ts from 'typescript';
 // Presentation contracts complement login-role-ui.test.js, which exercises
 // the actual component's form handlers with inert auth/network adapters.
 // These checks never load production credentials or submit a real login.
-const source = readFileSync(new URL('../../components/LoginPage.tsx', import.meta.url), 'utf8');
-const stylesheet = postcss.parse(readFileSync(new URL('../../app/globals.css', import.meta.url), 'utf8'));
+const source = readCzechPresentationFile(new URL('../../components/LoginPage.tsx', import.meta.url), 'utf8');
+const stylesheet = postcss.parse(readCzechPresentationFile(new URL('../../app/globals.css', import.meta.url), 'utf8'));
 const tree = ts.createSourceFile('LoginPage.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 
 function rulesFor(selector) {

@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -11,7 +12,7 @@ const { outputText } = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 });
 const moduleStub = { exports: {} };
-new Function('exports', 'module', outputText)(moduleStub.exports, moduleStub);
+new LocalizedFunction('exports', 'module', outputText)(moduleStub.exports, moduleStub);
 const { buildStatisticsPrintHtml, OPERATINGROOM_REPORT_LOGO } = moduleStub.exports;
 function withoutTrustedLogo(html) {
   const images = html.match(/<img\b[^>]*>/gi) ?? [];
@@ -62,9 +63,10 @@ test('compact bars show every actual room, time detail and value without a redun
   assert.ok(html.includes('46,3 %'));
   assert.ok(html.includes('0 %'));
   assert.ok(html.includes('Bez rozpisu'));
-  assert.ok(html.includes('width="462.500"'));
-  assert.ok(html.includes('width="0.000"'));
-  assert.ok(html.includes('fill="#3B82F6"'));
+  assert.ok(html.includes('<span>0</span><span>100 %</span>'));
+  assert.ok(html.includes('class="chart-bar-fill" style="width:46.250%;--bar-color:#3B82F6"'));
+  assert.ok(html.includes('class="chart-bar-fill is-zero" style="width:0.000%;--bar-color:#3f51b5"'));
+  assert.match(html, /\.chart-column-bar, \.chart-bar-fill, \.chart-stack-segment\s*\{[^}]*background-image:\s*linear-gradient/);
   assert.doesNotMatch(html, /<table>|Pro vybraný filtr nejsou/);
   assert.match(html, /chart-bar-row\s*\{[^}]*break-inside:\s*avoid/);
   assert.match(html, /chart-bar-detail\s*\{[^}]*font-size:\s*8pt/);
@@ -85,7 +87,7 @@ test('large bar reports keep all rows and complete names with per-row page-break
   assert.match(html, /chart-bar-row\s*\{[^}]*page-break-inside:\s*avoid/);
 });
 
-test('only finite non-negative values and legal hex colors reach SVG geometry', () => {
+test('only finite non-negative values and legal hex colors reach bar geometry', () => {
   const html = buildStatisticsPrintHtml(chartReport({
     kind: 'bars', unit: '%', maxValue: Infinity,
     points: [
@@ -97,12 +99,11 @@ test('only finite non-negative values and legal hex colors reach SVG geometry', 
     ],
   }), metadata);
   assert.equal((html.match(/>Bez rozpisu<\/strong>/g) ?? []).length, 3);
-  assert.ok(html.includes('Stupnice 0 - 150 %'));
+  assert.ok(html.includes('<span>0</span><span>150 %</span>'));
   assert.ok(html.includes('150 %'));
-  assert.ok(html.includes('width="500.000"'));
-  assert.ok(html.includes('fill="#abc"'));
-  assert.ok(html.includes('fill="#0e7490"'));
-  assert.doesNotMatch(html, /(?:width|height|cx|cy)="(?:NaN|Infinity|-)/);
+  assert.ok(html.includes('width:50.000%;--bar-color:#3f51b5'));
+  assert.ok(html.includes('width:100.000%;--bar-color:#abc'));
+  assert.doesNotMatch(html, /width:(?:NaN|Infinity|-)/);
   assert.doesNotMatch(html, /url\(|javascript:|onload="/i);
 });
 

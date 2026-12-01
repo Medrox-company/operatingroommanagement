@@ -43,14 +43,14 @@ test('every orbit appearance rule is restricted to an open phone-sized room deta
   assert.ok(count > 20, 'The actual reference stylesheet must be inspected');
 });
 
-test('short phones size the real orbit from remaining space without scaling or clipping controls', () => {
+test('all phones size the real orbit from remaining space without scaling or clipping controls', () => {
   const compact = selector => declarationsFor(selector, null, true);
-  assert.equal(compact(`${root} > .mrd-scroll-content`).flex, '1 0 auto');
+  assert.equal(compact(`${root} > .mrd-scroll-content`).flex, '1 1 0');
   assert.match(compact(`${root} > .mrd-scroll-content`).padding, /84px \+ 2.98svh \+ env\(safe-area-inset-bottom/);
   const viewport = compact('.mobile-room-orbit .mrd-orbit-viewport');
   assert.equal(viewport.container, 'orbit-viewport / size');
-  assert.equal(viewport.flex, '1 0 200px');
-  assert.equal(viewport['min-height'], '200px', 'Keep readable diagram geometry when exceptional content needs scrolling');
+  assert.equal(viewport.flex, '1 1 0');
+  assert.equal(viewport['min-height'], '120px', 'Keep readable diagram geometry when exceptional content needs scrolling');
   const stage = compact(`${root} .mrd-phase-card.mrd-orbit-stage`);
   assert.equal(stage.width, 'min(100cqw, 111.4286cqh)');
   assert.equal(stage['aspect-ratio'], '390 / 350');
@@ -72,15 +72,15 @@ test('the room scrolls vertically while the content reserves one dock and safe-a
   assert.equal(shell.container, 'room-orbit / inline-size', 'Legacy height queries must not override the new composition');
   const content = declarationsFor(`${root} > .mrd-scroll-content`);
   assert.equal(content.display, 'flex');
-  assert.equal(content.flex, '0 0 auto');
+  assert.equal(content.flex, '1 1 0');
   assert.equal(content.overflow, 'visible');
-  assert.match(content.padding, /calc\(100px \+ env\(safe-area-inset-bottom, 0px\)\)/);
+  assert.match(content.padding, /84px \+ 2.98svh \+ env\(safe-area-inset-bottom/);
   assert.equal(content['max-width'], '480px');
 });
 
 test('the live ring scales from available width without shrinking the clinical controls', () => {
   const stage = declarationsFor(`${root} .mrd-phase-card.mrd-orbit-stage`);
-  assert.equal(stage.position, 'relative');
+  assert.equal(stage.position, 'absolute');
   assert.equal(stage['aspect-ratio'], '390 / 350');
   assert.equal(stage['min-width'], '0');
   assert.equal(stage['min-height'], '0');
@@ -199,13 +199,13 @@ test('all four action buttons use pale lavender tiles while personnel retains it
   assert.equal(staff['box-shadow'], 'var(--mrd-orbit-glass-shadow)');
   assert.equal(action.width, '100%');
   assert.equal(action['min-width'], '44px');
-  assert.equal(action['min-height'], '78px');
-  assert.equal(action.padding, '7px 2px');
-  assert.equal(action.gap, '5px');
-  assert.equal(action['border-radius'], '22px');
+  assert.equal(action['min-height'], '60px');
+  assert.equal(action.padding, '5px 2px');
+  assert.equal(action.gap, '3px');
+  assert.equal(action['border-radius'], '18px');
   const row = declarationsFor(`${scope} .mrd-actions`);
   assert.equal(row['grid-template-columns'], 'repeat(4, minmax(0, 1fr))');
-  assert.equal(row.margin, '14px 12px 0');
+  assert.equal(row.margin, '8px 0 0');
 });
 
 test('lavender action labels and icons inherit dark ink with readable palette contrast', () => {
@@ -290,8 +290,8 @@ test('the hygiene action uses its existing alpha artwork as a tintable iOS-compa
   const mask = "url('/images/mobile-orbit-hygiene.png') center / contain no-repeat";
   assert.equal(glyph.mask, mask);
   assert.equal(glyph['-webkit-mask'], mask, 'The hygiene glyph must remain visible and tintable in iOS Safari');
-  assert.equal(glyph.width, '45px');
-  assert.equal(glyph.height, '45px');
+  assert.equal(glyph.width, '40px');
+  assert.equal(glyph.height, '40px');
   assert.equal(glyph.margin, '-8px 0');
   assert.ok(statSync(new URL('../../public/images/mobile-orbit-hygiene.png', import.meta.url)).size > 1000);
   assert.equal(declarationsFor('.mobile-room-orbit .mrd-action > img').width, undefined, 'The old dark raster image must not style the tintable hygiene glyph');

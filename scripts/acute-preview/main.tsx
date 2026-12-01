@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { CalendarDays, ChartColumn, CircleAlert, LayoutGrid, Settings, Siren, Workflow } from 'lucide-react';
 import { AcuteRequestsView } from '../../components/AcuteRequestsModule';
 import { ACUTE_INPUT_LIMITS, validateAcuteRequestInput, type AcuteRequest, type AcuteRequestEvent } from '../../lib/acute-requests';
+import { setAppTheme } from '../../lib/app-theme';
 import type { AcuteRequestCommand, AcuteRequestsController, AcuteRequestsSnapshot } from '../../hooks/useAcuteRequests';
 import type { OperatingRoom } from '../../types';
 import '../../app/globals.css';
@@ -19,7 +20,7 @@ type Mode = 'default' | 'empty' | 'error' | 'readonly' | 'long';
 const params = new URLSearchParams(location.search);
 const MODES: Mode[] = ['default', 'empty', 'error', 'readonly', 'long'];
 const mode: Mode = MODES.includes(params.get('mode') as Mode) ? params.get('mode') as Mode : 'default';
-document.documentElement.classList.toggle('m-dark', params.get('theme') !== 'light');
+setAppTheme(params.get('theme') === 'light' ? 'light' : 'dark');
 
 const base = (id: string, queuePosition: number, procedureName: string, department: string, urgency: AcuteRequest['urgency'], wait: number, estimatedDurationMinutes: number): AcuteRequest => ({
   id, hospitalId: HOSPITAL, reference: `AK-${id.slice(-3)}`, queuePosition, procedureName, department, urgency,

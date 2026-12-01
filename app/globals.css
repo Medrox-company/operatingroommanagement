@@ -1,4 +1,6 @@
+@layer dialog-theme;
 @import "tailwindcss";
+@import "../public/dialog-theme.css";
 @import "../vendor/orms-spatial-editor/src/style.css";
 @config "../tailwind.config.ts";
 
@@ -36,7 +38,7 @@
   /* Primary Colors */
   --color-primary: #14CBE8;
   --color-primary-muted: rgba(20, 203, 232, 0.18);
-  
+
   /* Status Colors - Medical */
   --color-success: #20C997;
   --color-warning: #FFB020;
@@ -56,11 +58,16 @@
   --color-text-secondary: rgba(255, 255, 255, 0.76);
   --color-text-muted: rgba(255, 255, 255, 0.52);
 
-  /* Jediný tmavý prostorový podklad celé aplikace. Je převzatý přímo
-     z ověřené 3D dispozice, aby při přechodu mezi moduly neměnil odstín. */
+  /* Výchozí paleta vybraná na dashboardu: jas 93 %, odstín +9°, směr 235°.
+     Barvy jsou předpočítané pomocí dashboardColorStyles; žádný filtr nemění
+     text, ikony ani nemocniční barvy fází. Osobní volby zůstávají lokální. */
   --app-spatial-background:
-    radial-gradient(ellipse 86% 70% at 47% 48%, rgba(49, 80, 166, 0.5) 0%, rgba(22, 47, 116, 0.28) 50%, rgba(4, 12, 43, 0) 81%),
-    linear-gradient(180deg, #030a28 0%, #050d2d 54%, #030922 100%);
+    radial-gradient(70% 60% at 50% -8%, #4964c9 0%, #172452 56%, #0000 100%),
+    linear-gradient(235deg, #081337, #090d23);
+  --app-light-background:
+    radial-gradient(1200px 520px at 50% -12%, rgb(150 174 190 / 75%) 0%, transparent 70%),
+    linear-gradient(180deg, #a9bdc9 0%, #c3d1d9 30%, #d9e1e5 62%, #e9ecee 100%);
+  --app-frame-background: #9da6c3;
   
   /* Glow Effects */
   --glow-cyan: 0 0 20px rgba(6, 182, 212, 0.3);
@@ -74,9 +81,26 @@
   background: var(--app-spatial-background);
 }
 
-/* Timeline má klidný podklad bez centrálního radiálního zesvětlení. */
+/* Časová osa sdílí stejný podklad, také při načítání nebo celé obrazovce. */
 .app-timeline-background {
-  background: linear-gradient(180deg, #050d2d 0%, #030922 100%);
+  background: var(--app-spatial-background);
+}
+
+/* Odstín pozadí určuje trvalý obal aplikace, který zůstává i mezi moduly. */
+@media screen and (min-width: 768px) {
+  .app-mobile-shell[data-app-view] > .app-navigation-backdrop > :is(.app-module-background, .app-timeline-background) {
+    background: var(--app-navigation-background, var(--app-spatial-background));
+  }
+  html[data-app-theme='light'] .app-mobile-shell[data-app-view]:not([data-app-view='dashboard'], [data-app-view='no-access']) {
+    --app-navigation-background: var(--app-light-background);
+    --app-module-loading-ink: #263441;
+  }
+}
+
+.app-module-loading-spinner {
+  --app-spinner-ink: var(--app-module-loading-ink, #fff);
+  border-color: color-mix(in srgb, var(--app-spinner-ink) 20%, transparent);
+  border-top-color: color-mix(in srgb, var(--app-spinner-ink) 70%, transparent);
 }
 
 /* Systémová volba vyššího kontrastu přidá rezervu pro starší SDR panely.
@@ -180,6 +204,21 @@
 
   .app-module-title {
     font-size: clamp(23px, calc((100vw - 168px) * 0.036), 64px);
+  }
+
+  /* Every module uses the dashboard title scale and starts at the same top edge,
+     independently of the height of its tools or clock. */
+  .module-page-heading {
+    --module-heading-size: clamp(23px, calc((100vw - 168px) * 0.036), 64px);
+    align-self: start;
+  }
+  .module-page-heading h1.app-module-title {
+    font-size: var(--module-heading-size);
+    margin: 0;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .app-module-kicker {
@@ -495,39 +534,6 @@ html.capacitor-native input,
 html.capacitor-native textarea,
 html.capacitor-native select {
   font-size: 16px;
-}
-
-/* Výběr personálu v detailu sálu — stejný tmavý klinický jazyk jako Timeline
-   a Rozpis sálů. Kontext zůstává čitelný, ale vizuálně ustoupí dialogu. */
-.staff-picker-backdrop,
-.timeline-popup-overlay {
-  background:
-    radial-gradient(78% 70% at 22% 5%, rgba(45, 51, 112, 0.34), transparent 68%),
-    radial-gradient(54% 58% at 96% 100%, rgba(89, 44, 85, 0.22), transparent 72%),
-    rgba(2, 6, 15, 0.76);
-  backdrop-filter: blur(18px) brightness(0.52) saturate(0.82);
-  -webkit-backdrop-filter: blur(18px) brightness(0.52) saturate(0.82);
-}
-
-.staff-picker-dialog,
-.timeline-popup-panel {
-  background:
-    radial-gradient(80% 72% at 24% 2%, rgba(59, 67, 143, 0.58) 0%, rgba(31, 40, 87, 0.48) 34%, transparent 72%),
-    radial-gradient(55% 58% at 96% 100%, rgba(102, 52, 99, 0.28), transparent 72%),
-    #10172c;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  box-shadow:
-    0 32px 90px rgba(0, 0, 0, 0.62),
-    0 0 0 1px rgba(88, 118, 190, 0.06),
-    inset 0 1px 0 rgba(255, 255, 255, 0.055);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-}
-
-/* Panel popupu v časové ose nemá vlastní třídu s rádiusem, dostane ho tady. */
-.timeline-popup-panel {
-  border-radius: 12px;
-  overflow: hidden;
 }
 
 .staff-picker-header,
@@ -1074,7 +1080,6 @@ html.capacitor-native select {
   background: rgba(255, 255, 255, 0.025);
   border: 1px solid rgba(125, 165, 185, 0.13);
   box-shadow: none;
-  backdrop-filter: blur(14px);
 }
 
 .timeline-toolbar-float button {
@@ -1437,38 +1442,47 @@ html.capacitor-native select {
   contain: layout style;
 }
 
-/* Přepínání dashboardu ve společném vizuálním stylu aplikace. */
+/* Dashboard view controls match the Timeline's bare, labelled header icons. */
 .dashboard-view-switch {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid rgba(181, 195, 243, 0.13);
-  border-radius: 12px;
-  background: rgba(128, 151, 216, 0.045);
+  gap: 18px;
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 
 .dashboard-view-option {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 36px;
-  padding: 0 12px;
-  border-radius: 8px;
-  font-size: 11px;
-  font-weight: 600;
+  flex: none;
+  width: 88px;
+  min-width: 88px;
+  height: 60px;
+  padding: 0 4px 22px;
+  border: 0;
+  border-radius: 17px;
+  background: transparent;
+  box-shadow: none;
+  font-size: 12px;
+  font-weight: 500;
   white-space: nowrap;
-  color: rgba(222, 231, 255, 0.62);
-  transition: background 160ms ease, color 160ms ease;
+  color: #96a2c2;
+  transition: color 160ms ease;
 }
-
-.dashboard-view-option:hover { background: rgba(194, 211, 255, 0.065); color: #edf5ff; }
-.dashboard-view-option[aria-pressed='true'] {
-  background: rgba(152, 181, 240, 0.16);
-  box-shadow: inset 0 0 0 1px rgba(185, 212, 255, 0.09);
-  color: #d1f3ff;
+.dashboard-view-option > svg { width: 25px; height: 25px; stroke-width: 1.65; }
+.dashboard-view-option > span {
+  position: absolute;
+  bottom: 7px;
+  left: 0;
+  width: 100%;
+  text-align: center;
+  line-height: 16px;
 }
+.dashboard-view-option:hover { color: #f2f5fe; }
+.dashboard-view-option[aria-pressed='true'] { color: #ffffff; }
 .dashboard-view-option:focus-visible { outline: 2px solid #a5def3; outline-offset: 2px; }
 
 .dashboard-cards-layout { container-type: inline-size; }
@@ -1505,20 +1519,34 @@ html.capacitor-native select {
     max-width: var(--dashboard-grid-width, 100%);
     margin-inline: auto;
   }
-  /* The Settings-style carousel owns a full-height stage, not the cards grid. */
-  .dashboard-carousel-module { position: relative; overflow: hidden; scrollbar-gutter: auto; }
-  .dashboard-carousel-module .dashboard-cards-layout { position: relative; height: 100%; }
-  .dashboard-carousel-module .dashboard-page-header { position: relative; z-index: 40; }
-  .dashboard-carousel-module:has([data-overflow='true']) { overflow-y: auto; }
-  .dashboard-carousel-module:has([data-overflow='true']) .dashboard-cards-layout { height: auto; }
 }
-@media (min-width: 768px) and (max-height: 699px) {
-  .dashboard-carousel-module { overflow-y: auto; }
-  .dashboard-carousel-module .dashboard-cards-layout { height: auto; }
+@media (min-width: 768px) and (max-width: 1279px) {
+  .dashboard-view-switch { gap: clamp(4px, .65vw, 8px); }
+  .dashboard-view-option {
+    width: clamp(50px, 5vw, 64px);
+    min-width: clamp(50px, 5vw, 64px);
+    height: clamp(44px, 4vw, 50px);
+    padding: 0 2px 16px;
+  }
+  .dashboard-view-option > svg {
+    width: clamp(18px, 1.95vw, 25px);
+    height: clamp(18px, 1.95vw, 25px);
+  }
+  .dashboard-view-option > span { font-size: clamp(8px, .8vw, 10px); bottom: 2px; }
+  .dashboard-page-header .module-page-heading > div {
+    flex-wrap: nowrap;
+    gap: clamp(8px, 1vw, 16px);
+  }
+  .dashboard-page-header .module-page-heading .app-module-kicker {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dashboard-page-header .module-page-heading > div > :last-child { padding-bottom: 0; }
 }
-@media (min-width: 768px) and (max-width: 1199px) {
-  .dashboard-view-option { padding: 0 10px; }
-  .dashboard-view-option > span { display: none; }
+@media (min-width: 768px) and (max-width: 1023px) {
+  .module-page-heading { --module-heading-size: clamp(20px, 2.7vw, 27px); }
+  .dashboard-page-header .dashboard-help-button { width: 28px; height: 28px; }
 }
 @media (max-width: 767px) {
   .dashboard-view-option { min-height: 40px; }
@@ -1526,39 +1554,8 @@ html.capacitor-native select {
   .dashboard-mobile-metrics > div > div > span { width: 34px; height: 34px; border-radius: 10px; }
   .dashboard-mobile-metrics p:first-child { font-size: 9px; letter-spacing: .035em; color: var(--m-muted) !important; }
 }
-
-/* Dashboard — „workspace“ karta: asymetrická kompozice reference je převedena
-   do klinického dark UI bez dekorativních fotografií a bez náročné animace. */
-.dashboard-workspace-card {
-  container-type: inline-size;
-  border-radius: 30px 30px 30px 12px;
-  transition: transform 180ms ease;
-}
-
-.dashboard-workspace-card:hover {
-  transform: none;
-}
-
-.dashboard-workspace-card--sized { height: var(--dashboard-card-height, 336px); }
-.dashboard-workspace-card-content {
-  --dashboard-card-padding: clamp(14px, 5cqw, 26px);
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: clamp(6px, 2cqw, 12px);
-  padding: var(--dashboard-card-padding);
-}
 .dashboard-room-name { font-size: clamp(15px, 4.6cqw, 24px); }
 .dashboard-room-department { font-size: clamp(10px, 2.7cqw, 13px); }
-.dashboard-workspace-cycle { container-type: size; display: flex; min-width: 0; min-height: 0; flex-direction: column; align-items: center; justify-content: center; }
-/* The ring also follows available height, so its caption cannot collide with
-   specialty fields when the viewport is short or a room title wraps. */
-.dashboard-workspace-cycle-indicator { width: min(160px, 36cqw, max(64px, calc(100cqh - 24px))); height: min(160px, 36cqw, max(64px, calc(100cqh - 24px))); }
-.dashboard-workspace-cycle-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 10px; row-gap: 3px; width: 100%; }
-.dashboard-workspace-countdown { max-width: 100%; padding: 12px 0; font-size: clamp(24px, 12cqw, 58px); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.04em; line-height: 1.2; white-space: nowrap; }
-.dashboard-workspace-cycle-caption { color: rgba(222, 231, 255, 0.76); font-size: clamp(11px, 2.6cqw, 13px); font-weight: 500; letter-spacing: .025em; }
-.dashboard-workspace-estimate { display: inline-flex; align-items: center; gap: 4px; color: #d6e1f5; font-size: clamp(11px, 3cqw, 15px); font-weight: 600; white-space: nowrap; }
-.dashboard-workspace-estimate > svg { color: #8fa4cd; }
-.dashboard-workspace-card-info { display: grid; gap: clamp(8px, 2.5cqw, 14px); }
 .dashboard-specialty-slot { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 4px; padding: clamp(7px, 2cqw, 11px) clamp(8px, 2.6cqw, 14px); background: rgba(164, 184, 240, 0.035); text-align: left; }
 .dashboard-specialty-period { font-size: clamp(9px, 2.5cqw, 12px); font-weight: 500; text-transform: uppercase; letter-spacing: .06em; color: rgba(209, 221, 252, 0.55); line-height: 1.15; }
 .dashboard-specialty-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(11px, 3cqw, 15px); font-weight: 600; color: rgba(228, 236, 255, 0.85); line-height: 1.25; }
@@ -1580,9 +1577,6 @@ html.capacitor-native select {
   gap: 4px;
   transform: translate(-50%, -50%);
   pointer-events: none;
-}
-.dashboard-workspace-card .dashboard-workspace-card-header--with-indicators {
-  padding-right: 28%;
 }
 .dashboard-room-status-rail > .dashboard-room-status-indicator {
   display: flex;
@@ -1609,206 +1603,15 @@ html.capacitor-native select {
   right: 4%;
   transform: translateY(-50%);
 }
-.dashboard-workspace-card:has(.dashboard-room-status-rail > :nth-child(3)) .dashboard-workspace-card-header--with-indicators {
-  padding-right: max(36%, 96px);
-}
-
-/* Compact rows still retain two-line names, readable metadata and the action pocket. */
-.dashboard-room-grid[data-density='compact'] .dashboard-workspace-card-content { --dashboard-card-padding: 16px; gap: 6px; }
 .dashboard-room-grid[data-density='compact'] .dashboard-room-name { font-size: clamp(15px, 4.6cqw, 18px); }
 .dashboard-room-grid[data-density='compact'] .dashboard-room-department { font-size: 10px; margin-top: 4px; }
-.dashboard-room-grid[data-density='compact'] .dashboard-workspace-cycle-indicator { width: min(104px, max(64px, calc(100cqh - 24px))); height: min(104px, max(64px, calc(100cqh - 24px))); }
-.dashboard-room-grid[data-density='compact'] .dashboard-workspace-card-info { gap: 7px; }
 .dashboard-room-grid[data-density='compact'] .dashboard-specialty-slot { padding: 6px 8px; gap: 3px; }
 .dashboard-room-grid[data-density='compact'] .dashboard-specialty-period { font-size: 9px; }
 .dashboard-room-grid[data-density='compact'] .dashboard-specialty-name { font-size: 11px; }
 .dashboard-room-grid[data-density='compact'] .dashboard-staff-name { font-size: 11px; }
 .dashboard-room-grid[data-density='compact'] .dashboard-staff-secondary { font-size: 10px; }
 
-.dashboard-workspace-card-surface {
-  border-radius: 0;
-  background: transparent;
-  /* Normalizovaný obrys reference (980 × 750). `cqw` zachovává kruhové
-     oblouky kruhové i u vyšší karty; procenta osy Y by je deformovala na
-     elipsy. Horní S-přechod tvoří tečně spojené r=76 a r=78. */
-  --dashboard-card-shape: polygon(
-    8.673% 0, 61.837% 0,
-    62.513% .030cqw, 63.183% .118cqw, 63.844% .264cqw, 64.489% .468cqw,
-    65.114% .727cqw, 65.714% 1.039cqw, 66.285% 1.402cqw, 66.822% 1.814cqw,
-    67.320% 2.271cqw, 67.777% 2.770cqw, 68.189% 3.307cqw, 68.553% 3.878cqw,
-    68.865% 4.478cqw, 69.124% 5.103cqw, 69.328% 5.748cqw, 69.474% 6.408cqw,
-    69.562% 7.079cqw, 69.592% 7.755cqw,
-    69.622% 8.449cqw, 69.713% 9.137cqw, 69.863% 9.815cqw, 70.072% 10.477cqw,
-    70.338% 11.119cqw, 70.658% 11.735cqw, 71.031% 12.320cqw, 71.454% 12.871cqw,
-    71.923% 13.383cqw, 72.435% 13.852cqw, 72.986% 14.275cqw, 73.571% 14.648cqw,
-    74.187% 14.969cqw, 74.829% 15.234cqw, 75.491% 15.443cqw, 76.169% 15.593cqw,
-    76.857% 15.684cqw, 77.551% 15.714cqw, 91.633% 15.714cqw,
-    92.362% 15.746cqw, 93.086% 15.841cqw, 93.798% 15.999cqw, 94.494% 16.219cqw,
-    95.169% 16.498cqw, 95.816% 16.835cqw, 96.432% 17.228cqw, 97.011% 17.672cqw,
-    97.549% 18.165cqw, 98.042% 18.703cqw, 98.487% 19.282cqw, 98.879% 19.898cqw,
-    99.216% 20.545cqw, 99.495% 21.220cqw, 99.715% 21.916cqw, 99.873% 22.629cqw,
-    99.968% 23.352cqw, 100% 24.082cqw,
-    100% calc(100% - 8.776cqw),
-    99.967% calc(100% - 8.011cqw), 99.867% calc(100% - 7.252cqw),
-    99.701% calc(100% - 6.504cqw), 99.471% calc(100% - 5.774cqw),
-    99.178% calc(100% - 5.067cqw), 98.824% calc(100% - 4.388cqw),
-    98.413% calc(100% - 3.742cqw), 97.947% calc(100% - 3.135cqw),
-    97.430% calc(100% - 2.570cqw), 96.865% calc(100% - 2.053cqw),
-    96.258% calc(100% - 1.587cqw), 95.612% calc(100% - 1.176cqw),
-    94.933% calc(100% - .822cqw), 94.226% calc(100% - .529cqw),
-    93.496% calc(100% - .299cqw), 92.748% calc(100% - .133cqw),
-    91.989% calc(100% - .033cqw), 91.224% 100%, 8.776% 100%,
-    8.011% calc(100% - .033cqw), 7.252% calc(100% - .133cqw),
-    6.504% calc(100% - .299cqw), 5.774% calc(100% - .529cqw),
-    5.067% calc(100% - .822cqw), 4.388% calc(100% - 1.176cqw),
-    3.742% calc(100% - 1.587cqw), 3.135% calc(100% - 2.053cqw),
-    2.570% calc(100% - 2.570cqw), 2.053% calc(100% - 3.135cqw),
-    1.587% calc(100% - 3.742cqw), 1.176% calc(100% - 4.388cqw),
-    .822% calc(100% - 5.067cqw), .529% calc(100% - 5.774cqw),
-    .299% calc(100% - 6.504cqw), .133% calc(100% - 7.252cqw),
-    .033% calc(100% - 8.011cqw), 0% calc(100% - 8.776cqw),
-    0% 8.673cqw,
-    .033% 7.918cqw, .132% 7.167cqw, .296% 6.429cqw, .523% 5.707cqw,
-    .813% 5.008cqw, 1.162% 4.337cqw, 1.569% 3.699cqw, 2.029% 3.098cqw,
-    2.540% 2.540cqw, 3.098% 2.029cqw, 3.699% 1.569cqw, 4.337% 1.162cqw,
-    5.008% .813cqw, 5.707% .523cqw, 6.429% .296cqw, 7.167% .132cqw,
-    7.918% .033cqw, 8.673% 0
-  );
-  clip-path: var(--dashboard-card-shape);
-}
-
-.dashboard-workspace-card:hover .dashboard-workspace-card-surface {
-  background: transparent;
-}
-
-.dashboard-workspace-card-surface--emergency {
-  background: transparent;
-}
-
-.dashboard-workspace-card-surface--locked {
-  background: transparent;
-}
-
-.dashboard-workspace-card-outline-path {
-  fill: rgba(159, 180, 237, 0.062);
-  stroke: rgba(203, 213, 247, 0.20);
-  stroke-width: 1;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: fill 180ms ease, stroke 180ms ease;
-}
-
-.dashboard-workspace-card:hover .dashboard-workspace-card-outline-path,
-.dashboard-workspace-card:focus-visible .dashboard-workspace-card-outline-path {
-  fill: rgba(159, 180, 237, 0.09);
-  stroke: rgba(220, 226, 255, 0.34);
-}
-
-.dashboard-workspace-card-outline-path--emergency {
-  stroke: rgba(248, 113, 113, 0.16);
-}
-
-.dashboard-workspace-card-outline-path--locked {
-  stroke: rgba(251, 191, 36, 0.15);
-}
-
-.dashboard-workspace-card:hover .dashboard-workspace-card-surface--emergency,
-.dashboard-workspace-card:hover .dashboard-workspace-card-surface--locked {
-  background: transparent;
-}
-
-.dashboard-workspace-card-corner-control {
-  bottom: .816cqw;
-  transform: translateX(-50%);
-  /* Keep touch targets usable while leaving clearance inside the SVG pocket. */
-  width: clamp(44px, 12cqw, 64px);
-  min-width: 44px;
-  min-height: 44px;
-  aspect-ratio: 1;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.035);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 3px 8px rgba(0, 0, 0, 0.10);
-  transition: transform 180ms ease, border-color 180ms ease, background 180ms ease, box-shadow 180ms ease, color 180ms ease;
-}
-
-.dashboard-workspace-card-emergency {
-  left: 77.551%;
-  color: rgba(218, 228, 250, 0.68);
-}
-
-.dashboard-workspace-card-lock {
-  left: 92.653%;
-  color: rgba(218, 228, 250, 0.68);
-}
-
-.dashboard-workspace-card-corner-action:hover {
-  transform: translateX(-50%);
-}
-
-.dashboard-workspace-card-emergency:hover,
-.dashboard-workspace-card-emergency.is-active {
-  border-color: rgba(248, 113, 113, 0.85);
-  background: rgba(239, 68, 68, 0.08);
-  box-shadow: 0 0 6px rgba(239, 68, 68, 0.35), inset 0 0 12px rgba(239, 68, 68, 0.38), inset 0 0 4px rgba(239, 68, 68, 0.28);
-  color: #FFFFFF;
-}
-
-.dashboard-workspace-card-lock:hover,
-.dashboard-workspace-card-lock.is-active {
-  border-color: rgba(251, 191, 36, 0.85);
-  background: rgba(245, 158, 11, 0.08);
-  box-shadow: 0 0 6px rgba(245, 158, 11, 0.35), inset 0 0 12px rgba(245, 158, 11, 0.38), inset 0 0 4px rgba(245, 158, 11, 0.28);
-  color: #FFFFFF;
-}
-
-.dashboard-workspace-card-corner-icon {
-  width: 22%;
-  height: 22%;
-  min-width: 15px;
-  min-height: 15px;
-  stroke-width: 1.8;
-}
-
-.dashboard-workspace-card-footer {
-  padding-right: 30.5%;
-  min-height: max(48px, calc(var(--dashboard-card-height, 336px) * .215 - var(--dashboard-card-padding) + 10px));
-}
-
-.dashboard-workspace-card-header {
-  min-height: 2.75rem;
-}
-
-.dashboard-workspace-card .dashboard-room-department:not(.text-red-300):not(.text-amber-300) {
-  color: rgba(222, 231, 255, 0.68);
-}
-
-.dashboard-workspace-card .dashboard-specialty-period {
-  color: rgba(209, 221, 252, 0.70);
-}
-
-.dashboard-workspace-specialties {
-  border-radius: 8px;
-  background: rgba(3, 10, 40, 0.12);
-}
-
-@media (max-width: 1100px) {
-  .dashboard-workspace-card {
-    border-radius: 24px 24px 24px 10px;
-  }
-
-  .dashboard-workspace-card-surface {
-    border-radius: 0;
-  }
-
-  .dashboard-workspace-card-corner-control {
-    bottom: .816cqw;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .dashboard-workspace-card,
-  .dashboard-workspace-card-corner-control,
   .dashboard-view-option,
   .mobile-dashboard-room-card {
     transition: none !important;
@@ -1824,8 +1627,9 @@ html.capacitor-native select {
   animation-play-state: paused !important;
 }
 
-/* Subtle horizontal scrollbar for the zoomable timeline */
-.timeline-scroll::-webkit-scrollbar { height: 8px; width: 8px; }
+/* Match the ruler and room grid when the vertical scrollbar takes up space. */
+.timeline-axis-header, .timeline-scroll { scrollbar-gutter: stable; scrollbar-width: thin; }
+.timeline-axis-header::-webkit-scrollbar, .timeline-scroll::-webkit-scrollbar { height: 8px; width: 8px; }
 .timeline-scroll::-webkit-scrollbar-track { background: transparent; }
 .timeline-scroll::-webkit-scrollbar-thumb {
   background: rgba(6, 182, 212, 0.25);
@@ -1834,7 +1638,7 @@ html.capacitor-native select {
 .timeline-scroll::-webkit-scrollbar-thumb:hover {
   background: rgba(6, 182, 212, 0.4);
 }
-.timeline-scroll { scrollbar-width: thin; scrollbar-color: rgba(6, 182, 212, 0.3) transparent; }
+.timeline-scroll { scrollbar-color: rgba(6, 182, 212, 0.3) transparent; }
 
 /* ═══════════ MOBILNÍ TÉMA — světlá/tmavá varianta (CSS proměnné) ═══════════
    Tmavý motiv se při prvním spuštění aktivuje v layoutu / mobilním entrypointu.
@@ -2125,8 +1929,7 @@ html.capacitor-native select {
 .m-dark {
   color-scheme: dark;
   --m-bg: #050D2D;
-  /* Stejný podklad jako desktopová verze — radiální modré světlo uprostřed
-     nad tmavým přechodem (--app-spatial-background). */
+  /* Původní mobilní tmavý motiv sdílí výchozí podklad aplikace. */
   --m-page-bg: var(--app-spatial-background);
   --m-card: #131F49;
   --m-card-solid: #131F49;
@@ -3167,6 +2970,13 @@ html.capacitor-native select {
   .step-confirm-action-disc {
     width: clamp(116px, 25vh, 170px);
     height: clamp(116px, 25vh, 170px);
+  }
+}
+@media (min-width: 768px) and (max-height: 560px) {
+  .step-confirm-desktop {
+    max-height: 100%;
+    overflow-y: auto;
+    padding-block: 24px;
   }
 }
 
@@ -4765,65 +4575,121 @@ html.capacitor-native select {
   }
 }
 
-/* Dialogy a panely modulů leží v pořadí vrstev pod menu. Na iPhonu na
-   šířku se proto centrují až vedle menu a mimo výřez; zatemnění sahá přes
-   celou obrazovku. Okno notifikací má vlastní rozvržení níže. */
+/* Dialogy pod postranním menu se na iPhonu na šířku centrují vedle menu
+   a mimo výřez. Celoobrazovkové notifikace mají vlastní rozvržení. */
 @media (min-width: 768px) and (max-height: 520px) {
-  main .fixed.inset-0:is(.justify-center, .justify-end):not(.notification-overlay-desktop) {
+  main .fixed.inset-0:is(.justify-center, .justify-end) {
     padding-left: calc(96px + var(--safe-left) + 8px);
   }
-  main .fixed.inset-0.justify-center:not(.notification-overlay-desktop) {
+  main .fixed.inset-0.justify-center {
     padding-right: max(20px, calc(var(--safe-right) + 8px));
   }
 }
 
-/* ── Okno notifikací z detailu sálu ─────────────────────────────────────
-   Zavírací tlačítko mimo výřez a stavový řádek. Na nízké obrazovce se
-   kruhy zmenší podle výšky a obsah se centruje vedle menu, které zůstává
-   nad oknem. */
-@media (min-width: 768px) {
-  .notification-overlay-close {
-    top: calc(2rem + var(--safe-top));
-    right: calc(2rem + var(--safe-right));
+@media (min-width: 768px) and (max-height: 520px) {
+  .notification-overlay-desktop.room-notification-safe {
+    padding: calc(.75rem + var(--safe-top)) calc(4rem + var(--safe-right))
+      calc(.75rem + var(--safe-bottom)) calc(4rem + var(--safe-left));
+  }
+  /* iPhone na šířku zůstává v původní podobě: malé zavření u okraje a popisky
+     v kruzích bez zúžení. Sjednocení s detailem sálu platí od iPadu výš. */
+  .notification-overlay-desktop .notification-overlay-close.notification-overlay-close--desktop {
+    top: 12px;
+    right: 12px;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin-top: var(--safe-top);
+    margin-right: var(--safe-right);
+    padding: 0;
+    border-radius: .75rem;
+    border-color: rgb(255 255 255 / 15%);
+    opacity: 1;
+  }
+  .notification-overlay-desktop .notification-overlay-close.notification-overlay-close--desktop svg {
+    width: 1.25rem;
+    height: 1.25rem;
+    color: rgb(255 255 255 / 75%);
+  }
+  .notification-overlay-desktop .notification-overlay-circle .notification-overlay-label {
+    width: auto;
+    font-size: clamp(10px, 2.1dvh, 12px);
+    overflow-wrap: anywhere;
   }
 }
 
-@media (min-width: 768px) and (max-height: 520px) {
-  .notification-overlay-desktop {
-    --no-h: calc(100dvh - var(--safe-top) - var(--safe-bottom));
-    --no-circle: clamp(108px, calc(var(--no-h) * 0.34), 150px);
-    padding: var(--safe-top) calc(var(--safe-right) + 72px) var(--safe-bottom) calc(96px + var(--safe-left));
-  }
-  .notification-overlay-close {
-    top: calc(12px + var(--safe-top));
-    right: calc(12px + var(--safe-right));
-    width: 48px;
-    height: 48px;
-  }
-  .notification-overlay-content {
-    gap: 12px;
-  }
-  .notification-overlay-title {
-    margin-bottom: 0;
-  }
-  .notification-overlay-title p {
-    margin-bottom: 6px;
-  }
-  .notification-overlay-title h2 {
-    font-size: clamp(22px, calc(var(--no-h) * 0.07), 30px);
-  }
-  .notification-overlay-row {
-    gap: 20px;
-    margin-bottom: 0;
-  }
-  .notification-overlay-circle {
-    width: var(--no-circle);
-    height: var(--no-circle);
-  }
-  .notification-overlay-text {
-    padding-inline: 8px;
-  }
-  .notification-overlay-label {
-    font-size: 12px;
-  }
+/* Daily room performance: preserve the workflow ring beside two quiet metrics. */
+
+/* Room detail atmosphere: gradients paint their own soft falloff. Large blur
+   filters retained stale rectangular tiles on iPad after a phase change. */
+.room-detail-desktop { isolation: isolate; }
+.room-detail-atmosphere {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 25% 85% at 0% 50%, color-mix(in srgb, var(--room-detail-accent) 18%, transparent), transparent 100%),
+    radial-gradient(ellipse 25% 85% at 100% 50%, color-mix(in srgb, var(--room-detail-accent) 18%, transparent), transparent 100%),
+    radial-gradient(ellipse 70% 55% at 50% 48%, color-mix(in srgb, var(--room-detail-accent) 12%, transparent) 0%, color-mix(in srgb, var(--room-detail-accent) 5%, transparent) 42%, transparent 72%),
+    #000;
 }
+.room-detail-center-glow,
+.room-detail-side-glow {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--room-detail-accent) 0%, color-mix(in srgb, var(--room-detail-accent) 72%, transparent) 30%, color-mix(in srgb, var(--room-detail-accent) 22%, transparent) 51%, transparent 70%);
+}
+.room-detail-center-glow { inset: -35%; opacity: var(--room-detail-glow-opacity); }
+.room-detail-side-glow { inset: -30%; opacity: .08; }
+
+
+/* Constrain translated phase copy to an inscribed square of each circle. */
+.room-detail-desktop :is(.room-detail-circle-current, .room-detail-circle-side) {
+  container-type: inline-size;
+}
+.room-detail-desktop :is(.room-detail-circle-content, .room-detail-circle-side-content) {
+  box-sizing: border-box;
+  flex: 0 1 68%;
+  width: 68%;
+  max-width: 68%;
+  max-height: 68%;
+  min-width: 0;
+  padding-inline: 0 !important;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.room-detail-desktop :is(.room-detail-circle-content, .room-detail-circle-side-content) :is(h2, h3, p, span) {
+  max-width: 100%;
+  min-width: 0;
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+}
+.room-detail-desktop .room-detail-circle-content h2 { font-size: clamp(14px, 9cqw, 48px); }
+.room-detail-desktop .room-detail-circle-side-content h3 { font-size: clamp(10px, 9cqw, 25px); }
+
+/* Translated action labels must stay inside their own control. */
+.room-detail-desktop :is(.room-detail-rail-top, .room-detail-rail-bottom) button {
+  min-width: 0;
+  overflow: hidden;
+  container-type: inline-size;
+}
+.room-detail-desktop :is(.room-detail-rail-top, .room-detail-rail-bottom) button > span {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  text-align: center;
+  text-wrap: balance;
+  line-height: 1.15;
+  letter-spacing: .025em;
+  font-size: clamp(6px, 10cqw, 10px);
+}
+.room-detail-desktop :is(.room-detail-rail-top, .room-detail-rail-bottom) button > svg {
+  flex-shrink: 0;
+}
+

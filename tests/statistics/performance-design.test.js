@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -13,7 +14,7 @@ const compile = path => ts.transpileModule(source(path), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React, esModuleInterop: true },
 }).outputText;
 const model = { exports: {} };
-new Function('exports', 'module', compile('lib/statistics-performance.ts'))(model.exports, model);
+new LocalizedFunction('exports', 'module', compile('lib/statistics-performance.ts'))(model.exports, model);
 const componentCode = compile('components/statistics/PerformanceTab.tsx');
 const NOW = '2026-09-29T12:00:00Z';
 const LABELS = ['ARO START', 'Chirurgický výkon', 'ARO KONEC', 'Úklid', 'Obrat pacienta'];
@@ -52,13 +53,13 @@ function harness({ rows = history, props: supplied = {}, workflow: suppliedWorkf
     '../../contexts/WorkflowStatusesContext': { useWorkflowStatusesContext: () => workflow },
     '../../lib/statistics-performance': model.exports,
     './StatisticsReportContext': { useStatisticsReport: (tab, value) => { assert.equal(tab, 'vykonnost'); report = value; } },
-    './PerformancePreloader': { PerformancePreloader: 'PerformancePreloader' },
+    './PerformanceDashboard': {}, './SelectMenu': {}, './tab-dashboard.module.css': {}, './PerformancePreloader': { PerformancePreloader: 'PerformancePreloader' },
     './AppCharts': { GlassCalendar: 'GlassCalendar' },
     './shared': { Card: 'Card', KPIBlock: 'KPIBlock', C: { accent: '#00D9FF', textHi: 'var(--stats-text-strong)', muted: 'var(--stats-muted)', surface2: 'var(--stats-surface-2)', border: 'var(--stats-border)' } },
     './performance-tab.css': {}, './performance-preloader.css': {},
   };
   const module = { exports: {} };
-  new Function('require', 'exports', 'module', componentCode)(name => {
+  new LocalizedFunction('require', 'exports', 'module', componentCode)(name => {
     assert.ok(Object.hasOwn(imports, name), `Unexpected production dependency: ${name}`);
     return imports[name];
   }, module.exports, module);
@@ -155,7 +156,7 @@ test('scoped styles use the Phases Card and KPI rhythm, with focus and table ove
   assert.match(shared, /className="rounded-xl p-3 relative overflow-hidden"/);
   const metric = rule('.stats-performance-metric-box');
   assert.match(metric, /padding:\s*12px/);
-  assert.match(metric, /border-radius:\s*12px/);
+  assert.match(metric, /border-radius:\s*6px/);
   assert.match(metric, /background:\s*var\(--stats-surface\)/);
   assert.match(metric, /min-width:\s*0/);
   assert.ok(Number(metric.match(/min-height:\s*(\d+)px/)[1]) <= 128, 'Compact KPIs must not return to the old 210/225px cards');

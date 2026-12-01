@@ -1,4 +1,10 @@
 'use client';
+import { weekdayLabel } from '../lib/i18n/language';
+// i18n-presentation-enabled
+import { t, tr } from '../lib/i18n/translate';
+import { getAppLocale, getAppLanguage } from '../lib/i18n/language';
+import { useAppLanguage } from '../contexts/LanguageContext';
+
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -22,9 +28,21 @@ import {
   X,
 } from 'lucide-react';
 import type { OperatingRoom } from '../types';
+import type { DraftScheduleAssignment } from '../lib/operativity-planning';
 import { useHospital } from '../contexts/HospitalContext';
 import { useHospitalRealtime } from '../contexts/RealtimeContext';
 import ModulePageHeading from './ModulePageHeading';
+import LiveClock from './LiveClock';
+import { AstraToneSwitch, useAstraTone } from './statistics/AstraAppearance';
+import { OverviewMeasures, OverviewMeter } from './statistics/OverviewDayMetrics';
+import controls from './alerts/alerts-dashboard.module.css';
+import settingsStyles from './settings/desktop/settings-desktop.module.css';
+import overviewStyles from './statistics/overview-calendar.module.css';
+import './statistics/statistics-toolbar.css';
+import './statistics/statistics-astra.css';
+import './statistics/statistics-astra-dark.css';
+import './statistics/statistics-glass.css';
+import './planning/room-schedule-astra.css';
 import {
   ROOM_SCHEDULE_SYSTEM_OPTIONS,
   roomSpecialtyColor,
@@ -68,6 +86,7 @@ interface SelectedCell {
   roomId: string;
   date: string;
   dayPart: RoomScheduleDayPart;
+  fromDraft?: boolean;
 }
 
 interface SchedulePaintDrag {
@@ -79,9 +98,9 @@ interface SchedulePaintDrag {
 }
 
 const WEEKDAYS = ['PO', 'ÚT', 'ST', 'ČT', 'PÁ', 'SO', 'NE'];
-const DATE_FORMATTER = new Intl.DateTimeFormat('cs-CZ', { day: 'numeric', month: 'long', year: 'numeric' });
-const MONTH_FORMATTER = new Intl.DateTimeFormat('cs-CZ', { month: 'long', year: 'numeric' });
-const MONTH_NAME_FORMATTER = new Intl.DateTimeFormat('cs-CZ', { month: 'long' });
+const DATE_FORMATTER = new Intl.DateTimeFormat(getAppLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
+const MONTH_FORMATTER = new Intl.DateTimeFormat(getAppLocale(), { month: 'long', year: 'numeric' });
+const MONTH_NAME_FORMATTER = new Intl.DateTimeFormat(getAppLocale(), { month: 'long' });
 
 function localDate(year: number, month: number, day: number) {
   return new Date(year, month, day, 12, 0, 0, 0);
@@ -122,6 +141,18 @@ function brightenSpecialtyColor(color: string, amount = 0.18) {
   return `#${[channel(16), channel(8), channel(0)].map(item => item.toString(16).padStart(2, '0')).join('')}`.toUpperCase();
 }
 
+/** Barva písma na bloku oboru: černá na světlé barvě, bílá na tmavé (relativní jas WCAG). */
+function slotInk(color: string) {
+  const hex = /^#([0-9a-f]{6})/i.exec(color)?.[1];
+  if (!hex) return '#0f2233';
+  const channel = (index: number) => {
+    const value = parseInt(hex.slice(index, index + 2), 16) / 255;
+    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  };
+  const luminance = 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
+  return luminance > 0.179 ? '#0f2233' : '#ffffff';
+}
+
 function repeatedDateKeys(startKey: string, repeat: RepeatMode) {
   const [year, month, day] = startKey.split('-').map(Number);
   const start = localDate(year, month - 1, day);
@@ -136,11 +167,13 @@ function repeatedDateKeys(startKey: string, repeat: RepeatMode) {
   return keys;
 }
 
-const RoomSpecialtyScheduleManager: React.FC<{ rooms: OperatingRoom[] }> = ({ rooms }) => {
+const RoomSpecialtyScheduleManager: React.FC<{ rooms: OperatingRoom[]; onBackToDraft?: () => void; draftAssignment?: DraftScheduleAssignment }> = ({ rooms, onBackToDraft, draftAssignment }) => {
+  useAppLanguage();
   const { activeHospitalId, activeHospital } = useHospital();
   const [view, setView] = useState<ViewMode>('week');
-  const [anchorDate, setAnchorDate] = useState(() => new Date());
-  const [selectedRoomId, setSelectedRoomId] = useState(rooms[0]?.id || '');
+  const { tone, switchTone } = useAstraTone();
+  const [anchorDate, setAnchorDate] = useState(() => draftAssignment ? new Date(`${draftAssignment.date}T12:00:00`) : new Date());
+  const [selectedRoomId, setSelectedRoomId] = useState(draftAssignment?.roomId || rooms[0]?.id || '');
   const [departments, setDepartments] = useState<Department[]>([]);
   const [allocations, setAllocations] = useState<Allocation[]>([]);
   const [selectedCell, setSelectedCell] = useState<SelectedCell | null>(null);
@@ -159,6 +192,7 @@ const RoomSpecialtyScheduleManager: React.FC<{ rooms: OperatingRoom[] }> = ({ ro
   const [printScope, setPrintScope] = useState<RoomSchedulePrintScope>('all');
   const [printRoomId, setPrintRoomId] = useState('');
   const [loadedYear, setLoadedYear] = useState<number | null>(null);
+  const [draftOpened, setDraftOpened] = useState(false);
   const paintDragRef = useRef<SchedulePaintDrag | null>(null);
   const loadControllerRef = useRef<AbortController | null>(null);
 
@@ -242,22 +276,30 @@ const RoomSpecialtyScheduleManager: React.FC<{ rooms: OperatingRoom[] }> = ({ ro
 
   useHospitalRealtime('departments', () => {
     void loadYear();
-  });
+  }, () => { void loadYear(); });
 
   const departmentMap = useMemo(() => new Map(departments.map((department, index) => [
     department.id,
     { ...department, color: brightenSpecialtyColor(department.accent_color || roomSpecialtyColor(index)) },
-  ])), [departments]);
-  const activeDepartments = useMemo(() => departments.filter(department => department.is_active), [departments]);
+  ])), [departments, getAppLanguage()]);
+  const activeDepartments = useMemo(() => departments.filter(department => department.is_active), [departments, getAppLanguage()]);
 
   const allocationMap = useMemo(() => new Map(
     allocations.map(allocation => [`${allocation.operating_room_id}|${allocation.allocation_date}|${allocation.day_part}`, allocation]),
-  ), [allocations]);
+  ), [allocations, getAppLanguage()]);
+  useEffect(() => {
+    if (!draftAssignment || draftOpened || loading || loadedYear !== year) return;
+    const { roomId, date, part, departmentId } = draftAssignment;
+    setSelectedCell({ roomId, date, dayPart: part === 'FULL_DAY' ? 'AM' : part, fromDraft: true });
+    setSelectedDayParts(part === 'FULL_DAY' ? ['AM', 'PM'] : [part]);
+    setSelectedDepartmentId(departmentMap.get(departmentId)?.is_active ? departmentId : null);
+    setDraftOpened(true);
+  }, [draftAssignment, draftOpened, loading, loadedYear, year, departmentMap]);
   const displayedAllocationMap = useMemo(() => {
     const displayed = new Map(allocationMap);
     paintPreview.forEach((allocation, key) => displayed.set(key, allocation));
     return displayed;
-  }, [allocationMap, paintPreview]);
+  }, [allocationMap, paintPreview, getAppLanguage()]);
 
   const beginSchedulePaint = (event: React.PointerEvent<HTMLButtonElement>, roomId: string, date: string, dayPart: RoomScheduleDayPart) => {
     if (event.button !== 2 || saving) return;
@@ -523,7 +565,7 @@ const RoomSpecialtyScheduleManager: React.FC<{ rooms: OperatingRoom[] }> = ({ ro
       : null;
     if (!display) {
       return (
-        <div className="flex h-full min-h-0 items-center justify-center text-white/22">
+        <div className="flex h-full min-h-0 items-center justify-center text-[color:var(--stats-muted)] opacity-60">
           <Plus className={compact ? 'h-2.5 w-2.5' : 'h-3.5 w-3.5'} />
         </div>
       );
@@ -531,19 +573,19 @@ const RoomSpecialtyScheduleManager: React.FC<{ rooms: OperatingRoom[] }> = ({ ro
     const displayCode = 'short_code' in display ? display.short_code : display.name;
     const displayName = 'short_code' in display ? display.name : null;
     return (
-      <div className="flex h-full min-w-0 items-center justify-center" title={display.name}>
-        {!compact && (
+      <div className="flex h-full min-w-0 items-center justify-center" title={tr(display.name)}>
+        {tr(!compact && (
           <span className="block min-w-0 flex-1 text-center">
-            <span className="block break-words text-[14px] font-black uppercase leading-[1.05] tracking-[0.055em] text-white drop-shadow-sm">
-              {displayCode}
+            <span className={['block break-words text-[14px] font-black uppercase leading-[1.05] tracking-[0.055em]', tone === 'dark' ? 'drop-shadow-sm' : ''].join(' ')}>
+              {tr(displayCode)}
             </span>
-            {displayName && (
-              <span className="mt-1 block break-words text-[7px] font-semibold leading-[1.15] text-white/88">
-                {displayName}
+            {tr(displayName && (
+              <span className="mt-1 block break-words text-[9px] font-semibold leading-[1.15] opacity-90">
+                {tr(displayName)}
               </span>
-            )}
+            ))}
           </span>
-        )}
+        ))}
       </div>
     );
   };
@@ -555,7 +597,13 @@ const RoomSpecialtyScheduleManager: React.FC<{ rooms: OperatingRoom[] }> = ({ ro
     return allocation.department_id ? departmentMap.get(allocation.department_id) : null;
   };
 
-  const filledSlotStyle = (color: string | undefined, strong = false): React.CSSProperties | undefined => color ? ({
+  // Světlý vzhled: plná barva oboru a čitelné písmo podle jasu barvy; tmavý vzhled beze změny.
+  const filledSlotStyle = (color: string | undefined, strong = false): React.CSSProperties | undefined => color ? tone === 'light' ? ({
+    backgroundColor: color,
+    color: slotInk(color),
+    boxShadow: 'inset 0 0 0 1px rgba(15,34,51,0.12)',
+  }) : ({
+    color: '#fff',
     backgroundColor: `${color}${strong ? '82' : '52'}`,
     boxShadow: strong
       ? `inset 0 0 0 1px ${color}E0, inset 0 1px 0 rgba(255,255,255,0.20)`
@@ -574,204 +622,173 @@ const RoomSpecialtyScheduleManager: React.FC<{ rooms: OperatingRoom[] }> = ({ ro
   const selectedDayLabel = selectedDayParts.length === 2
     ? 'Celý den'
     : selectedDayParts[0] === 'PM' ? 'Odpoledne' : 'Dopoledne';
+  const draftConflicts = selectedCell?.fromDraft ? selectedDayParts.flatMap(part => {
+    const existing = allocationMap.get(`${selectedCell.roomId}|${selectedCell.date}|${part}`);
+    if (!existing || (existing.allocation_kind === selectedAllocationKind && existing.department_id === selectedDepartmentId)) return [];
+    const name = existing.allocation_kind === 'SPECIALTY'
+      ? departmentMap.get(existing.department_id ?? '')?.name ?? 'Obor není v seznamu oborů'
+      : ROOM_SCHEDULE_SYSTEM_OPTIONS[existing.allocation_kind].name;
+    return [{ part, name }];
+  }) : [];
 
   return (
-    <div className="statistics-module min-h-full w-full pb-10 font-sans">
-      <header className="mb-7">
-        <ModulePageHeading icon={CalendarRange} kicker="OR PLANNING" title="ROZPIS" mutedTitle="SÁLŮ" />
+    <div className={[controls.host, settingsStyles.shell, 'min-h-full w-full pb-10'].join(' ')}>
+    <div className={['statistics-module statistics-desktop w-full', tone === 'dark' ? controls.dark : ''].join(' ')} data-stats-design="astra" data-astra-tone={tone}>
+      <header className="statistics-page-header">
+        <ModulePageHeading showClock={false} icon={CalendarRange} kicker={tr("OR PLANNING")} title={tr("ROZPIS")} mutedTitle={tr("SÁLŮ")} />
+        <div className="astra-header-nav">
+          <nav className="stats-section-nav" aria-label={tr("Plánovací období")}>
+            <div className="stats-section-tabs" role="tablist" aria-label={tr("Plánovací období")}>
+              {(['week', 'month', 'year'] as ViewMode[]).map(mode => {
+                const Icon = mode === 'week' ? CalendarDays : mode === 'month' ? CalendarRange : Layers3;
+                return <button key={mode} type="button" role="tab" aria-selected={view === mode} tabIndex={view === mode ? 0 : -1} onClick={() => setView(mode)}
+                  onKeyDown={event => {
+                    const modes: ViewMode[] = ['week', 'month', 'year'];
+                    const index = modes.indexOf(mode);
+                    const next = event.key === 'ArrowRight' ? modes[(index + 1) % 3] : event.key === 'ArrowLeft' ? modes[(index + 2) % 3] : event.key === 'Home' ? modes[0] : event.key === 'End' ? modes[2] : null;
+                    if (!next) return;
+                    event.preventDefault();
+                    setView(next);
+                    event.currentTarget.parentElement?.querySelectorAll('button')[modes.indexOf(next)]?.focus();
+                  }}><Icon aria-hidden="true" strokeWidth={1.7} /><span>{tr(mode === 'week' ? 'Týden' : mode === 'month' ? 'Měsíc' : 'Rok')}</span></button>;
+              })}
+            </div>
+          </nav>
+          <AstraToneSwitch tone={tone} onSwitch={switchTone} />
+        </div>
+        <LiveClock />
       </header>
 
-      <section className="admin-toolbar hide-scrollbar mb-4 overflow-x-auto rounded-xl border border-white/[0.06] bg-white/[0.025] p-3">
-        <div className="flex min-w-max items-center gap-2.5">
-          {[
-            { label: 'Operační sály', value: rooms.length, suffix: 'sálů', icon: Building2, color: '#38BDF8' },
-            { label: 'Aktivní obory', value: activeDepartments.length, suffix: 'oborů', icon: Layers3, color: '#A78BFA' },
-            { label: `Přiřazení ${year}`, value: assignedThisYear, suffix: 'bloků', icon: CalendarDays, color: '#34D399' },
-            { label: 'Roční pokrytí', value: coverage, suffix: '%', icon: CalendarRange, color: '#FBBF24' },
-          ].map(({ label, value, suffix, icon: Icon, color }) => (
-            <div key={label} className="relative flex h-[68px] w-[112px] shrink-0 items-center overflow-hidden rounded-lg border border-white/[0.05] bg-black/10 px-3 py-2.5 2xl:w-[128px]">
-              <div className="flex w-full items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="truncate text-[8px] font-semibold uppercase tracking-[0.08em] text-white/38" title={label}>{label}</p>
-                  <div className="mt-1.5 flex items-baseline gap-1">
-                    <span className="text-[22px] font-light leading-none tabular-nums text-white/95">{value}</span>
-                    <span className="text-[8px] font-medium text-white/28">{suffix}</span>
-                  </div>
-                </div>
-                <Icon className="h-4 w-4 shrink-0" style={{ color }} strokeWidth={1.5} />
-              </div>
-            </div>
-          ))}
-
-          <div className="ml-1 h-10 w-px shrink-0 bg-white/[0.07]" aria-hidden="true" />
-
-          <div className="w-[104px] shrink-0">
-            <h2 className="text-[11px] font-semibold leading-tight text-white/92">Plánovací období</h2>
-            <p className="mt-1 text-[8px] leading-tight text-white/38">Rozpis bloků</p>
+      <div className="statistics-tabs stats-commandbar">
+        <div className="stats-commandbar-filters">
+          <div className="stats-day-title"><p>{tr("Rozpis sálů")} <span aria-hidden="true">/</span> <b>{tr("Společný rozpis")}</b></p><h2>{tr(periodTitle)}</h2></div>
+        </div>
+        <div className={[controls.save, 'room-schedule-actions'].join(' ')}>
+          <div className="room-schedule-period" role="group" aria-label={tr("Plánovací období")}>
+            <button type="button" onClick={() => movePeriod(-1)} aria-label={tr("Předchozí období")}><ChevronLeft className="h-4 w-4" aria-hidden="true" /></button>
+            <button type="button" onClick={() => setAnchorDate(new Date())}>{tr("Dnes")}</button>
+            <button type="button" onClick={() => movePeriod(1)} aria-label={tr("Následující období")}><ChevronRight className="h-4 w-4" aria-hidden="true" /></button>
           </div>
-
-          <div className="grid shrink-0 grid-cols-3 rounded-lg border border-white/[0.055] bg-white/[0.025] p-0.5">
-            {(['week', 'month', 'year'] as ViewMode[]).map(mode => (
-              <button
-                key={mode}
-                type="button"
-                onClick={() => setView(mode)}
-                aria-pressed={view === mode}
-                className={`h-8 rounded-md px-3 text-[8px] font-semibold uppercase tracking-[0.08em] ${view === mode ? 'bg-white/[0.09] text-cyan-200' : 'text-white/38 hover:text-white/70'}`}
-              >
-                {mode === 'week' ? 'Týden' : mode === 'month' ? 'Měsíc' : 'Rok'}
-              </button>
-            ))}
-          </div>
-
-          <div className="admin-period-nav flex h-10 w-[190px] shrink-0 items-center justify-between gap-1 rounded-lg border border-white/[0.055] bg-black/10 p-1">
-            <button type="button" onClick={() => movePeriod(-1)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-white/45 hover:bg-white/[0.05] hover:text-white" aria-label="Předchozí období">
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <p className="truncate px-2 text-center text-[11px] font-semibold capitalize text-white/88">{periodTitle}</p>
-            <button type="button" onClick={() => movePeriod(1)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-white/45 hover:bg-white/[0.05] hover:text-white" aria-label="Následující období">
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
-
           {(view === 'month' || view === 'year') && (
-            <select
-              value={selectedRoom?.id || ''}
-              onChange={event => setSelectedRoomId(event.target.value)}
-              className="h-10 w-[180px] shrink-0 rounded-lg border border-white/[0.07] bg-[#10182a] px-3 text-[9px] font-semibold text-white/78 outline-none focus-visible:border-cyan-300/30 focus-visible:ring-2 focus-visible:ring-cyan-300/20"
-              aria-label="Vybrat operační sál"
-            >
+            <select value={selectedRoom?.id || ''} onChange={event => setSelectedRoomId(event.target.value)} className="room-schedule-select" aria-label={tr("Vybrat operační sál")}>
               {rooms.map(room => <option key={room.id} value={room.id}>{room.name}</option>)}
             </select>
           )}
-
-          <button type="button" onClick={() => setAnchorDate(new Date())} className="h-10 rounded-lg border border-white/[0.06] bg-white/[0.025] px-4 text-[9px] font-semibold uppercase tracking-[0.08em] text-white/52 hover:text-white">
-            Dnes
-          </button>
-          <button
-            type="button"
-            onClick={openPrintDialog}
-            disabled={!canPrint}
-            className="flex h-11 shrink-0 items-center gap-2 rounded-lg border border-white/[0.06] bg-white/[0.025] px-4 text-[9px] font-semibold uppercase tracking-[0.08em] text-white/60 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
-            title="Vytisknout rozpis nebo ho uložit jako PDF"
-          >
-            <Printer className="h-4 w-4" aria-hidden="true" />
-            Tisk / PDF
-          </button>
-          {activeDepartments.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setShowLegend(current => !current)}
-              className={`flex h-10 w-10 items-center justify-center rounded-lg border ${showLegend ? 'border-cyan-200/[0.20] bg-cyan-300/[0.10] text-cyan-100' : 'border-white/[0.06] bg-white/[0.025] text-white/42 hover:text-white'}`}
-              aria-label={showLegend ? 'Skrýt legendu operačních oborů' : 'Zobrazit legendu operačních oborů'}
-              aria-expanded={showLegend}
-              aria-controls="room-specialty-legend"
-              title="Legenda oborů"
-            >
-              <Palette className="h-4 w-4" />
-            </button>
-          )}
-          <button type="button" onClick={() => void loadYear()} disabled={loading} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/[0.06] bg-white/[0.025] text-white/42 hover:text-white disabled:opacity-40" aria-label="Obnovit rozpis">
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-          </button>
+          {tr(activeDepartments.length > 0 && (
+            <button type="button" onClick={() => setShowLegend(current => !current)} className={controls.secondary} aria-pressed={showLegend}
+              aria-label={tr(showLegend ? 'Skrýt legendu operačních oborů' : 'Zobrazit legendu operačních oborů')} aria-expanded={showLegend} aria-controls="room-specialty-legend" title={tr("Legenda oborů")}>
+              <Palette className="h-4 w-4" aria-hidden="true" />{tr("Legenda")}</button>
+          ))}
+          <button type="button" onClick={() => void loadYear()} disabled={loading} className={controls.secondary} aria-label={tr("Obnovit rozpis")} title={tr("Obnovit rozpis")}>
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" /></button>
+          <button type="button" onClick={openPrintDialog} disabled={!canPrint} className={controls.secondary} title={tr("Vytisknout rozpis nebo ho uložit jako PDF")}>
+            <Printer className="h-4 w-4" aria-hidden="true" />{tr("Tisk / PDF")}</button>
+          {onBackToDraft && <button type="button" className={controls.primary} onClick={onBackToDraft}><ChevronLeft className="h-4 w-4" aria-hidden="true" />{tr('Zpět do rozpisu')}</button>}
         </div>
-      </section>
+      </div>
 
-      {error && (
-        <div className="mb-4 flex items-start gap-3 rounded-xl border border-amber-300/15 bg-amber-300/[0.045] p-3.5 text-amber-100/85">
-          <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+      <div className="stats-tab-panel room-schedule-panel">
+      <div className={overviewStyles.dayHeader}><OverviewMeasures inline className={settingsStyles.four} items={[
+        { label: 'Operační sály', hint: 'Sály v rozpisu', icon: <Building2 size={17} />, value: rooms.length },
+        { label: 'Aktivní obory', hint: 'Obory k přiřazení', icon: <Layers3 size={17} />, value: activeDepartments.length },
+        { label: t('Přiřazení {0}', year), hint: 'Půldenní bloky v roce', icon: <CalendarDays size={17} />, value: loading && allocations.length === 0 ? '—' : assignedThisYear },
+        { label: 'Roční pokrytí', hint: 'Podíl přiřazených bloků', icon: <CalendarRange size={17} />, value: loading && allocations.length === 0 ? '—' : `${coverage} %`,
+          graphic: !(loading && allocations.length === 0) && <OverviewMeter percent={Number(coverage) || 0} label="Roční pokrytí" /> },
+      ]} /></div>
+
+      {tr(error && (
+        <div className="mb-4 flex items-start gap-3 rounded-[14px] bg-[var(--astra-card)] shadow-[var(--astra-edge)] p-3.5 text-[color:var(--stats-text-strong)]">
+          <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--color-warning)]" />
           <div>
-            <p className="text-xs font-semibold">{error}</p>
-            {migrationRequired && <p className="mt-1 text-[10px] text-white/48">V Supabase SQL Editoru spusťte databázové migrace rozpisu 14 až 16.</p>}
+            <p className="text-xs font-semibold">{tr(error)}</p>
+            {tr(migrationRequired && <p className="mt-1 text-[10px] text-[color:var(--stats-muted)]">{tr("V Supabase SQL Editoru spusťte databázové migrace rozpisu 14 až 16.")}</p>)}
           </div>
         </div>
-      )}
+      ))}
 
-      {activeDepartments.length > 0 && showLegend && (
-        <section id="room-specialty-legend" className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-white/[0.06] bg-white/[0.025] px-4 py-3">
-          <span className="text-[9px] font-bold uppercase tracking-[0.13em] text-white/32">Legenda oborů</span>
-          <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-amber-100/70">
-            <Flag className="h-3 w-3 text-amber-300" aria-hidden="true" />
-            Svátek · den pracovního klidu
-          </span>
-          {Object.values(ROOM_SCHEDULE_SYSTEM_OPTIONS).map(option => (
-            <span key={option.id} className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-white/62">
+      {tr(activeDepartments.length > 0 && showLegend && (
+        <section id="room-specialty-legend" className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[14px] bg-[var(--astra-card)] shadow-[var(--astra-edge)] px-4 py-3">
+          <span className="text-[9px] font-bold uppercase tracking-[0.13em] text-[color:var(--stats-muted)]">{tr("Legenda oborů")}</span>
+          <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-[color:var(--color-warning)]">
+            <Flag className="h-3 w-3 text-[color:var(--color-warning)]" aria-hidden="true" />
+            {tr("Svátek · den pracovního klidu")}</span>
+          {tr(Object.values(ROOM_SCHEDULE_SYSTEM_OPTIONS).map(option => (
+            <span key={option.id} className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-[color:var(--stats-text)]">
               <span className="h-2 w-2 rounded-full" style={{ background: option.color }} />
-              {option.name}
+              {tr(option.name)}
             </span>
-          ))}
-          {activeDepartments.map((department, index) => (
-            <span key={department.id} className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-white/62">
+          )))}
+          {tr(activeDepartments.map((department, index) => (
+            <span key={department.id} className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-[color:var(--stats-text)]">
               <span className="h-2 w-2 rounded-full" style={{ background: departmentMap.get(department.id)?.color || roomSpecialtyColor(index) }} />
-              {department.name}
+              {tr(department.name)}
             </span>
-          ))}
-          {uniqueDepartments > 0 && <span className="ml-auto text-[9px] font-semibold text-cyan-100/45">Použito {uniqueDepartments} oborů</span>}
+          )))}
+          {tr(uniqueDepartments > 0 && <span className="ml-auto text-[9px] font-semibold text-[color:var(--module-tool-active)]">{tr("Použito ")}{tr(uniqueDepartments)}{tr(" oborů")}</span>)}
         </section>
-      )}
+      ))}
 
       {error && departments.length === 0 ? null : loading && allocations.length === 0 ? (
-        <div className="flex min-h-[360px] items-center justify-center rounded-xl border border-white/[0.06] bg-white/[0.025]">
-          <Loader2 className="h-6 w-6 animate-spin text-cyan-300/70" />
+        <div className="flex min-h-[360px] items-center justify-center rounded-[14px] bg-[var(--astra-card)] shadow-[var(--astra-edge)]">
+          <Loader2 className="h-6 w-6 animate-spin text-[color:var(--module-tool-active)]" />
         </div>
       ) : rooms.length === 0 ? (
-        <div className="flex min-h-[320px] flex-col items-center justify-center rounded-xl border border-white/[0.06] bg-white/[0.025] text-center">
-          <Building2 className="h-8 w-8 text-white/24" />
-          <p className="mt-3 text-sm font-semibold text-white/65">Nejprve vytvořte alespoň jeden operační sál.</p>
+        <div className="flex min-h-[320px] flex-col items-center justify-center rounded-[14px] bg-[var(--astra-card)] shadow-[var(--astra-edge)] text-center">
+          <Building2 className="h-8 w-8 text-[color:var(--stats-muted)]" />
+          <p className="mt-3 text-sm font-semibold text-[color:var(--stats-text)]">{tr("Nejprve vytvořte alespoň jeden operační sál.")}</p>
         </div>
       ) : activeDepartments.length === 0 ? (
-        <div className="flex min-h-[320px] flex-col items-center justify-center rounded-xl border border-white/[0.06] bg-white/[0.025] text-center">
-          <Layers3 className="h-8 w-8 text-white/24" />
-          <p className="mt-3 text-sm font-semibold text-white/65">Nejsou založené žádné aktivní operační obory.</p>
-          <p className="mt-1 text-xs text-white/38">Přidejte nebo aktivujte obor v Nastavení → Operační obory.</p>
+        <div className="flex min-h-[320px] flex-col items-center justify-center rounded-[14px] bg-[var(--astra-card)] shadow-[var(--astra-edge)] text-center">
+          <Layers3 className="h-8 w-8 text-[color:var(--stats-muted)]" />
+          <p className="mt-3 text-sm font-semibold text-[color:var(--stats-text)]">{tr("Nejsou založené žádné aktivní operační obory.")}</p>
+          <p className="mt-1 text-xs text-[color:var(--stats-muted)]">{tr("Přidejte nebo aktivujte obor v Nastavení → Operační obory.")}</p>
         </div>
       ) : view === 'week' ? (
-        <section className="overflow-hidden rounded-xl border border-white/[0.06] bg-white/[0.025]">
-          <div className="flex flex-col justify-between gap-2 border-b border-white/[0.055] px-4 py-3 sm:flex-row sm:items-center">
+        <section className="overflow-hidden rounded-[14px] bg-[var(--astra-card)] shadow-[var(--astra-edge)]">
+          <div className="flex flex-col justify-between gap-2 border-b border-[color:var(--stats-border)] px-4 py-3 sm:flex-row sm:items-center">
             <div>
-              <h2 className="text-[15px] font-semibold tracking-tight text-white/95">Týdenní rozpis sálů</h2>
-              <p className="mt-0.5 text-[10px] text-white/50">Kliknutím na blok upravíte obor nebo provozní stav</p>
+              <h2 className="text-[15px] font-semibold tracking-tight text-[color:var(--stats-text-strong)]">{tr("Týdenní rozpis sálů")}</h2>
+              <p className="mt-0.5 text-[10px] text-[color:var(--stats-text)]">{tr("Kliknutím na blok upravíte obor nebo provozní stav")}</p>
             </div>
-            <span className="text-[8px] font-semibold uppercase tracking-[0.13em] text-white/28">Pravým tažením kopírovat · DOP / ODP</span>
+            <span className="text-[9px] font-semibold uppercase tracking-[0.13em] text-[color:var(--stats-muted)]">{tr("Pravým tažením kopírovat · DOP / ODP")}</span>
           </div>
           <div className="overflow-x-auto">
             <div className="min-w-[980px]">
               <div className="grid grid-cols-[220px_repeat(7,minmax(105px,1fr))] bg-transparent">
-                <div className="flex items-end border-b border-r border-white/[0.055] bg-white/[0.035] px-4 py-3 text-[9px] font-semibold uppercase tracking-[0.15em] text-white/38">Operační sál</div>
-                {weekDates.map((date, index) => {
+                <div className="flex items-end border-b border-r border-[color:var(--stats-border)] bg-[var(--stats-surface)] px-4 py-3 text-[9px] font-semibold uppercase tracking-[0.15em] text-[color:var(--stats-muted)]">{tr("Operační sál")}</div>
+                {tr(weekDates.map((date, index) => {
                   const today = dateKey(date) === dateKey(new Date());
                   const holiday = getCzechPublicHoliday(date);
                   return (
                     <div
                       key={dateKey(date)}
-                      title={holiday?.name}
-                      className={`border-b border-r px-2 py-2.5 text-center ${holiday ? 'border-amber-300/[0.16] bg-amber-300/[0.075]' : today ? 'border-white/[0.055] bg-cyan-300/[0.08]' : 'border-white/[0.055] bg-white/[0.035]'}`}
+                      title={tr(holiday?.name)}
+                      className={`border-b border-r px-2 py-2.5 text-center ${holiday ? 'border-amber-300/[0.16] bg-amber-300/[0.075]' : today ? 'border-[color:var(--stats-border)] bg-[color-mix(in_srgb,var(--astra-brand)_12%,transparent)]' : 'border-[color:var(--stats-border)] bg-[var(--stats-surface)]'}`}
                     >
-                      <p className={`text-[9px] font-semibold tracking-[0.12em] ${holiday ? 'text-amber-200' : today ? 'text-cyan-200' : 'text-white/40'}`}>{WEEKDAYS[index]}</p>
-                      <p className={`mt-1 text-[12px] font-semibold tabular-nums ${holiday ? 'text-amber-100' : 'text-white/82'}`}>{date.getDate()}. {date.getMonth() + 1}.</p>
-                      {holiday && (
-                        <p className="mt-1 flex items-center justify-center gap-1 text-[6px] font-bold uppercase tracking-[0.1em] text-amber-200/70">
+                      <p className={`text-[9px] font-semibold tracking-[0.12em] ${holiday ? 'text-[color:var(--color-warning)]' : today ? 'text-[color:var(--module-tool-active)]' : 'text-[color:var(--stats-muted)]'}`}>{weekdayLabel(WEEKDAYS[index])}</p>
+                      <p className={`mt-1 text-[12px] font-semibold tabular-nums ${holiday ? 'text-[color:var(--color-warning)]' : 'text-[color:var(--stats-text-strong)]'}`}>{tr(date.getDate())}. {tr(date.getMonth() + 1)}.</p>
+                      {tr(holiday && (
+                        <p className="mt-1 flex items-center justify-center gap-1 text-[9px] font-bold uppercase tracking-[0.1em] text-[color:var(--color-warning)]">
                           <Flag className="h-2 w-2" aria-hidden="true" />
-                          Svátek
-                        </p>
-                      )}
+                          {tr("Svátek")}</p>
+                      ))}
                     </div>
                   );
-                })}
+                }))}
                 {rooms.map((room, roomIndex) => (
                   <React.Fragment key={room.id}>
-                    <div className="flex min-w-0 items-center gap-3 border-b border-r border-white/[0.055] bg-white/[0.028] px-4 py-3">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-cyan-200/[0.10] bg-cyan-300/[0.055] text-[9px] font-semibold tabular-nums text-cyan-100/75">{String(roomIndex + 1).padStart(2, '0')}</span>
+                    <div className="flex min-w-0 items-center gap-3 border-b border-r border-[color:var(--stats-border)] bg-[var(--stats-surface)] px-4 py-3">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--astra-tile)] text-[9px] font-semibold tabular-nums text-[color:var(--module-tool-active)]">{tr(String(roomIndex + 1).padStart(2, '0'))}</span>
                       <div className="min-w-0">
-                        <p className="break-words text-[12px] font-semibold leading-tight text-white/92">{room.name}</p>
-                        <p className="mt-1 truncate text-[8px] font-medium uppercase tracking-[0.09em] text-white/32">{room.department}</p>
+                        <p className="break-words text-[12px] font-semibold leading-tight text-[color:var(--stats-text-strong)]">{room.name}</p>
+                        <p className="mt-1 truncate text-[9px] font-medium uppercase tracking-[0.09em] text-[color:var(--stats-muted)]">{tr(room.department)}</p>
                       </div>
                     </div>
                     {weekDates.map(date => {
                       const key = dateKey(date);
                       const holiday = getCzechPublicHoliday(date);
                       return (
-                        <div key={key} title={holiday?.name} className={`grid min-h-[76px] min-w-0 grid-cols-2 border-b border-r border-white/[0.055] ${holiday ? 'bg-amber-300/[0.025]' : 'bg-transparent'}`}>
+                        <div key={key} title={tr(holiday?.name)} className={['grid min-h-[76px] min-w-0 grid-cols-2 border-b border-r border-[color:var(--stats-border)]', holiday ? 'bg-amber-300/[0.025]' : 'bg-transparent'].join(' ')}>
                           {(['AM', 'PM'] as RoomScheduleDayPart[]).map(part => {
                             const department = departmentForSlot(room.id, key, part);
                             return (
@@ -782,12 +799,12 @@ const RoomSpecialtyScheduleManager: React.FC<{ rooms: OperatingRoom[] }> = ({ ro
                                 onPointerDown={event => beginSchedulePaint(event, room.id, key, part)}
                                 onPointerEnter={event => extendSchedulePaint(event, room.id, key)}
                                 onContextMenu={event => event.preventDefault()}
-                                aria-label={`Upravit rozpis: ${room.name}, ${DATE_FORMATTER.format(date)}, ${holiday ? `${holiday.name}, ` : ''}${part === 'AM' ? 'dopoledne' : 'odpoledne'}`}
-                                className={`relative min-w-0 select-none bg-transparent px-1.5 py-2 text-left hover:bg-white/[0.04] hover:brightness-110 ${part === 'AM' ? 'border-r border-white/[0.055]' : ''}`}
+                                aria-label={t("Upravit rozpis: {0}, {1}, {2}{3}", room.name, tr(DATE_FORMATTER.format(date)), tr(holiday ? `${holiday.name}, ` : ''), tr(part === 'AM' ? 'dopoledne' : 'odpoledne'))}
+                                className={['relative min-w-0 select-none bg-transparent px-1.5 py-2 text-left hover:bg-[var(--stats-surface-hover)] hover:brightness-110', part === 'AM' ? 'border-r border-[color:var(--stats-border)]' : ''].join(' ')}
                                 style={filledSlotStyle(department?.color)}
                               >
-                                <span className="absolute right-1 top-1 text-[6px] font-bold uppercase tracking-[0.08em] text-white/45">{part === 'AM' ? 'DOP' : 'ODP'}</span>
-                                <div className="h-full px-1 pt-2">{renderAllocation(room.id, key, part)}</div>
+                                <span className="absolute right-1 top-1 text-[9px] font-bold uppercase tracking-[0.08em] text-[color:var(--stats-muted)]">{tr(part === 'AM' ? 'DOP' : 'ODP')}</span>
+                                <div className="h-full px-1 pt-2">{tr(renderAllocation(room.id, key, part))}</div>
                               </button>
                             );
                           })}
@@ -801,18 +818,18 @@ const RoomSpecialtyScheduleManager: React.FC<{ rooms: OperatingRoom[] }> = ({ ro
           </div>
         </section>
       ) : view === 'month' && selectedRoom ? (
-        <section className="rounded-xl border border-white/[0.06] bg-white/[0.025] p-3 sm:p-4">
-          <div className="mb-3 flex items-center justify-between gap-3 border-b border-white/[0.055] px-1 pb-3">
+        <section className="rounded-[14px] bg-[var(--astra-card)] shadow-[var(--astra-edge)] p-3 sm:p-4">
+          <div className="mb-3 flex items-center justify-between gap-3 border-b border-[color:var(--stats-border)] px-1 pb-3">
             <div>
-              <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-cyan-200/55">Měsíční plán</p>
-              <h2 className="mt-1 text-[15px] font-semibold text-white/95">{selectedRoom.name}</h2>
+              <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-[color:var(--module-tool-active)]">{tr("Měsíční plán")}</p>
+              <h2 className="mt-1 text-[15px] font-semibold text-[color:var(--stats-text-strong)]">{tr(selectedRoom.name)}</h2>
             </div>
-            <span className="text-[10px] font-semibold capitalize text-white/42">{MONTH_FORMATTER.format(anchorDate)}</span>
+            <span className="text-[10px] font-semibold capitalize text-[color:var(--stats-muted)]">{tr(MONTH_FORMATTER.format(anchorDate))}</span>
           </div>
           <div className="grid grid-cols-7 gap-1.5">
-            {WEEKDAYS.map(day => <div key={day} className="py-2 text-center text-[9px] font-bold tracking-[0.12em] text-white/35">{day}</div>)}
-            {Array.from({ length: mondayOffset(year, anchorDate.getMonth()) }, (_, index) => <div key={`empty-${index}`} />)}
-            {Array.from({ length: monthDays }, (_, index) => {
+            {tr(WEEKDAYS.map(day => <div key={day} className="py-2 text-center text-[9px] font-bold tracking-[0.12em] text-[color:var(--stats-muted)]">{weekdayLabel(day)}</div>))}
+            {tr(Array.from({ length: mondayOffset(year, anchorDate.getMonth()) }, (_, index) => <div key={`empty-${index}`} />))}
+            {tr(Array.from({ length: monthDays }, (_, index) => {
               const date = localDate(year, anchorDate.getMonth(), index + 1);
               const key = dateKey(date);
               const today = key === dateKey(new Date());
@@ -820,13 +837,13 @@ const RoomSpecialtyScheduleManager: React.FC<{ rooms: OperatingRoom[] }> = ({ ro
               return (
                 <div
                   key={key}
-                  title={holiday?.name}
-                  className={`relative min-h-[94px] overflow-hidden rounded-lg border p-1.5 ${holiday ? 'border-amber-300/[0.22] bg-amber-300/[0.065]' : today ? 'border-cyan-200/[0.20] bg-cyan-300/[0.065]' : 'border-white/[0.055] bg-white/[0.018]'}`}
+                  title={tr(holiday?.name)}
+                  className={`relative min-h-[94px] overflow-hidden rounded-lg border p-1.5 ${holiday ? 'border-amber-300/[0.22] bg-amber-300/[0.065]' : today ? 'border-[color:var(--astra-brand)] bg-[color-mix(in_srgb,var(--astra-brand)_12%,transparent)]' : 'border-[color:var(--stats-border)] bg-[var(--stats-surface)]'}`}
                 >
-                  <span className={`px-1 text-[10px] font-bold tabular-nums ${holiday ? 'text-amber-200' : today ? 'text-cyan-200' : 'text-white/45'}`}>{index + 1}</span>
-                  {holiday && <Flag className="absolute right-1.5 top-1.5 h-2.5 w-2.5 text-amber-300/80" aria-hidden="true" />}
+                  <span className={`px-1 text-[10px] font-bold tabular-nums ${holiday ? 'text-[color:var(--color-warning)]' : today ? 'text-[color:var(--module-tool-active)]' : 'text-[color:var(--stats-muted)]'}`}>{tr(index + 1)}</span>
+                  {tr(holiday && <Flag className="absolute right-1.5 top-1.5 h-2.5 w-2.5 text-[color:var(--color-warning)]" aria-hidden="true" />)}
                   <div className="mt-1 grid h-[60px] grid-cols-2 gap-1">
-                    {(['AM', 'PM'] as RoomScheduleDayPart[]).map(part => {
+                    {tr((['AM', 'PM'] as RoomScheduleDayPart[]).map(part => {
                       const department = departmentForSlot(selectedRoom.id, key, part);
                       return (
                         <button
@@ -836,44 +853,44 @@ const RoomSpecialtyScheduleManager: React.FC<{ rooms: OperatingRoom[] }> = ({ ro
                           onPointerDown={event => beginSchedulePaint(event, selectedRoom.id, key, part)}
                           onPointerEnter={event => extendSchedulePaint(event, selectedRoom.id, key)}
                           onContextMenu={event => event.preventDefault()}
-                          aria-label={`Upravit rozpis: ${selectedRoom.name}, ${DATE_FORMATTER.format(date)}, ${holiday ? `${holiday.name}, ` : ''}${part === 'AM' ? 'dopoledne' : 'odpoledne'}`}
-                          className="relative min-w-0 select-none rounded-md bg-black/10 px-1 py-1.5 text-left hover:brightness-110"
+                          aria-label={t("Upravit rozpis: {0}, {1}, {2}{3}", tr(selectedRoom.name), tr(DATE_FORMATTER.format(date)), tr(holiday ? `${holiday.name}, ` : ''), tr(part === 'AM' ? 'dopoledne' : 'odpoledne'))}
+                          className="relative min-w-0 select-none rounded-md bg-[var(--stats-surface)] px-1 py-1.5 text-left hover:brightness-110"
                           style={filledSlotStyle(department?.color)}
                         >
-                          <span className="absolute right-1 top-1 text-[6px] font-bold text-white/45">{part === 'AM' ? 'DOP' : 'ODP'}</span>
-                          <div className="h-full px-0.5 pt-2">{renderAllocation(selectedRoom.id, key, part)}</div>
+                          <span className="absolute right-1 top-1 text-[9px] font-bold text-[color:var(--stats-muted)]">{tr(part === 'AM' ? 'DOP' : 'ODP')}</span>
+                          <div className="h-full px-0.5 pt-2">{tr(renderAllocation(selectedRoom.id, key, part))}</div>
                         </button>
                       );
-                    })}
+                    }))}
                   </div>
                 </div>
               );
-            })}
+            }))}
           </div>
         </section>
       ) : view === 'year' && selectedRoom ? (
         <section className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
-          {Array.from({ length: 12 }, (_, month) => {
+          {tr(Array.from({ length: 12 }, (_, month) => {
             const count = daysInMonth(year, month);
             const offset = mondayOffset(year, month);
             return (
-              <div key={month} className="rounded-xl border border-white/[0.06] bg-white/[0.025] p-3">
-                <button type="button" onClick={() => { setAnchorDate(localDate(year, month, 1)); setView('month'); }} className="mb-2.5 flex w-full items-center justify-between rounded-lg border border-white/[0.045] bg-white/[0.018] px-3 py-2 text-left hover:bg-white/[0.04]">
-                  <span className="text-[11px] font-semibold capitalize text-white/85">{MONTH_NAME_FORMATTER.format(localDate(year, month, 1))}</span>
-                  <ChevronRight className="h-3.5 w-3.5 text-white/28" />
+              <div key={month} className="rounded-[14px] bg-[var(--astra-card)] shadow-[var(--astra-edge)] p-3">
+                <button type="button" onClick={() => { setAnchorDate(localDate(year, month, 1)); setView('month'); }} className="mb-2.5 flex w-full items-center justify-between rounded-lg border border-[color:var(--stats-border)] bg-[var(--stats-surface)] px-3 py-2 text-left hover:bg-[var(--stats-surface-hover)]">
+                  <span className="text-[11px] font-semibold capitalize text-[color:var(--stats-text-strong)]">{tr(MONTH_NAME_FORMATTER.format(localDate(year, month, 1)))}</span>
+                  <ChevronRight className="h-3.5 w-3.5 text-[color:var(--stats-muted)]" />
                 </button>
                 <div className="grid grid-cols-7 gap-1">
-                  {WEEKDAYS.map(day => <span key={day} className="pb-1 text-center text-[7px] font-bold text-white/25">{day}</span>)}
-                  {Array.from({ length: offset }, (_, index) => <span key={`empty-${index}`} />)}
-                  {Array.from({ length: count }, (_, index) => {
+                  {tr(WEEKDAYS.map(day => <span key={day} className="pb-1 text-center text-[9px] font-bold text-[color:var(--stats-muted)]">{weekdayLabel(day)}</span>))}
+                  {tr(Array.from({ length: offset }, (_, index) => <span key={`empty-${index}`} />))}
+                  {tr(Array.from({ length: count }, (_, index) => {
                     const date = localDate(year, month, index + 1);
                     const key = dateKey(date);
                     const holiday = getCzechPublicHoliday(date);
                     return (
-                      <div key={key} title={holiday?.name} className={`relative grid aspect-square min-h-8 grid-cols-2 gap-px overflow-hidden rounded-[7px] ring-1 ring-inset ${holiday ? 'bg-amber-300/[0.10] ring-amber-300/30' : 'bg-white/[0.05] ring-white/[0.04]'}`}>
-                        <span className={`pointer-events-none absolute inset-x-0 top-0.5 z-10 text-center text-[6px] font-bold tabular-nums ${holiday ? 'text-amber-100' : 'text-white/75'}`}>{index + 1}</span>
-                        {holiday && <span className="pointer-events-none absolute right-1 top-1 z-10 h-1 w-1 rounded-full bg-amber-300" aria-hidden="true" />}
-                        {(['AM', 'PM'] as RoomScheduleDayPart[]).map(part => {
+                      <div key={key} title={tr(holiday?.name)} className={`relative grid aspect-square min-h-8 grid-cols-2 gap-px overflow-hidden rounded-[7px] ring-1 ring-inset ${holiday ? 'bg-amber-300/[0.10] ring-amber-300/30' : 'bg-[var(--stats-surface)] ring-[color:var(--stats-border)]'}`}>
+                        <span className={['pointer-events-none absolute inset-x-0 top-0.5 z-10 text-center text-[9px] font-bold tabular-nums', holiday ? 'text-[color:var(--color-warning)]' : 'text-[color:var(--stats-text)]'].join(' ')}>{tr(index + 1)}</span>
+                        {tr(holiday && <span className="pointer-events-none absolute right-1 top-1 z-10 h-1 w-1 rounded-full bg-amber-300" aria-hidden="true" />)}
+                        {tr((['AM', 'PM'] as RoomScheduleDayPart[]).map(part => {
                           const department = departmentForSlot(selectedRoom.id, key, part);
                           return (
                             <button
@@ -883,26 +900,27 @@ const RoomSpecialtyScheduleManager: React.FC<{ rooms: OperatingRoom[] }> = ({ ro
                               onPointerDown={event => beginSchedulePaint(event, selectedRoom.id, key, part)}
                               onPointerEnter={event => extendSchedulePaint(event, selectedRoom.id, key)}
                               onContextMenu={event => event.preventDefault()}
-                              aria-label={`Upravit rozpis: ${selectedRoom.name}, ${DATE_FORMATTER.format(date)}, ${holiday ? `${holiday.name}, ` : ''}${part === 'AM' ? 'dopoledne' : 'odpoledne'}`}
-                              className="select-none bg-white/[0.018] pt-2 transition-[filter] hover:brightness-110"
+                              aria-label={t("Upravit rozpis: {0}, {1}, {2}{3}", tr(selectedRoom.name), tr(DATE_FORMATTER.format(date)), tr(holiday ? `${holiday.name}, ` : ''), tr(part === 'AM' ? 'dopoledne' : 'odpoledne'))}
+                              className="select-none bg-[var(--stats-surface)] pt-2 transition-[filter] hover:brightness-110"
                               style={filledSlotStyle(department?.color, true)}
-                              title={department ? `${department.name} · ${part === 'AM' ? 'dopoledne' : 'odpoledne'}` : undefined}
+                              title={tr(department ? `${department.name} · ${part === 'AM' ? 'dopoledne' : 'odpoledne'}` : undefined)}
                             />
                           );
-                        })}
+                        }))}
                       </div>
                     );
-                  })}
+                  }))}
                 </div>
               </div>
             );
-          })}
+          }))}
         </section>
       ) : null}
 
+      </div>
       {printOpen && (
         <div className="fixed inset-0 z-[200] flex items-center justify-center p-3 sm:p-5">
-          <button type="button" tabIndex={-1} aria-label="Zavřít tisk rozpisu" className="staff-picker-backdrop absolute inset-0 cursor-default" onClick={() => setPrintOpen(false)} />
+          <button type="button" tabIndex={-1} aria-label={tr("Zavřít tisk rozpisu")} className="staff-picker-backdrop absolute inset-0 cursor-default" onClick={() => setPrintOpen(false)} />
           <div role="dialog" aria-modal="true" aria-labelledby="room-schedule-print-title" className="staff-picker-dialog relative flex max-h-[calc(100dvh-1rem)] w-full max-w-xl flex-col overflow-hidden rounded-xl">
             <header className="staff-picker-header flex shrink-0 items-center justify-between gap-4 border-b border-white/[0.07] px-4 py-4 sm:px-5">
               <div className="flex min-w-0 items-center gap-3">
@@ -910,38 +928,38 @@ const RoomSpecialtyScheduleManager: React.FC<{ rooms: OperatingRoom[] }> = ({ ro
                   <Printer className="h-5 w-5 text-cyan-200/80" strokeWidth={1.7} />
                 </div>
                 <div className="min-w-0">
-                  <p className="mb-1 text-[9px] font-semibold uppercase tracking-[0.2em] text-cyan-300/65">Tisk a PDF</p>
-                  <h2 id="room-schedule-print-title" className="truncate text-lg font-semibold tracking-tight text-white sm:text-xl">Tisk rozpisu sálů</h2>
+                  <p className="mb-1 text-[9px] font-semibold uppercase tracking-[0.2em] text-cyan-300/65">{tr("Tisk a PDF")}</p>
+                  <h2 id="room-schedule-print-title" className="truncate text-lg font-semibold tracking-tight text-white sm:text-xl">{tr("Tisk rozpisu sálů")}</h2>
                 </div>
               </div>
-              <button type="button" onClick={() => setPrintOpen(false)} className="staff-picker-icon-button flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/40" aria-label="Zavřít tisk rozpisu">
+              <button type="button" onClick={() => setPrintOpen(false)} className="staff-picker-icon-button flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/40" aria-label={tr("Zavřít tisk rozpisu")}>
                 <X className="h-4 w-4 text-white/65" />
               </button>
             </header>
 
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
               <section aria-labelledby="room-schedule-print-period">
-                <p id="room-schedule-print-period" className="mb-2 text-[9px] font-semibold uppercase tracking-[0.18em] text-white/55">Období</p>
+                <p id="room-schedule-print-period" className="mb-2 text-[9px] font-semibold uppercase tracking-[0.18em] text-white/55">{tr("Období")}</p>
                 <div className="grid grid-cols-3 gap-2">
-                  {printPeriods.map(option => (
+                  {tr(printPeriods.map(option => (
                     <button
                       key={option.mode}
                       type="button"
                       aria-pressed={printView === option.mode}
                       onClick={() => setPrintView(option.mode)}
-                      className={`min-h-14 rounded-lg border px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/50 ${printView === option.mode ? 'border-cyan-200/30 bg-cyan-300/[0.12]' : 'border-white/[0.07] bg-white/[0.03] hover:bg-white/[0.06]'}`}
+                      className="app-dialog-choice min-h-14 rounded-lg border px-3 py-2 text-left transition-colors"
                     >
-                      <span className={`block text-[11px] font-bold ${printView === option.mode ? 'text-cyan-100' : 'text-white/80'}`}>{option.title}</span>
-                      <span className="mt-0.5 block text-[10px] capitalize text-white/55">{option.label}</span>
+                      <span className="block text-[11px] font-bold">{tr(option.title)}</span>
+                      <span className="mt-0.5 block text-[10px] capitalize text-white/55">{tr(option.label)}</span>
                     </button>
-                  ))}
+                  )))}
                 </div>
               </section>
 
               <section aria-labelledby="room-schedule-print-rooms">
-                <p id="room-schedule-print-rooms" className="mb-2 text-[9px] font-semibold uppercase tracking-[0.18em] text-white/55">Sály</p>
+                <p id="room-schedule-print-rooms" className="mb-2 text-[9px] font-semibold uppercase tracking-[0.18em] text-white/55">{tr("Sály")}</p>
                 <div className="grid grid-cols-2 gap-2">
-                  {([
+                  {tr(([
                     ['all', 'Všechny sály', `${rooms.length} sálů`],
                     ['selected', 'Jeden sál', 'Výběr níže'],
                   ] as const).map(([scope, title, description]) => (
@@ -950,19 +968,19 @@ const RoomSpecialtyScheduleManager: React.FC<{ rooms: OperatingRoom[] }> = ({ ro
                       type="button"
                       aria-pressed={printScope === scope}
                       onClick={() => setPrintScope(scope)}
-                      className={`min-h-14 rounded-lg border px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/50 ${printScope === scope ? 'border-cyan-200/30 bg-cyan-300/[0.12]' : 'border-white/[0.07] bg-white/[0.03] hover:bg-white/[0.06]'}`}
+                      className="app-dialog-choice min-h-14 rounded-lg border px-3 py-2 text-left transition-colors"
                     >
-                      <span className={`block text-[11px] font-bold ${printScope === scope ? 'text-cyan-100' : 'text-white/80'}`}>{title}</span>
-                      <span className="mt-0.5 block text-[10px] text-white/55">{description}</span>
+                      <span className="block text-[11px] font-bold">{tr(title)}</span>
+                      <span className="mt-0.5 block text-[10px] text-white/55">{tr(description)}</span>
                     </button>
-                  ))}
+                  )))}
                 </div>
                 {printScope === 'selected' && (
                   <select
                     value={printRoomId}
                     onChange={event => setPrintRoomId(event.target.value)}
                     className="mt-2 h-11 w-full rounded-lg border border-white/[0.07] bg-[#10182a] px-3 text-[11px] font-semibold text-white/85 outline-none focus-visible:border-cyan-300/30 focus-visible:ring-2 focus-visible:ring-cyan-300/20"
-                    aria-label="Sál pro tisk"
+                    aria-label={tr("Sál pro tisk")}
                   >
                     {rooms.map(room => <option key={room.id} value={room.id}>{room.name}</option>)}
                   </select>
@@ -970,25 +988,24 @@ const RoomSpecialtyScheduleManager: React.FC<{ rooms: OperatingRoom[] }> = ({ ro
               </section>
 
               <div className="rounded-lg border border-white/[0.07] bg-white/[0.03] px-3 py-2.5 text-[11px] leading-relaxed text-white/70">
-                <p>{printDescription}</p>
-                <p className="mt-1 text-white/55">Tiskne se A4 na šířku ve světlých barvách. Pro PDF zvolte v dialogu tisku „Uložit jako PDF“.</p>
+                <p>{tr(printDescription)}</p>
+                <p className="mt-1 text-white/55">{tr("Tiskne se A4 na šířku ve světlých barvách. Pro PDF zvolte v dialogu tisku „Uložit jako PDF“.")}</p>
               </div>
             </div>
 
             <footer className="staff-picker-footer flex shrink-0 gap-2 border-t border-white/[0.07] px-4 py-3 sm:justify-end sm:px-5">
-              <button type="button" onClick={() => setPrintOpen(false)} className="h-11 flex-1 rounded-md px-4 text-[9px] font-semibold uppercase tracking-[0.1em] text-white/60 transition-colors hover:bg-white/5 hover:text-white/80 sm:flex-none">Zrušit</button>
-              <button type="button" onClick={printSchedule} autoFocus className="flex h-11 flex-1 items-center justify-center gap-2 rounded-md bg-cyan-300 px-5 text-[9px] font-bold uppercase tracking-[0.08em] text-[#061724] transition-colors hover:bg-cyan-200 sm:flex-none">
+              <button type="button" onClick={() => setPrintOpen(false)} className="h-11 flex-1 rounded-md px-4 text-[9px] font-semibold uppercase tracking-[0.1em] text-white/60 transition-colors hover:bg-white/5 hover:text-white/80 sm:flex-none">{tr("Zrušit")}</button>
+              <button type="button" onClick={printSchedule} autoFocus className="app-dialog-primary flex h-11 flex-1 items-center justify-center gap-2 rounded-md px-5 text-[9px] font-bold uppercase tracking-[0.08em] transition-colors sm:flex-none">
                 <Printer className="h-3.5 w-3.5" aria-hidden="true" />
-                Otevřít tisk / PDF
-              </button>
+                {tr("Otevřít tisk / PDF")}</button>
             </footer>
           </div>
         </div>
       )}
 
-      {selectedCell && (
+      {tr(selectedCell && (
         <div className="fixed inset-0 z-[200] flex items-center justify-center p-3 sm:p-5">
-          <button type="button" tabIndex={-1} aria-label="Zavřít rozpis sálu" className="staff-picker-backdrop absolute inset-0 cursor-default" onClick={() => { if (!saving) setSelectedCell(null); }} />
+          <button type="button" tabIndex={-1} aria-label={tr("Zavřít rozpis sálu")} className="staff-picker-backdrop absolute inset-0 cursor-default" onClick={() => { if (!saving) setSelectedCell(null); }} />
           <div role="dialog" aria-modal="true" aria-labelledby="room-specialty-dialog-title" className="staff-picker-dialog room-schedule-dialog relative flex max-h-[calc(100dvh-1rem)] w-full max-w-4xl flex-col overflow-hidden rounded-xl">
             <header className="staff-picker-header flex shrink-0 items-center justify-between gap-4 border-b border-white/[0.07] px-4 py-4 sm:px-5">
               <div className="flex min-w-0 items-center gap-3">
@@ -996,68 +1013,76 @@ const RoomSpecialtyScheduleManager: React.FC<{ rooms: OperatingRoom[] }> = ({ ro
                   <CalendarRange className="h-5 w-5 text-cyan-200/80" strokeWidth={1.7} />
                 </div>
                 <div className="min-w-0">
-                  <p className="mb-1 text-[9px] font-semibold uppercase tracking-[0.2em] text-cyan-300/65">Přiřazení rozpisu sálu</p>
-                  <h2 id="room-specialty-dialog-title" className="truncate text-lg font-semibold tracking-tight text-white sm:text-xl">{rooms.find(room => room.id === selectedCell.roomId)?.name}</h2>
+                  <p className="mb-1 text-[9px] font-semibold uppercase tracking-[0.2em] text-cyan-300/65">{tr("Přiřazení rozpisu sálu")}</p>
+                  <h2 id="room-specialty-dialog-title" className="truncate text-lg font-semibold tracking-tight text-white sm:text-xl">{tr(rooms.find(room => room.id === selectedCell.roomId)?.name)}</h2>
                 </div>
               </div>
-              <button type="button" onClick={() => setSelectedCell(null)} disabled={saving} className="staff-picker-icon-button flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/60 disabled:opacity-40" aria-label="Zavřít rozpis sálu">
+              <button type="button" onClick={() => setSelectedCell(null)} disabled={saving} className="staff-picker-icon-button flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/60 disabled:opacity-40" aria-label={tr("Zavřít rozpis sálu")}>
                 <X className="h-4 w-4 text-white/65" />
               </button>
             </header>
 
             <div className="staff-picker-current-bar flex shrink-0 items-center gap-3 px-4 py-3 sm:px-5">
               <div className="flex h-10 min-w-10 shrink-0 items-center justify-center rounded-md border px-2 text-[11px] font-black tracking-[0.05em]" style={{ color: selectedAssignmentColor, borderColor: `${selectedAssignmentColor}72`, background: `${selectedAssignmentColor}30` }}>
-                {selectedAssignmentCode || <Stethoscope className="h-4 w-4" strokeWidth={1.8} />}
+                {tr(selectedAssignmentCode || <Stethoscope className="h-4 w-4" strokeWidth={1.8} />)}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-white/38">Aktuální volba · {selectedDayLabel}</p>
-                <p className="mt-0.5 truncate text-sm font-semibold text-white/90">{selectedAssignment?.name || 'Vyberte operační obor'}</p>
+                <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-white/38">{tr("Aktuální volba · ")}{tr(selectedDayLabel)}</p>
+                <p className="mt-0.5 truncate text-sm font-semibold text-white/90">{tr(selectedAssignment?.name || 'Vyberte operační obor')}</p>
               </div>
               <div className="hidden text-right sm:block">
-                <p className="text-xs font-semibold capitalize text-white/75">{DATE_FORMATTER.format(new Date(`${selectedCell.date}T12:00:00`))}</p>
-                <p className="mt-0.5 text-[8px] uppercase tracking-[0.12em] text-white/30">Plánovaný provoz</p>
+                <p className="text-xs font-semibold capitalize text-white/75">{tr(DATE_FORMATTER.format(new Date(`${selectedCell.date}T12:00:00`)))}</p>
+                <p className="mt-0.5 text-[8px] uppercase tracking-[0.12em] text-white/30">{tr("Plánovaný provoz")}</p>
               </div>
             </div>
 
             <div className="room-schedule-dialog-body min-h-0 flex-1 overflow-hidden p-3 sm:p-4">
-              {selectedCellHoliday && (
-                <div className="mb-3 flex items-start gap-2.5 rounded-lg border border-amber-300/[0.16] bg-amber-300/[0.055] px-3 py-2 text-[9px] font-semibold leading-relaxed text-amber-100/80">
-                  <Flag className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
-                  <span>{selectedCellHoliday.name}<span className="ml-1.5 text-amber-200/45">· {selectedCellHoliday.kind === 'state' ? 'státní svátek' : 'ostatní svátek'}</span></span>
+              {selectedCell.fromDraft && (
+                <div className="mb-3 rounded-lg border border-cyan-300/20 bg-cyan-300/10 px-3 py-2 text-xs">
+                  <p>{tr('Přiřazení z návrhu se zobrazí na dashboardu a časové ose po uložení zde.')}</p>
+                  {draftConflicts.length > 0 && <p className="mt-1 text-amber-200">{tr('Uložením nahradíte tato přiřazení:')}{' '}
+                    {draftConflicts.map(({ part, name }) => `${tr(part === 'AM' ? 'Dopoledne' : 'Odpoledne')}: ${name}`).join(' · ')}
+                  </p>}
                 </div>
               )}
+              {tr(selectedCellHoliday && (
+                <div className="mb-3 flex items-start gap-2.5 rounded-lg border border-amber-300/[0.16] bg-amber-300/[0.055] px-3 py-2 text-[9px] font-semibold leading-relaxed text-amber-100/80">
+                  <Flag className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
+                  <span>{tr(selectedCellHoliday.name)}<span className="ml-1.5 text-amber-200/45">· {tr(selectedCellHoliday.kind === 'state' ? 'státní svátek' : 'ostatní svátek')}</span></span>
+                </div>
+              ))}
 
               <div className="space-y-3">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <section className="overflow-hidden rounded-lg border border-white/[0.07] bg-white/[0.07]">
                     <div className="flex items-center justify-between bg-[#0c1325]/90 px-3 py-2">
-                      <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-white/40">Část dne</p>
-                      <p className="text-[8px] text-white/25">Jeden nebo oba bloky</p>
+                      <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-white/40">{tr("Část dne")}</p>
+                      <p className="text-[8px] text-white/25">{tr("Jeden nebo oba bloky")}</p>
                     </div>
                     <div className="grid grid-cols-3 gap-px">
-                      {([
+                      {tr(([
                         { parts: ['AM'] as RoomScheduleDayPart[], title: 'Dopoledne', description: 'DOP' },
                         { parts: ['PM'] as RoomScheduleDayPart[], title: 'Odpoledne', description: 'ODP' },
                         { parts: ['AM', 'PM'] as RoomScheduleDayPart[], title: 'Celý den', description: 'DOP + ODP' },
                       ]).map(option => {
                         const active = option.parts.length === selectedDayParts.length && option.parts.every(part => selectedDayParts.includes(part));
                         return (
-                          <button key={option.description} type="button" onClick={() => setSelectedDayParts(option.parts)} className={`min-h-13 px-2.5 py-2 text-left transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-300/60 ${active ? 'bg-cyan-300/[0.14]' : 'bg-[#0c1325]/90 hover:bg-white/[0.055]'}`}>
-                            <span className={`block truncate text-[10px] font-bold ${active ? 'text-cyan-100' : 'text-white/65'}`}>{option.title}</span>
-                            <span className="mt-0.5 block text-[8px] font-semibold tracking-[0.12em] text-white/30">{option.description}</span>
+                          <button key={option.description} type="button" aria-pressed={active} onClick={() => setSelectedDayParts(option.parts)} className="app-dialog-choice min-h-13 px-2.5 py-2 text-left transition-colors focus-visible:z-10">
+                            <span className="block truncate text-[10px] font-bold">{tr(option.title)}</span>
+                            <span className="mt-0.5 block text-[8px] font-semibold tracking-[0.12em] text-white/30">{tr(option.description)}</span>
                           </button>
                         );
-                      })}
+                      }))}
                     </div>
                   </section>
 
                   <section className="overflow-hidden rounded-lg border border-white/[0.07] bg-white/[0.07]">
                     <div className="flex items-center justify-between bg-[#0c1325]/90 px-3 py-2">
-                      <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-white/40">Provozní stav sálu</p>
-                      <p className="text-[8px] text-white/25">Mimo běžný provoz</p>
+                      <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-white/40">{tr("Provozní stav sálu")}</p>
+                      <p className="text-[8px] text-white/25">{tr("Mimo běžný provoz")}</p>
                     </div>
                     <div className="staff-picker-grid grid grid-cols-2 gap-px">
-                    {([
+                    {tr(([
                       ['CLOSED', ROOM_SCHEDULE_SYSTEM_OPTIONS.CLOSED, LockKeyhole],
                       ['SERVICE', ROOM_SCHEDULE_SYSTEM_OPTIONS.SERVICE, Wrench],
                     ] as const).map(([kind, option, Icon]) => {
@@ -1065,23 +1090,23 @@ const RoomSpecialtyScheduleManager: React.FC<{ rooms: OperatingRoom[] }> = ({ ro
                       return (
                         <button key={kind} type="button" onClick={() => { setSelectedAllocationKind(kind); setSelectedDepartmentId(null); }} className={`flex min-h-14 items-center gap-2.5 px-3 py-2 text-left transition-colors hover:bg-white/[0.055] focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-300/60 ${active ? 'bg-white/[0.055]' : 'bg-[#0c1325]/90'}`}>
                           <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md border" style={{ color: option.color, borderColor: `${option.color}58`, background: `${option.color}22` }}><Icon className="h-3.5 w-3.5" /></span>
-                          <span className={`min-w-0 truncate text-[10px] font-semibold ${active ? 'text-white' : 'text-white/68'}`}>{option.name}</span>
-                          {active && <Check className="ml-auto h-3.5 w-3.5 shrink-0" style={{ color: option.color }} />}
+                          <span className={`min-w-0 truncate text-[10px] font-semibold ${active ? 'text-white' : 'text-white/68'}`}>{tr(option.name)}</span>
+                          {tr(active && <Check className="ml-auto h-3.5 w-3.5 shrink-0" style={{ color: option.color }} />)}
                         </button>
                       );
-                    })}
+                    }))}
                     </div>
                   </section>
                 </div>
 
                   <section className="overflow-hidden rounded-lg border border-white/[0.07] bg-white/[0.07]">
                     <div className="flex items-center justify-between bg-[#0c1325]/90 px-3 py-2">
-                      <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-white/40">Operační obor</p>
-                      <p className="text-[9px] text-white/28">{activeDepartments.length} aktivních</p>
+                      <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-white/40">{tr("Operační obor")}</p>
+                      <p className="text-[9px] text-white/28">{tr(activeDepartments.length)}{tr(" aktivních")}</p>
                     </div>
-                    {activeDepartments.length > 0 ? (
-                      <div role="radiogroup" aria-label="Vybrat operační obor" className="grid grid-cols-2 gap-px bg-white/[0.07] sm:grid-cols-3 lg:grid-cols-5">
-                        {activeDepartments.map((department, index) => {
+                    {tr(activeDepartments.length > 0 ? (
+                      <div role="radiogroup" aria-label={tr("Vybrat operační obor")} className="grid grid-cols-2 gap-px bg-white/[0.07] sm:grid-cols-3 lg:grid-cols-5">
+                        {tr(activeDepartments.map((department, index) => {
                           const color = departmentMap.get(department.id)?.color || roomSpecialtyColor(index);
                           const active = selectedAllocationKind === 'SPECIALTY' && selectedDepartmentId === department.id;
                           return (
@@ -1090,8 +1115,8 @@ const RoomSpecialtyScheduleManager: React.FC<{ rooms: OperatingRoom[] }> = ({ ro
                               type="button"
                               role="radio"
                               aria-checked={active}
-                              aria-label={`${department.short_code} — ${department.name}`}
-                              title={`${department.name}${department.description ? ` · ${department.description}` : ''}`}
+                              aria-label={t("{0} — {1}", tr(department.short_code), tr(department.name))}
+                              title={t("{0}{1}", tr(department.name), tr(department.description ? ` · ${department.description}` : ''))}
                               onClick={() => { setSelectedAllocationKind('SPECIALTY'); setSelectedDepartmentId(department.id); }}
                               className="group relative min-h-[52px] min-w-0 px-2.5 py-2 text-left transition-[filter,box-shadow,background-color] hover:brightness-110 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-300/70"
                               style={{
@@ -1104,10 +1129,10 @@ const RoomSpecialtyScheduleManager: React.FC<{ rooms: OperatingRoom[] }> = ({ ro
                               <span className="flex items-start justify-between gap-2">
                                 <span className="block min-w-0">
                                   <span className="block text-[10px] font-black uppercase leading-none tracking-[0.08em] text-white">
-                                    {department.short_code}
+                                    {tr(department.short_code)}
                                   </span>
                                   <span className="mt-1 block whitespace-normal break-words text-[9px] font-semibold leading-[1.25] text-white/90">
-                                    {department.name}
+                                    {tr(department.name)}
                                   </span>
                                 </span>
                                 <span
@@ -1119,38 +1144,39 @@ const RoomSpecialtyScheduleManager: React.FC<{ rooms: OperatingRoom[] }> = ({ ro
                               </span>
                             </button>
                           );
-                        })}
+                        }))}
                       </div>
                     ) : (
-                      <div className="flex h-14 items-center justify-center bg-[#0c1325]/90 text-[9px] font-semibold text-white/35">Nejsou dostupné žádné aktivní obory</div>
-                    )}
+                      <div className="flex h-14 items-center justify-center bg-[#0c1325]/90 text-[9px] font-semibold text-white/35">{tr("Nejsou dostupné žádné aktivní obory")}</div>
+                    ))}
                   </section>
 
                   <section className="overflow-hidden rounded-lg border border-white/[0.07] bg-white/[0.07]">
-                    <div className="bg-[#0c1325]/90 px-3 py-2"><p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-white/40">Platnost přiřazení</p></div>
+                    <div className="bg-[#0c1325]/90 px-3 py-2"><p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-white/40">{tr("Platnost přiřazení")}</p></div>
                     <div className="grid grid-cols-3 gap-px">
-                      {([
+                      {tr(([
                         ['single', 'Tento den', 'Jednorázově'],
                         ['month', 'Do konce měsíce', 'Každý týden'],
                         ['year', 'Do konce roku', 'Každý týden'],
                       ] as const).map(([mode, title, description]) => (
-                        <button key={mode} type="button" onClick={() => setRepeatMode(mode)} className={`min-h-14 px-2.5 py-2 text-left transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-300/60 ${repeatMode === mode ? 'bg-violet-300/[0.14]' : 'bg-[#0c1325]/90 hover:bg-white/[0.055]'}`}><span className={`block text-[10px] font-bold leading-tight ${repeatMode === mode ? 'text-violet-100' : 'text-white/65'}`}>{title}</span><span className="mt-0.5 block text-[8px] text-white/30">{description}</span></button>
-                      ))}
+                        <button key={mode} type="button" onClick={() => setRepeatMode(mode)} className={`min-h-14 px-2.5 py-2 text-left transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-300/60 ${repeatMode === mode ? 'bg-violet-300/[0.14]' : 'bg-[#0c1325]/90 hover:bg-white/[0.055]'}`}><span className={`block text-[10px] font-bold leading-tight ${repeatMode === mode ? 'text-violet-100' : 'text-white/65'}`}>{tr(title)}</span><span className="mt-0.5 block text-[8px] text-white/30">{tr(description)}</span></button>
+                      )))}
                     </div>
                   </section>
               </div>
             </div>
 
             <footer className="staff-picker-footer flex shrink-0 flex-col-reverse gap-2 border-t border-white/[0.07] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-              <button type="button" onClick={() => void saveAssignment(null)} disabled={saving || !selectedDayParts.some(part => allocationMap.has(`${selectedCell.roomId}|${selectedCell.date}|${part}`))} className="h-10 rounded-md border border-red-500/15 px-4 text-[9px] font-semibold uppercase tracking-[0.1em] text-red-300/65 transition-colors hover:bg-red-500/[0.07] disabled:cursor-not-allowed disabled:opacity-25">Odebrat přiřazení</button>
+              <button type="button" onClick={() => void saveAssignment(null)} disabled={saving || !selectedDayParts.some(part => allocationMap.has(`${selectedCell.roomId}|${selectedCell.date}|${part}`))} className="h-10 rounded-md border border-red-500/15 px-4 text-[9px] font-semibold uppercase tracking-[0.1em] text-red-300/65 transition-colors hover:bg-red-500/[0.07] disabled:cursor-not-allowed disabled:opacity-25">{tr("Odebrat přiřazení")}</button>
               <div className="flex gap-2">
-                <button type="button" onClick={() => setSelectedCell(null)} disabled={saving} className="h-10 flex-1 rounded-md px-4 text-[9px] font-semibold uppercase tracking-[0.1em] text-white/45 transition-colors hover:bg-white/5 hover:text-white/75 sm:flex-none">Zrušit</button>
-                <button type="button" onClick={() => void saveAssignment(selectedAllocationKind, selectedDepartmentId)} disabled={saving || (selectedAllocationKind === 'SPECIALTY' && !selectedDepartmentId)} className="flex h-10 flex-1 items-center justify-center gap-2 rounded-md bg-cyan-300 px-5 text-[9px] font-bold uppercase tracking-[0.08em] text-[#061724] transition-colors hover:bg-cyan-200 disabled:cursor-not-allowed disabled:opacity-40 sm:flex-none">{saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}Uložit rozpis</button>
+                <button type="button" onClick={() => setSelectedCell(null)} disabled={saving} className="h-10 flex-1 rounded-md px-4 text-[9px] font-semibold uppercase tracking-[0.1em] text-white/45 transition-colors hover:bg-white/5 hover:text-white/75 sm:flex-none">{tr("Zrušit")}</button>
+                <button type="button" onClick={() => void saveAssignment(selectedAllocationKind, selectedDepartmentId)} disabled={saving || (selectedAllocationKind === 'SPECIALTY' && !selectedDepartmentId)} className="app-dialog-primary flex h-10 flex-1 items-center justify-center gap-2 rounded-md px-5 text-[9px] font-bold uppercase tracking-[0.08em] transition-colors disabled:cursor-not-allowed sm:flex-none">{tr(saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />)}{tr(draftConflicts.length > 0 ? 'Nahradit přiřazení' : 'Uložit rozpis')}</button>
               </div>
             </footer>
           </div>
         </div>
-      )}
+      ))}
+    </div>
     </div>
   );
 };

@@ -1,4 +1,9 @@
 'use client';
+// i18n-presentation-enabled
+import { t, tr } from '../../lib/i18n/translate';
+import { getAppLocale, getAppLanguage } from '../../lib/i18n/language';
+import { useAppLanguage } from '../../contexts/LanguageContext';
+
 
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -11,13 +16,14 @@ import { useNowMsAtGranularity } from '../../hooks/useSharedClock';
 import './mobile-timeline-room-detail.css';
 
 const time = (ms: number) => Number.isFinite(ms)
-  ? new Date(ms).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' }) : '—';
-const date = (ms: number) => new Date(ms).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric' });
+  ? new Date(ms).toLocaleTimeString(getAppLocale(), { hour: '2-digit', minute: '2-digit' }) : '—';
+const date = (ms: number) => new Date(ms).toLocaleDateString(getAppLocale(), { day: 'numeric', month: 'numeric' });
 const keyOf = (cycle: { startedAt: string; endedAt: string }) => `${cycle.startedAt}/${cycle.endedAt}`;
 
 export default function MobileTimelineRoomDetail({ room, statuses, cycleEndedAt, onClose }: {
   room: OperatingRoom; statuses: MobileTimelineStatus[]; cycleEndedAt?: Date | null; onClose: () => void;
 }) {
+  useAppLanguage();
   const now = useNowMsAtGranularity(10_000);
   const cycles = (room.completedOperations ?? []).filter(cycle => Number.isFinite(Date.parse(cycle.startedAt))
     && Date.parse(cycle.endedAt) >= Date.parse(cycle.startedAt) && Date.parse(cycle.endedAt) <= now)
@@ -57,32 +63,31 @@ export default function MobileTimelineRoomDetail({ room, statuses, cycleEndedAt,
     };
   }, [onClose]);
 
-  return createPortal(<section className="mobile-phase-detail" aria-label={`Rozpis fází sálu ${room.name}`} lang="cs">
+  return createPortal(<section className="mobile-phase-detail" aria-label={t("Rozpis fází sálu {0}", room.name)} lang={getAppLanguage()}>
     <header className="mobile-phase-detail-header">
-      <button ref={backRef} type="button" onClick={onClose} aria-label="Zpět na rozpis"><ArrowLeft size={23} aria-hidden /></button>
-      <div><p>Rozpis sálu</p><h1>{room.name}</h1><span>{room.department || 'Operační sál'}</span></div>
+      <button ref={backRef} type="button" onClick={onClose} aria-label={tr("Zpět na rozpis")}><ArrowLeft size={23} aria-hidden /></button>
+      <div><p>{tr("Rozpis sálu")}</p><h1>{room.name}</h1><span>{(room.department || tr('Operační sál'))}</span></div>
     </header>
     <div className="mobile-phase-detail-content">
-      <div className="mobile-phase-detail-state"><i style={{ background: phase.color }} aria-hidden />{cycleEndedAt ? 'Dokončený cyklus' : `Nyní: ${phase.title}`}</div>
-      {!cycleEndedAt && <label className="mobile-phase-cycle-picker">Zobrazený cyklus
-        <select value={selectedCycle ? keyOf(selectedCycle) : 'live'} onChange={event => setSelection(event.target.value)}>
-          <option value="live">Aktuální cyklus</option>
-          {cycles.map(cycle => <option key={keyOf(cycle)} value={keyOf(cycle)}>{date(Date.parse(cycle.startedAt))} · {time(Date.parse(cycle.startedAt))}–{time(Date.parse(cycle.endedAt))}</option>)}
+      <div className="mobile-phase-detail-state"><i style={{ background: phase.color }} aria-hidden />{tr(cycleEndedAt ? 'Dokončený cyklus' : `Nyní: ${phase.title}`)}</div>
+      {tr(!cycleEndedAt && <label className="mobile-phase-cycle-picker">{tr("Zobrazený cyklus")}<select value={selectedCycle ? keyOf(selectedCycle) : 'live'} onChange={event => setSelection(event.target.value)}>
+          <option value="live">{tr("Aktuální cyklus")}</option>
+          {tr(cycles.map(cycle => <option key={keyOf(cycle)} value={keyOf(cycle)}>{tr(date(Date.parse(cycle.startedAt)))} · {tr(time(Date.parse(cycle.startedAt)))}–{tr(time(Date.parse(cycle.endedAt)))}</option>))}
         </select>
-      </label>}
+      </label>)}
       <div className="mobile-phase-summary">
-        <div><span>{completed ? 'Dokončený cyklus' : 'Aktuální cyklus'}</span><strong>{hasLiveCycle && Number.isFinite(startMs) && endMs >= startMs ? phaseDurationLabel(endMs - startMs) : '—'}</strong></div>
-        <div><span>{hasLiveCycle && Number.isFinite(startMs) ? date(startMs) : 'Začátek – konec'}</span><strong>{hasLiveCycle ? time(startMs) : '—'} <small>–</small> {completed ? time(endMs) : hasLiveCycle ? 'nyní' : '—'}</strong></div>
+        <div><span>{tr(completed ? 'Dokončený cyklus' : 'Aktuální cyklus')}</span><strong>{tr(hasLiveCycle && Number.isFinite(startMs) && endMs >= startMs ? phaseDurationLabel(endMs - startMs) : '—')}</strong></div>
+        <div><span>{tr(hasLiveCycle && Number.isFinite(startMs) ? date(startMs) : 'Začátek – konec')}</span><strong>{tr(hasLiveCycle ? time(startMs) : '—')} <small>–</small> {tr(completed ? time(endMs) : hasLiveCycle ? 'nyní' : '—')}</strong></div>
       </div>
-      <div className="mobile-phase-section-heading"><h2>Časy jednotlivých fází</h2><Clock3 size={18} aria-hidden /></div>
-      <p className="mobile-phase-caption">Zaznamenané intervaly{!completed && rows.length > 0 ? ' · průběžně aktualizováno' : ''}</p>
-      {rows.length > 0 ? <ol className="mobile-phase-list">{rows.map(row => <li key={row.key} style={{ '--phase-color': row.color } as React.CSSProperties}>
+      <div className="mobile-phase-section-heading"><h2>{tr("Časy jednotlivých fází")}</h2><Clock3 size={18} aria-hidden /></div>
+      <p className="mobile-phase-caption">{tr("Zaznamenané intervaly")}{tr(!completed && rows.length > 0 ? ' · průběžně aktualizováno' : '')}</p>
+      {tr(rows.length > 0 ? <ol className="mobile-phase-list">{tr(rows.map(row => <li key={row.key} style={{ '--phase-color': row.color } as React.CSSProperties}>
         <span className="mobile-phase-marker" aria-hidden />
-        <div className="mobile-phase-row-heading"><h3>{row.name}</h3><strong>{phaseDurationLabel(row.endMs - row.startMs)}</strong></div>
-        <div className="mobile-phase-row-time"><span><time dateTime={new Date(row.startMs).toISOString()}>{time(row.startMs)}</time> – {row.live ? 'nyní' : <time dateTime={new Date(row.endMs).toISOString()}>{date(row.startMs) !== date(row.endMs) ? `${date(row.endMs)} ` : ''}{time(row.endMs)}</time>}</span>{row.live && <span className="mobile-phase-live">Probíhá</span>}</div>
-      </li>)}</ol> : <div className="mobile-phase-empty">{hasLiveCycle ? 'Pro tento cyklus nejsou zaznamenány časy fází.' : 'Sál nyní nemá aktivní cyklus. Dokončený cyklus můžete vybrat výše.'}</div>}
-      {Number.isFinite(pauseMs) && <p className="mobile-phase-pause">Pauza od {time(pauseMs)} · {phaseDurationLabel(Math.max(0, now - pauseMs))}. Aktuální pauza se do času fáze nezapočítává.</p>}
-      {missing.length > 0 && <details className="mobile-phase-missing"><summary>Fáze bez časového záznamu ({missing.length})</summary><ul>{missing.map(({ status, index }) => <li key={index}>{status.name || status.title || `Fáze ${index + 1}`}<span>Bez záznamu</span></li>)}</ul></details>}
+        <div className="mobile-phase-row-heading"><h3>{tr(row.name)}</h3><strong>{tr(phaseDurationLabel(row.endMs - row.startMs))}</strong></div>
+        <div className="mobile-phase-row-time"><span><time dateTime={new Date(row.startMs).toISOString()}>{tr(time(row.startMs))}</time> – {tr(row.live ? 'nyní' : <time dateTime={new Date(row.endMs).toISOString()}>{tr(date(row.startMs) !== date(row.endMs) ? `${date(row.endMs)} ` : '')}{tr(time(row.endMs))}</time>)}</span>{tr(row.live && <span className="mobile-phase-live">{tr("Probíhá")}</span>)}</div>
+      </li>))}</ol> : <div className="mobile-phase-empty">{tr(hasLiveCycle ? 'Pro tento cyklus nejsou zaznamenány časy fází.' : 'Sál nyní nemá aktivní cyklus. Dokončený cyklus můžete vybrat výše.')}</div>)}
+      {tr(Number.isFinite(pauseMs) && <p className="mobile-phase-pause">{tr("Pauza od ")}{tr(time(pauseMs))} · {tr(phaseDurationLabel(Math.max(0, now - pauseMs)))}{tr(". Aktuální pauza se do času fáze nezapočítává.")}</p>)}
+      {tr(missing.length > 0 && <details className="mobile-phase-missing"><summary>{tr("Fáze bez časového záznamu (")}{tr(missing.length)})</summary><ul>{tr(missing.map(({ status, index }) => <li key={index}>{tr(status.name || status.title || `Fáze ${index + 1}`)}<span>{tr("Bez záznamu")}</span></li>))}</ul></details>)}
     </div>
   </section>, document.body);
 }

@@ -1,3 +1,4 @@
+import { getAppLocale } from '../../lib/i18n/language';
 import type { AcuteRequest } from '../../lib/acute-requests';
 import type { AcuteRequestEvent } from '../../hooks/useAcuteRequests';
 import type { OperatingRoom } from '../../types';
@@ -44,12 +45,12 @@ export function latestReorder(requestId: string, events: AcuteRequestEvent[]): A
 
 export function formatTime(value: string | null): string {
   if (!value || !Number.isFinite(Date.parse(value))) return 'Nenastaveno';
-  return new Intl.DateTimeFormat('cs-CZ', { hour: '2-digit', minute: '2-digit' }).format(new Date(value));
+  return new Intl.DateTimeFormat(getAppLocale(), { hour: '2-digit', minute: '2-digit' }).format(new Date(value));
 }
 
 export function formatDateTime(value: string | null): string {
   if (!value || !Number.isFinite(Date.parse(value))) return 'Nenastaveno';
-  return new Intl.DateTimeFormat('cs-CZ', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(value));
+  return new Intl.DateTimeFormat(getAppLocale(), { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(value));
 }
 
 export function toLocalInput(value: string | null): string {

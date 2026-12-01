@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -32,7 +33,7 @@ const inventory = findNode(constants, node => ts.isVariableDeclaration(node)
   && ts.isIdentifier(node.name) && node.name.text === 'SIDEBAR_ITEMS').initializer;
 const iconNames = [...new Set(inventory.elements.map(item => item.properties
   .find(property => property.name?.getText(constants) === 'icon').initializer.getText(constants)))];
-const items = new Function(...iconNames, `return (${inventory.getText(constants)});`)(...iconNames.map(name => icons[name]));
+const items = new LocalizedFunction(...iconNames, `return (${inventory.getText(constants)});`)(...iconNames.map(name => icons[name]));
 const { outputText } = ts.transpileModule(source, {
   fileName: 'MobileNav.tsx',
   compilerOptions: { jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
@@ -75,7 +76,6 @@ function harness(initial = {}, initiallyAllowed = items.map(item => item.id)) {
     },
     'lucide-react': icons,
     '../constants': { SIDEBAR_ITEMS: items },
-    '../hooks/useAppDesign': { useAppDesign: () => ({ design: initial.design ?? 'classic' }) },
     '../contexts/AuthContext': { useAuth: () => ({ isSuperAdmin: false, hasModuleAccess: id => allowed.has(id), logout: async () => {} }) },
     './ui/Drawer': { Drawer: 'drawer' },
     './mobile/mobile-navigation.css': {},
@@ -83,7 +83,7 @@ function harness(initial = {}, initiallyAllowed = items.map(item => item.id)) {
     './mobile/mobile-orbit-more.css': {},
   };
   const module = { exports: {} };
-  new Function('require', 'exports', 'module', outputText)(name => {
+  new LocalizedFunction('require', 'exports', 'module', outputText)(name => {
     assert.ok(Object.hasOwn(imports, name), `Unexpected dependency: ${name}`);
     return imports[name];
   }, module.exports, module);
@@ -99,7 +99,7 @@ function harness(initial = {}, initiallyAllowed = items.map(item => item.id)) {
       const [drawer] = elements(tree, element => element.type === 'drawer');
       const tabs = elements(nav, element => element.type === 'button');
       const [group] = elements(drawer, element => element.props['aria-label'] === 'Další moduly');
-      return { nav, drawer, tabs, more: tabs.at(-1), links: elements(group, element => element.type === 'button') };
+      return { frost: elements(tree, el => el.props.className?.split(' ').includes('mobile-dock-frost')), nav, drawer, tabs, more: tabs.at(-1), links: elements(group, element => element.type === 'button') };
     },
   };
 }
@@ -117,8 +117,8 @@ test('open-room dock has reference labels, order and existing authenticated dest
   assert.ok(view.tabs.every(tab => tab.props.type === 'button'));
 });
 
-test('Cliniq overview uses the identical room-detail dock and keeps other modules in More', () => {
-  const overview = harness({ design: 'cliniq' }).render();
+test('overview uses the identical room-detail dock and keeps other modules in More', () => {
+  const overview = harness().render();
   const detail = harness({ roomDetail: true }).render();
   assert.equal(overview.nav.props.className, detail.nav.props.className);
   assert.deepEqual(overview.tabs.map(content), detail.tabs.map(content));
@@ -126,11 +126,11 @@ test('Cliniq overview uses the identical room-detail dock and keeps other module
   assert.deepEqual(overview.tabs.map(tab => tab.props['aria-current']), detail.tabs.map(tab => tab.props['aria-current']));
 });
 
-test('every Cliniq module retains the overview dock, icons, destinations and active selection', () => {
-  const overview = harness({ design: 'cliniq' }).render();
+test('every module retains the overview dock, icons, destinations and active selection', () => {
+  const overview = harness().render();
   const primary = ['dashboard', 'acute-requests', 'timeline'];
   for (const item of items) {
-    const app = harness({ design: 'cliniq', currentView: item.id });
+    const app = harness({ currentView: item.id });
     const view = app.render();
     assert.equal(view.nav.props.className, overview.nav.props.className, item.id);
     assert.deepEqual(view.tabs.map(content), overview.tabs.map(content), item.id);
@@ -158,24 +158,22 @@ test('the shared dock retains blurred glass and the same active pill for More', 
   assert.match(blur, /blur\(28px\)/);
 });
 
-test('Cliniq requests share the detail dock with only Requests selected', () => {
-  const view = harness({ design: 'cliniq', currentView: 'acute-requests' }).render();
+test('requests share the detail dock with only Requests selected', () => {
+  const view = harness({ currentView: 'acute-requests' }).render();
   const detail = harness({ roomDetail: true }).render();
   assert.equal(view.nav.props.className, detail.nav.props.className);
   assert.deepEqual(view.tabs.map(content), detail.tabs.map(content));
   assert.deepEqual(view.tabs.map(tab => tab.props['aria-current']), [undefined, 'page', undefined, undefined]);
-  assert.ok(!harness({ design: 'classic', currentView: 'acute-requests' }).render().nav.props.className.includes('mobile-orbit-nav'));
 });
 
-test('Cliniq Plan uses the shared dock, preserves routing and selects only Plan', () => {
-  const app = harness({ design: 'cliniq', currentView: 'timeline' });
+test('Plan uses the shared dock, preserves routing and selects only Plan', () => {
+  const app = harness({ currentView: 'timeline' });
   const view = app.render();
   assert.equal(view.nav.props.className, harness({ roomDetail: true }).render().nav.props.className);
   assert.deepEqual(view.tabs.map(content), ['Sály', 'Požadavky', 'Plán', 'Více']);
   assert.deepEqual(view.tabs.map(tab => tab.props['aria-current']), [undefined, undefined, 'page', undefined]);
   view.tabs[2].props.onClick();
   assert.deepEqual(app.calls, ['timeline']);
-  assert.ok(!harness({ design: 'classic', currentView: 'timeline' }).render().nav.props.className.includes('mobile-orbit-nav'));
 });
 
 test('permission filtering removes unavailable primary and More destinations without replacements', () => {
@@ -219,19 +217,14 @@ test('every other permitted module remains reachable through More, including its
   assert.equal(app.render().drawer.props.open, false, 'Selecting a module closes the drawer');
 });
 
-test('normal navigation keeps its original labels, primary modules and active tab', () => {
+test('Classic navigation no longer exists: outside room detail the dock is the shared one', () => {
   for (const initial of [{}, { roomDetail: false }]) {
     const app = harness({ ...initial, currentView: 'timeline' });
     let view = app.render();
-    assert.deepEqual(view.tabs.map(content), ['Přehled', 'Tok', 'Rozpis', 'Statistiky', 'Více']);
-    assert.ok(!view.nav.props.className.split(' ').includes('mobile-orbit-nav'));
-    assert.deepEqual(view.tabs.slice(0, -1).map(tab => tab.props['aria-current']), [undefined, undefined, 'page', undefined]);
-    view.tabs[2].props.onClick();
-    assert.deepEqual(app.calls, ['timeline']);
-    view.more.props.onClick();
-    view = app.render();
-    assert.deepEqual(view.links.map(content), ['Akutní výkony', 'Upozornění', 'Nastavení']);
-    assert.equal(view.more.props['data-active'], undefined);
+    assert.deepEqual(view.tabs.map(content), ['Sály', 'Požadavky', 'Plán', 'Více']);
+    assert.ok(view.nav.props.className.split(' ').includes('mobile-orbit-nav'));
+    assert.deepEqual(view.tabs.slice(0, -1).map(tab => tab.props['aria-current']), [undefined, undefined, 'page']);
+    assert.doesNotMatch(source, /useAppDesign|MOBILE_LABELS|PRIMARY_IDS/);
   }
 });
 
@@ -265,7 +258,7 @@ test('the real App enables the dock only for an open dashboard or authorized acu
     && attribute.name.getText(app) === 'roomDetail');
   assert.ok(prop?.initializer && ts.isJsxExpression(prop.initializer));
   const expression = prop.initializer.expression.getText(app);
-  const enabled = new Function('selectedRoom', 'currentView', 'acuteRoomEnabled', `return (${expression});`);
+  const enabled = new LocalizedFunction('selectedRoom', 'currentView', 'acuteRoomEnabled', `return (${expression});`);
   for (const currentView of items.map(item => item.id)) {
     for (const selectedRoom of [null, { id: 'real-room' }]) {
       for (const acuteRoomEnabled of [false, true]) {
@@ -273,6 +266,18 @@ test('the real App enables the dock only for an open dashboard or authorized acu
           && (currentView === 'dashboard' || (currentView === 'timeline' && acuteRoomEnabled)),
         JSON.stringify({ currentView, selectedRoom, acuteRoomEnabled }));
       }
+    }
+  }
+});
+
+
+test('every mobile destination shares one noninteractive frosted backdrop, including room detail', () => {
+  for (const item of items) {
+    for (const roomDetail of [false, true]) {
+      const view = harness({ currentView: item.id, roomDetail }).render();
+      assert.equal(view.frost.length, 1, `${item.id}/${roomDetail}`);
+      assert.equal(view.frost[0].props['aria-hidden'], 'true');
+      assert.match(view.frost[0].props.className, /md:hidden/);
     }
   }
 });

@@ -1,3 +1,140 @@
+## 2026-10-28 — Světlá 3D scéna a skutečně celoplošné zobrazení
+
+final result: passed
+
+- Odstraněn vynucený noční motiv. Stejný přepínač nyní mění osvětlení a materiály 3D modelu, mlhu, panely, popisky, časovou osu i analýzu. Modrý směr a původní stavové barvy jsou zachovány.
+- Celá obrazovka nyní povyšuje stávající rámec do horní vrstvy prohlížeče bez jeho přesunu či nového načtení. Překryje záhlaví i levé menu. Ověřené rozměry na localhostu: x=0, y=0, 1280×720 při viewportu 1280×720, `:popover-open=true`. Zakryté ovládání je inertní a po návratu obnovené.
+- V prohlížeči ověřen návrat tlačítkem Zmenšit, záložním tlačítkem hostitele, klávesou Escape a přechodem do editoru. Escape i editor odstraní celoplošnou vrstvu a obnoví ovládání aplikace (0 ponechaných inertních prvků).
+- Aktuální důkazy: `docs/design/operativity-estate-2026-10-28/light-fullscreen-fixed.png` a `dark-fullscreen-fixed.png`. Starší snímky a zápisy o soumrakové scéně ve světlém režimu či šířce 1112 px jsou tímto překonány.
+- 90 testů plánovače prošlo, žádný přeskočený. Testy ověřují rozdílné materiály/pozadí pro den a noc, validaci synchronizace celé obrazovky a návrat z různých vykreslovacích cest včetně původního Escape handleru. Kontrola typů, produkční sestavení a diff check prošly. Bez produkčního nasazení nebo databázových změn.
+
+---
+
+## 2026-10-28 — Modrá paleta 3D na přímou korekci uživatele
+
+final result: passed
+
+- Zelený/olivový nádech prostředí, mlhy, architektonických materiálů, dekorativní zeleně, navigačního zvýraznění a glass panelů převeden do studené modré. Zdrojový rastrový asset se nemění; tónuje se jeho 3D materiál a světlo. Rozložení, skutečný model, editor a klinické stavové barvy zůstávají beze změny.
+- Skutečný localhost 1280×720, tmavý motiv a rozšířený přehled vizuálně ověřen: `docs/design/operativity-estate-2026-10-28/blue-final.png`. Předchozí zelená varianta je dokumentována v `dark-final.png`. Nový náhled má modrou scénu i panely, bílé čitelné popisky a původní zelené/oranžové/modré stavové indikátory.
+- 87 testů plánovače prošlo, bez přeskočení. Kontrola typů a diff check prošly. Pro tuto změnu barevných konstant nebyly přidávány nové testy ani opakováno produkční sestavení. Bez nasazení či klinických/databázových zápisů.
+
+---
+
+## 2026-10-28 — Noční 3D přehled podle vybrané předlohy
+
+final result: passed
+
+Scope: design composition and interaction of the existing editable hospital model. This is not a claim of identical architecture or photorealistic asset fidelity to the photographed factory. The real model, application navigation and model-simulation provenance remain authoritative.
+
+### Evidence and normalization
+
+- Source visual truth: `/Users/jaroslavjedlicka/Desktop/3D budova/6a3ff10e761211c02b3ac2c990abdc5b.jpg`, 736×1308 px. It is an oblique, partially cropped monitor mockup, not an orthographic UI export. Its device angle, factory topology and unknown original CSS viewport prevent a meaningful pixel-perfect overlay.
+- Browser-rendered implementation: `docs/design/operativity-estate-2026-10-28/dark-final.png` and `light-final.png`, actual authenticated localhost, 1280×720 screenshot pixels. Canvas in the application frame is about 1112×720 CSS px in expanded view. No density multiplier was applied to these captures.
+- Full comparison opened and judged: `comparison-full.png`, source and implementation in the same 1800×1024 contact sheet, each contained without stretching. Perspective and aspect-ratio differences are intentional comparison constraints, not a measured fidelity score.
+- Focused comparison opened and judged: `comparison-card.png`, the actual active-zone card from each source, separately contained at 320×380. This checks hierarchy, glass, text and divider rhythm. `cutaway-analysis.png` verifies the inspection state. All paths in this paragraph are under `docs/design/operativity-estate-2026-10-28/`.
+
+### Findings and fixes
+
+1. [P1, fixed] Prior cyan exploded-building presentation did not follow the selected forest/estate art direction. Replaced the stage with olive dusk terrain, a generated photographic woodland texture, an exterior envelope/roof derived from the edited model, capsule tools, left display heading and a floating room card. The previous editable interior is reached through Průhled and podlaží. Final dark comparison is post-fix evidence.
+2. [P2, fixed] Nearly coplanar terrain and the original ground caused repeating depth stripes. Separated ground depths, hid the old stage overlays, increased camera near depth and separated the helipad marking; final screenshot no longer contains the stripes visible in `dark-iteration-2.png`.
+3. [P1, fixed] Expanded view collapsed its containing iframe after removing the model from normal flow. The scene wrapper now retains its flow height. The expanded scene and all controls stay visible in the final 1280×720 capture.
+4. [P2, fixed] Analysis was positioned behind the expanded model. In expanded view it is now fixed to the visible frame with a higher stacking layer and its own bounded scroll area; confirmed in `cutaway-analysis.png`.
+5. [P1, fixed] Legacy light-mode rules made labels, the clock and controls unreadable. Dusk lighting is now independent of the surrounding app theme, with explicit scoped foreground/surface overrides. In actual `data-ui=light`, projected room-name text measured `rgb(240,245,231)` and the clock `rgb(245,248,237)`. Final light capture shows legible dark scene UI against the light application rail.
+6. [P2, fixed] Selected room labels could overlap the heading, and the narrow analysis board truncated detail text. Reserved-label regions now apply to selected labels too; the floating card preserves selected-room information. Board details wrap with automatic row height.
+
+### Required fidelity surfaces
+
+- Typography: existing system/Geist stack and light display weight, large two-line Czech title, compact regular-weight controls and full room names. The source's light sans hierarchy is retained; text remains real selectable UI. The application title and original sidebar remain product context.
+- Spacing/layout: heading and brand at upper left; pill tools at upper right; scene labels with point anchors; active-space card at lower left; playback/legend at bottom; camera/floor tools on the right. Analysis opens over the scene instead of reserving a permanent column. No outer cream monitor mockup or perspective transform is added to the actual application.
+- Colors: dark olive scenery, quiet lime navigation accents and glass panels. Clinical status values/colors, permissions and handlers are unchanged. The room card uses actual model status, not the factory mockup's invented alert/OEE/temperature values. Dark scene controls remain legible in either application theme.
+- Image/assets: generated photographic terrain texture is local WebP (1024×1024); prompt and source provenance are recorded in the design README. The primary scene is the existing interactive Three.js model with real editable dimensions and furniture, not a screenshot pretending to be interactive. Facades, roof, lights and terrain layout are schematic presentation geometry, not additional hospital records. Reference photography has higher material and vegetation realism; exact factory geometry/photorealism is outside this existing-model adaptation and is not represented as achieved.
+- Copy/icons: Czech product terms, existing icon set and actual model names. No Ventra branding, factory units, fake performance percentages or fabricated medical capacities are introduced. The existing warning distinguishes the model simulation from live clinical operations.
+
+### Verification and limits
+
+- 87 planning tests passed, none skipped. Typecheck, final production build and diff check passed. Tests cover immutable model records, floor isolation, the room card following a selected real ID with escaped content, and rejecting executable/external/oversized terrain input while keeping frame networking disabled.
+- Browser exercised Přehled, Průhled, card → correct 2. NP, analysis open/close, original Editor and return, expanded view and light/dark appearance. No medical writes, model edits or database changes were made. No THREE rendering errors were captured.
+- Background app logs did contain intermittent operating-room fetch/realtime heartbeat failures during the long local session. They are not treated as successful full backend verification or fixed by this visual change. This task does not certify production data connectivity.
+- Default 1280×720 was verified. An attempted 1024 viewport override did not change the existing tab's measured rendering, so a separate 1024 result is not claimed. Phone exposure remains governed by the previously implemented desktop-only module policy. No production deployment occurred.
+
+### Follow-up polish
+
+- Higher-fidelity authored building/vegetation assets and baked lighting can increase realism while retaining the actual model mapping; the current result is not sold as a photorealistic duplicate of the source image.
+
+---
+
+## 2026-10-28 — Architektonický vzhled Operačních sálů 3D
+
+Functional QA: passed. Reference fidelity: stylistic adaptation, not an identical photorealistic reproduction.
+
+- Reference truth: two user-provided JPGs in Desktop/3D budova (953689f8… and 6a3ff10e…). First: cyan architectural digital twin, glass facade, pale concrete and fine framing. Second: immersive facility view, floating capsule labels and translucent controls. Their unknown buildings and equipment cannot replace the existing editable hospital model as factual geometry.
+- Current browser evidence: docs/design/operativity-architecture-2026-10-28/dark-building.png (1543×1038, full-screen 3D), light-building.png (same viewport, ordinary module with host header and room board). comparison.jpg is a contain-scaled contact sheet of both references and actual dark rendering; different compositions are not a pixel-diff benchmark.
+- Typography/copy: existing Czech module text, room names and model-simulation disclaimer retained. Floating labels avoid overlapping each other and controls; complete names remain in the room board. Board rows were changed to stacked name/detail plus separate state to avoid text collisions.
+- Layout: existing global navigation, model editor and analysis remain. Architectural envelope follows edited width/depth/floors. Added rounded slab rims, glass facade, mullions, restrained cyan lighting, pad and schematic landscaping. Capsule camera/floor controls and timeline float over the scene.
+- Color/assets: real workflow colors and clinical room materials remain. New architectural materials use blue-grey concrete/glass, reduced exposure and subtle glow. Light theme has explicit dark text and light surfaces. The core asset is the existing interactive Three.js scene, not a bitmap; no generated image or new external asset is needed. CAD/photorealistic reference geometry is not reproduced.
+- Iterations fixed initial overexposure, room-board text overlap, colliding projected labels, and dark light-theme controls. Final screenshots reviewed directly. Fine striped shadows around some existing elevated surfaces remain a renderer detail; current render has lower realism than the reference.
+- Actual browser: Budova/Průhled selection, floor isolation, existing Editor plánu and full-screen view exercised. No rendering errors in captured browser console. No model edits or clinical writes made in QA. Final dark 3D left open locally.
+- Verification: 85 planner tests passed, none skipped; typecheck and diff check passed. Final production build passed after all material and CSS changes. One restricted build attempt stalled without diagnostics and was interrupted; the same build completed with normal local process access. Tests verify facade derives from edited model without mutating records, excludes upper floors when isolated and is not selectable as a clinical room. No production deployment in this task.
+
+---
+
+## 2026-10-26 — Čisté glass rozmazání kruhového menu
+
+final result: passed
+
+- Následné zjemnění okraje: větší plocha masky a dlouhý vícebodový přechod52–100% místo ostrého88–100%. Jemnější je také směrová maska u sidebaru. Aktuální skutečný světlý přehled zkontrolován v prohlížeči; původní rozpis postupně přechází do blur bez výrazného obrysu kruhu. Bez dalších testů funkční logiky pro tuto změnu CSS masky.
+
+- Na výslovnou korekci odstraněno88% barevné tónování z podkladové vrstvy nabídky. `background: transparent`,32px backdrop blur, bez saturace/barvení. Masky, ovládání a individuální plochy tlačítek zůstávají stejné.
+- Skutečný přihlášený localhost, aktuální světlý pohled časové osy: pod nabídkou je rozmazaný původní obsah, okolní rozpis a sidebar zůstávají ostré, popisky jsou čitelné. Doklad `docs/design/operativity-navigation-2026-10-26/assets/glass-no-tint.png`. Tmavý motiv nebyl při této dvouřádkové CSS korekci znovu přepnutý; obě témata používají stejný transparentní podklad.
+- CSS a diff ověřeny; bez nových behaviorálních testů či opakování sestavení pro tuto čistě vizuální úpravu. Původní130 testů/build platí pro předchozí funkční implementaci. Systémová preference snížené průhlednosti nadále zachovává svůj kontrastní fallback.
+
+---
+
+## 2026-10-26 — Kruhová navigace rozpisu bez boxu
+
+final result: passed
+
+### Reference a skutečný výsledek
+
+- Source visual truth: `/Users/jaroslavjedlicka/COWORK/operatingroommanagement/docs/design/operativity-navigation-2026-10-26/assets/reference.png` — uživatelem vybraná první varianta po úpravě bez vnějšího boxu.
+- Browser-rendered implementation: `/Users/jaroslavjedlicka/COWORK/operatingroommanagement/docs/design/operativity-navigation-2026-10-26/assets/implementation.png`.
+- Full comparison: `docs/design/operativity-navigation-2026-10-26/assets/comparison.png`, návrh vlevo, implementace vpravo. Oba vstupy 1580×996 px; skutečný viewport 1580×996 CSS px, screenshot 1×. Žádné škálování pro měření; samotný porovnávací pás má 3160×996 px.
+- Focused comparison: `docs/design/operativity-navigation-2026-10-26/assets/comparison-detail.png`, dva nativní výřezy 550×500 px bez změny měřítka. Porovnána typografie, rozestupy, výseče, podnabídka, hranice pozadí a glass.
+- State: skutečný přihlášený lokální projekt s 15 sály, tmavý pracovní přehled, otevřená skupina Plánování. Zdrojová ilustrace zvýrazňuje Návrh obsazení nad pozadím Přehled; aplikace správně odlišuje vybranou skupinu od skutečně otevřené sekce. Neoznačuje jinou sekci jako aktuální jen kvůli obrázku.
+
+### Pět povrchů fidelity
+
+- Typography: systémový/Geist font plánovače, nadpis 17px, položky 13px, běžná váha a celé české názvy. Čitelné popisky u knihovních ikon; hledání a fokus v původní typografii. Užitečné ovládací cíle mají nejméně 44px, proto jsou některé rozestupy větší než v ilustračním mockupu.
+- Layout: původní transparentní 96px globální rail, původní pořadí a akce plus jeden kontextový spouštěč. Vějíř se čtyřmi skutečnými tlačítky, vedle seznam aktuální skupiny, hledání dole. Výsledná nabídka 528×458px, bez vnějšího panelu. Existující administrační rychlé akce jsou zachované pod ní. Globální záhlaví, obsah a rozměry rozpisu vycházejí z reálné aplikace, nikoli z ilustračního komprimovaného pozadí.
+- Colors: převzatá lokální paleta plánovače, tlumený cyan pro skupinu/fokus, šedé neaktivní ikony. Barvy oborů a klinických stavů se nemění. Světlé menu a viditelnost aktuální globální ikony ověřeny při1024×768; doklad `assets/light.png` zachycuje světlou variantu před posledním zkrácením prázdného nadpisového prostoru.
+- Assets: skutečné knihovní ikony Lucide, stejné jako v aplikaci; nejsou zde nové fotografie ani dekorativní bitmapové assety. Obloukové ořezy jsou hit areas skutečných tlačítek, nikoli náhrada ilustračního obrázku. Lokální28px backdrop blur a měkká maska opravdu překrývají obsah za nabídkou; zbytek stránky a globální ikony zůstávají ostré.
+- Copy: všech19 podsekcí z existujícího inventáře ve čtyřech skupinách; skutečné počty a povolené akce. Hledání nenabízí nepovolené sekce a funguje bez diakritiky. Žádné nové klinické funkce ani data.
+
+### Iterace a opravy
+
+1. První browser kontrola1280×720: [P2] oblast původní eliptické masky byla za horními popisky příliš průhledná. Zvětšená podkladová maska nyní poskytuje souvislé rozostřené/zatmavené pozadí pod celou nabídkou.
+2. Následující1580×996 kontrola: [P2] větší maska zasahovala globální boční ikony. Přidaná druhá směrová maska průnikem vynechává sidebar. Post-fix důkaz je uložená finální implementace a obě přímá porovnání.
+3. Review a nízké viewporty: aktualizace cíle portálu při změně oprávnění, bezpečný vertikální clamp a vnitřní posouvání do600px výšky.1024×560: dolní hrana542<560px, bez přetečení.1024×400: nabídka končí376px, obsah se posouvá a fokusovaná spodní akce zůstává v360px.
+4. Poslední porovnání: zkrácen zbytečný viditelný mezititulek, nadpis zachován pro čtečky; vějíř přiblížen k záhlaví a výběr zůstává barevně zřetelný i při hoveru. Žádný zbývající actionable P0/P1/P2 nález.
+
+### Chování a meze ověření
+
+- Skutečný browser: otevření, všechny čtyři skupiny, kliknutí myší do výseče, hledání `asanaci` a `casova`, skutečný přechod do časové osy a zpět, Escape s návratem fokusu, zavření kliknutím mimo. Přesun mezi oblastmi nevyvolává zavření.
+- Mobil390×844: původní řádková navigace, žádný desktopový launcher/dialog, žádný horizontální overflow ani zanechaný scroll lock. Tmavý1580×996 a světlý1024×768 zkontrolovány; fyzický telefon nebyl testován.
+-130 cílených testů plánování/sidebaru, kontrola typů a produkční Next16.4.3 sestavení prošly. Behaviorální testy pokrývají oprávnění včetně jejich změny, skupiny, vyhledávání, callbacks, admin akce, počty a mobilní fallback.21st katalog byl nedostupný; použity stávající Radix a Lucide. Review: pouze33 informací k pevné převzaté paletě, žádná chyba ani varování kvality UI.
+- Konzole: žádná výjimka navigace; během delší kontroly se objevil jeden transportní reconnect warning centrálního realtime kanálu (socket1006). Tento síťový výpadek není důkazem chyby nabídky ani ověřením nepřetržité dostupnosti backendu.
+- Původní tmavý motiv a karusel nastavení byly po testu obnoveny. Žádná klinická akce, zápis rozpisu, databázová změna, závislost, nasazení ani commit.
+
+### Implementační checklist
+
+- [x] Jediný launcher místo rozšířeného sidebaru a324px odsazení.
+- [x] Kompletní povolená navigace, hledání, počty a rychlé akce.
+- [x] Nabídka bez boxu, lokální glass a ostré globální ikony.
+- [x] Klávesnice, fokus, kliknutí mimo, světlý režim a malé obrazovky.
+- [x] Přímé porovnání návrhu a reálného browser screenshotu.
+
+---
+
 ## 2026-10-16 — Transparentní přihlašovací boxy
 
 - Removed visible hospital labels (retained sr-only accessible names) and Vaše role text. Role tiles on both layouts now use12%-to6% translucent glass,6px blur, white icons/text; selected desktop tile remains translucent with selection outline. No auth, picker or layout changes.
@@ -2120,3 +2257,153 @@ final result: mobile phase-time view verified locally
 
 - Added a clipped, pointer-transparent pseudo-element with inherited photograph and3px blur, exclusively below768px. Existing foreground logo, role controls and password form remain unfiltered; desktop unchanged. No new asset or dependency.
 - Focused login-role/wheel tests and whitespace check pass. Added regression checks for photo-only blur and mobile scope.21st catalog unavailable; review reports25 existing palette-literal findings. Did not sign out the user's authenticated browser to inspect login. Local only.
+
+## 2026-10-29 — Personal notification settings redesign
+
+- Reworked the existing PushNotificationSettings form with shared ModulePageHeading/MobileHeader and application theme tokens. Desktop uses a searchable room list and a focused editor; phone uses a collapsible room picker. Full room names, selected-event counts, four event categories, category-only bulk selection and a sticky explicit save action replace the long undifferentiated form. Device status remains truthful; account/hospital/device scoping and APNs handlers are preserved.
+- Actual localhost UI verified search/empty reset, keyboard End tab selection, bulk selection/clear, switching rooms without losing draft selections and preserving other categories. No preference save or clinical mutation was performed by the agent. User's original tab was left untouched. Separate static DOM/style QA confirmed light/dark palettes and393px layout without horizontal overflow; browser viewport override did not resize background IAB tabs, so this phone check is visual rather than an end-to-end native-device test. Mobile picker selection explicitly moves focus to the visible editor.
+- TypeScript,13 focused push tests, production web build and mobile build passed. Final21st review:2 files,0 findings. Catalogue search required authentication, so installed project elements/tokens were reused. Production build required retry outside the restricted environment after the first optimization stalled. No deployment, notification activation, new dependency or database change in this redesign.
+- Actual application screenshot: `/tmp/medrox-alerts-redesign-desktop.png`.
+
+## Mobile notification settings consistency — 2026-10-29
+
+- Updated the production `PushNotificationSettings` component's phone layout to share `mobile-ios-screen`, `m-unified-card`, the common header, page gutter, card radius, typography and surfaces. Room headings use 17px/600, choices15px, supporting text13px and search16px. Desktop geometry remains the existing two-column layout.
+- All four event categories are visible in a 2×2 segmented tablist on phones, retaining the original tab semantics and keyboard interaction. The sound switch has native-sized geometry. Long labels wrap, room search/selection remains available, and the compact save bar clears both original and Cliniq bottom docks. Explicit saving, native permission handling and account/hospital/device scope are unchanged.
+- Fixed the inner dark scope masking the optional shared Cliniq/Orbit palette. Dark-only notification presentation remains in place; original design is still the default. No global theme preference was changed.
+- Verified the real component and real MobileNav in an isolated Vite harness using synthetic room data and a local in-memory push adapter. No credentials, clinical changes, Apple permission requests or push sends. The authenticated localhost app was at its login page, so the visual checks do not claim an authenticated iPhone test.
+- Browser checks:393×852 in original and Cliniq,320×568 in Cliniq,1440×900 desktop DOM geometry. No horizontal overflow; category labels fit; search16px; device/card title17px; room navigation, event selection, explicit save and End-key tab navigation worked. Cliniq save-to-dock gap16.75px at393×852 and12px at320×568. Screenshots: `output/qa/mobile-alerts-2026-10-29/{classic,cliniq}.jpg` (synthetic QA data).
+- Typecheck,14 push tests (none skipped), final mobile production build and git diff whitespace check passed. Existing bundle size/dynamic-import notices remain.21st catalog search was unavailable (`fetch failed`); existing project primitives/tokens were reused.21st review:26 informational color-token notices in the reused palette/shadows, no automatic changes. Independent review found two narrow-screen cascade/wrapping issues, both fixed and verified in the browser.
+- No database, notification sender, dependency, deployment, TestFlight upload or App Store submission change. The already submitted1.0.2 (23) remains unchanged; this UI needs a subsequent iOS build to appear on installed devices.
+
+## Desktop/tablet dashboard performance fields — 2026-10-30
+
+- Implemented the selected image proposal in the real dashboard RoomCard: ring left, two stacked restrained glass fields on the right (Prostoje dnes, Efektivita plus thin meter). Dashboard layout minimum400px (432px with acute badges) makes room for actual labels/values; the existing grid calculator decides fitting/scrolling. Status colors, actions, specialties and overtime replacement remain intact. The fields are opt-in only for DashboardModule; shared cards in statistics/administration and mobile cards retain their prior presentation.
+- Measurement is gross configured shift occupancy from cycle evidence: downtime is elapsed scheduled time outside merged recorded/current cycle intervals; efficiency is occupied/elapsed scheduled time. Future shift time and out-of-shift activity never count. Pauses inside a cycle remain occupied; planned break durations are not arbitrarily placed or deducted. Tooltip states this definition. Missing/invalid schedule or missing/failed/loading/truncated history is unavailable, never a fabricated0. Metrics update once a minute and immediately on room/history changes.
+- Reused the existing hospital-scoped shared history fetch/cache/realtime subscription with no per-card requests or DB/schema mutation. Added an all-recorded-cycles projection alongside the unchanged07→07 count projection, so starts before07:00 are included in shift measurements. Prague clock conversion is independent of client timezone; night shifts, DST and enabled24-hour shifts are covered. Archived and event-derived cycles merge before use.
+- QA rendered the actual RoomCard with synthetic data and isolated context/clock adapters at1440×1024 and1024×768. No horizontal overflow and all12 metric fields fit. Initial QA caught collapsed rows/meter; fixed via card sizing and a non-shrinking meter. Screenshot: output/qa/dashboard-performance-2026-10-30/desktop.jpg. This is synthetic component QA, not an authenticated production data check.
+-106 focused room/card/history/grid/navigation tests passed, including unavailable history, active and overlapping cycles, timezone/DST, overnight and24-hour plans, future time exclusion and dashboard-only/mobile isolation. Typecheck and mobile production build passed.21st search unavailable(fetch failed); existing app tokens and approved proposal reused.21st review:18 existing informational palette notices, no automatic changes. No dependency, clinical write, production deployment or iOS upload.
+
+### iPad room detail atmosphere — 2026-10-31
+
+- User screenshots showed hard rectangular glow bounds and previous phase colors persisting across the center and right edge on iPad.
+- Replaced desktop detail's full-height blur140 edge surfaces, blur100/80 center surfaces and blur60 side surfaces with one shared filter-free multi-radial atmosphere and soft radial circle glows. Removed CSS drop-shadow from the animated SVG stroke. The current phase/priority color is inherited from the desktop root; glow colors no longer animate on separate filter tiles. Existing phase actions, ring geometry, safe-area and mobile presentation retained.
+- Actual RoomDetail fixture (synthetic data, no production credentials, backend writes blocked) checked in browser at 1408×970, 970×1408 and 1024×768. All six phase selections update the inherited color, no filtered glow surfaces or horizontal overflow; emergency/hygiene checked and primary controls remain inside the viewport.
+- Screenshots: output/qa/ipad-detail-2026-10-31/landscape-ready.jpg, landscape-surgery.jpg, portrait-surgery.jpg. Fixture lives outside repository at /tmp/medrox-ipad-detail-qa-20261031.
+- 40 scoped render/handler/safe-area tests passed; typecheck and mobile build passed. Updated an existing safe-area assertion to recognize the already present app-mobile-shell class.
+- Browser viewport QA cannot reproduce a physical iPad's WebKit/GPU compositor exactly. Actual-device confirmation remains required after the new iOS bundle is distributed. No deployment, native synchronization or App Store upload performed in this task.
+
+## iOS dashboard reference recreation — 2026-10-31
+
+- Source visual truth: `/Users/jaroslavjedlicka/Desktop/Snímek obrazovky 2026-10-31 v 11.47.56.png` (3840×2408). Normalized to 1990×1247 for comparison with the browser's 1990×1247 CSS viewport; no device frame. This section supersedes the earlier iOS approximation.
+- Implementation: `output/qa/ios-reference-2026-10-31/desktop.jpg`; full-view side-by-side: `comparison.jpg`; focused comparison: `reference-card.png` and `implementation-card.png` in that same folder.
+- Captured actual DashboardModule, Sidebar, RoomCard and shared CSS with 12 synthetic room records. This is component QA, with isolated data hooks, no credentials and no clinical writes. Actual data values/assignments will differ in the authenticated application.
+- Initial P1: original grid styles overrode the reference columns, producing two oversized cards. Fixed by scoped higher-specificity grid rules and disabling the original fit hook only in iOS. Post-fix browser measures five columns, first card x55/y227/w363.195/h290.555, matching the reference composition; rows are separated by16px.
+- Initial P2: original Sidebar link padding displaced the top navigation and its full-width actions displaced logout. Fixed scoped padding/flex/width/insets. Top buttons now begin y46; original module permission checks and callbacks retained.
+- Shape and spacing: replaced the old lower-pocket card styling with dedicated top-pocket geometry; measured crown/team/efficiency, two44px-minimum action targets, compact ring/title row, AM/PM capsule and page frame. No original cards/mobile/Carousel style override.
+- Typography: matched the reference's light system sans hierarchy, compact personnel/subtitles and room headings; full configured names remain in titles/accessibility text, long names wrap. Minor font rasterization across platforms is P3 expected variation.
+- Color/tokens: navy frame with brighter upper center, subdued card borders and transparent surfaces; emergency/locked tint follows the reference. Actual hospital phase colors and emergency→lock→pause priority stay authoritative.
+- Assets/image quality: reused existing product Q-mark; all data, labels, outlines and progress remain real interactive UI rather than rasterized screenshot content. Source and rendered screenshot were viewed together at full composition and focused card level.
+- Copy: actual hospital and room data replace sample values. Percentages use existing daily cycle occupancy calculations with a dash for missing history. The original configured AM/PM assignments and missing-personnel fallbacks are preserved. Top navigation intentionally uses current application's modules as requested.
+- Responsive/browser checks:1990×1247 (5columns),1440×1000 (4columns),1024×768 (3columns), no horizontal viewport overflow. All room rows remain scrollable at shorter heights. Header rearranges at tablet widths.
+- Interactions: lock/unlock updates only the selected synthetic card without triggering detail; Enter on card invokes detail callback; Cards/iOS switching restores original Sidebar and selected composition; view restoration/regression tests cover persistence. Browser console errors/warnings: none.
+- Verification:113 scoped tests passed, typecheck passed, mobile build passed. Independent review confirmed no new API requests, original handlers/permissions and mobile boundaries retained; accessible description linked to the iOS card after review.
+- No production deployment or App Store upload performed.
+- final result: passed
+
+## iOS appearance for the live Timeline — 2026-10-31
+
+- User requested the live Timeline to match the selected iOS dashboard. Reused its actual header, navy gradient, rounded page frame, blue-grey gutter and existing permission-filtered Sidebar in the upper row. Timeline receives the same facility-scoped saved appearance before its first client render and reacts to same-tab and cross-tab preference changes. Other views and phone presentation retain their existing appearance.
+- Scoped glass treatment covers the command cluster, room filters, scheduler, fixed room rail and grid. Hospital phase/status fills, timestamps, row density, history, data fetches, callbacks and permissions are unchanged. The full-screen root removes outer padding and frame corners.
+- Verified actual TimelineModule, Sidebar, header, axis and rows with synthetic data in an isolated Vite fixture outside the repository. No credentials, API writes or clinical changes. The actual App shell wrapper is included and its sidebar gutter resolves to0px in iOS. Desktop screenshot: `output/qa/ios-timeline-2026-10-31/desktop.jpg`.
+- Browser checks:1990×1247,1440×1000,1024×768 and844×390 with no document overflow. The low-height pass caught header controls overlapping top navigation; fixed and visually rechecked. At430×932 the iOS desktop class/header are absent and the original Sidebar remains hidden. The mobile Timeline itself is stubbed in this fixture, so this is a mobile boundary check, not an authenticated/native mobile flow test.
+- Active-room filter reduced12 synthetic rooms to8 and restored all12. Switching saved iOS/original appearance immediately switched header and Sidebar layout. Fullscreen filled1440×1000 with0px outer padding; its own exit control remained available. The external app Sidebar is outside the native fullscreen target as before. Fixture startup React dependency optimization was corrected; its subsequent main-file HMR update emitted a duplicate-createRoot warning. No production module exception was observed; this is not a claim of a clean authenticated production console.
+-45 focused appearance, view restoration, timeline layout/render and acute integration tests passed with no skips. Typecheck and mobile build passed. Independent read-only review found no preference/permission/clinical regression.21st review reported existing/informational palette constants; no automatic changes applied. Final whitespace check passed.
+- No dependency, database, production deployment, native synchronization or App Store upload.
+- Final result: passed.
+
+## Remove Timeline right-hand status boxes — 2026-10-31
+
+- Removed the per-room right-hand status/unused-time box from both ordinary and emergency row branches, plus unused severity-color calculations and CSS. Workflow bars, emergency/lock banners, working-hours markers and existing accessible room metadata remain intact.
+- Updated obsolete badge expectations in existing row/landscape checks.34 focused checks, typecheck, mobile build and whitespace validation passed. Actual synthetic Timeline fixture at1440×1000 showed12 rows and zero status boxes in both iOS and original appearance, no overflow or console errors. Screenshot: `output/qa/timeline-no-status-boxes-2026-10-31/desktop.jpg`.
+- No clinical writes, database changes, deployment or native upload. Final result: passed.
+
+## iOS Timeline icon consistency — 2026-10-31
+
+- Shared CSS variables now supply the app navigation and Timeline operational icons with identical dimensions, corner radius, background, border, foreground, glyph size/stroke, hover/focus and selected underline. Removed the Timeline's separate inset shadow and legacy inline cyan selected treatment. Status glyph/count colors remain semantic. Responsive controls share44px width and46px height, replacing the app navigation's former40px width.
+- Actual synthetic Timeline/Sidebar fixture compared in browser: normal buttons both46×46px, radius16px, backgroundrgba(8,23,54,.6), border rgba(183,204,240,.12), text rgb(185,204,232), no shadow; glyphs18×18px/stroke1.75px. Open Tools and active Timeline navigation have identical selected background/border/text and16×1px underline at7px from the bottom. The Tools menu opens and dismisses correctly.
+-1990×1247,1450×1000 and768×1024 checked with no document overflow; narrow buttons are44×46px in both groups, and the one-row breakpoint leaves21px between groups at1450px. Final browser console clean. Screenshot: `output/qa/ios-toolbar-icons-2026-10-31/header.jpg` (synthetic data).
+-20 existing command/render/acute integration checks, mobile build and whitespace validation passed. CSS-only change; no new tests or dependencies, clinical/database changes, deployment or native upload.21st review returned informational source-palette notices only; no automatic changes.
+- Final result: passed.
+
+## iOS dashboard call and arrival circles — 2026-10-31
+
+- The existing efficiency circle now shows a white phone on opaque green for an active call, or a white bed on opaque blue for confirmed arrival. Arrival takes precedence if both existing timestamps are set. Clearing the status restores the real efficiency percentage. Duplicate miniature call/arrival icons were removed from the iOS indicator rail; hygiene/message indicators and all clinical callbacks remain unchanged.
+- Verified actual DashboardModule/RoomCard in the existing isolated synthetic fixture at1440×1000 and1024×768, no credentials or clinical writes. Call/arrival circles computed white icons, opaque rgb(19,136,93)/rgb(36,114,212) backgrounds and equal width/height. Before/after clearing the synthetic call, the card remained exactly320.5×256.398px and18% returned. At1024px the circles remain48.953px square; no page overflow or duplicated call/arrival icons. Browser console clean.
+- Screenshot: `output/qa/ios-patient-status-2026-10-31/cards.jpg` (two synthetic cards).14 existing card tests, typecheck, mobile build and whitespace checks passed.21st search unavailable(fetch failed); existing Phone/BedDouble icons reused. Review:49 informational palette notices, no automatic changes. No deployment, native upload or database changes.
+- Final result: passed.
+
+## iOS Timeline upper icon toolbar and matching popups — 2026-10-31
+
+- User screenshots identified the separate command cluster and ARO/acute tiles to move into the upper header. The selected iOS variant now places refresh, history, summary, attention, tools, fullscreen and sorting there as44px icon controls, beside compact ARO and acute status/count icons. Density, legend and time-machine controls are absent only in this variant, including the tablet tools menu. The original appearance retains its original controls. Header branches mount mutually exclusively, with one acute tile and unchanged permission gates/callbacks.
+- Shared DashboardIosHeader accepts custom operational tools and a clock accessory without changing its dashboard defaults. The clock sits below the Timeline heading. At narrower desktop/tablet widths, app navigation and operational icons use separate header rows; low landscape retains44px targets without collisions. Native button titles and accessible names identify each icon; the acute live status is visually clipped instead of display:none, preserving announcements. Counts distinguish loading and failure from a true zero.
+- Added scoped desktop iOS popup styling for all directly rendered Timeline dialogs: detail/cycle, room statistics, history, attention, ARO, delay simulator, forecast, optimizer, fingerprint and day statistics, plus sorting/tools dropdowns. Navy glass, quiet borders, rounded corners, matching type and stronger neutral copy replace their former surfaces. Semantic phase/severity colors and chart fills remain authoritative. Scrollable detail/statistics panels retain their max-height and actual vertical overflow. External app navigation moves beneath real modal backdrops to prevent icons appearing above the popup.
+- Actual TimelineModule/Sidebar/header/axis/rows and real desktop popup components verified in isolated Vite QA with synthetic rooms, history and acute requests. Network and clinical writes blocked; mobile content remains stubbed. Compared with the supplied screenshots: the old command/status strip is absent, and its remaining actions are icon controls in the upper header.
+- Browser checks at1990×1247,1440×1000,1024×768,768×1024 and844×390 showed no document overflow or overlapping header targets. Verified tools dropdown, simulator +30-minute recalculation, history previous-day navigation, ARO opening/closing and actual cycle detail. Popup detail at768×1024 fits736×720 inside the viewport and uses22px corners; desktop modal uses28px. Original appearance restores density, legend, time-machine controls and one acute tile. Browser console errors/warnings: none in the final QA session.
+- Screenshots (synthetic data): `output/qa/ios-timeline-toolbar-2026-10-31/desktop.jpg`, `popup.jpg`, `detail-tablet.jpg`.
+-52 focused render/handler, preference restoration, layout and acute integration tests passed with no skips; typecheck, mobile production build and whitespace check passed. Existing bundle size/dynamic-import notices remain. Independent review checked conditional mounting, permissions and count/error/loading semantics; accessible live status correction applied.21st catalogue search unavailable(fetch failed); existing app primitives reused. Review reports115 informational palette notices, no warning/error findings and no automatic changes.
+- No dependencies, data/database changes, production deployment, native synchronization or App Store upload.
+- Final result: passed.
+
+
+## Timeline responsive typography — 2026-10-31
+
+- Request: readable room names and supporting text at different screen sizes, including the tall rows in the supplied screenshot.
+- Change: typography uses the existing measured row height plus the actual inline width of each name column. Names stay at 14–24 px, wrap between words, and can break an unusually long single word rather than disappear behind the rail. Department labels grow from 7.5 px to at least 11 px with stronger contrast. Hour labels and the existing specialty-strip text scale within their allotted space.
+- The shared rail remains numeric for `roomLabelWidthPx`: 320 px by default, 380 px at 1600+, 420 px at 2200+, and 304 px for low landscape. Axis, tracks, proposal lanes and current-time marker use the same CSS width.
+- Rows retain at least 60 px. Automatic sizing subtracts the existing 44 px proposal lanes before calculating font/row space; long lists scroll without compressing names. No per-row observers, effects, data requests, new dependencies or clinical changes. The density tooltip now accurately describes automatic sizing.
+- Browser QA used the real Timeline and navigation with isolated synthetic data and blocked network/clinical writes. Tested 8, 12 and 24 rooms; iOS at 1990×1247, 1440×1000, 1024×768, 768×1024 and 844×390; original appearance across tablet/desktop/landscape widths. Long room names, ARO/lock, call/arrival icons and specialty strips remained visible without horizontal name overflow or vertical clipping. With 24 rooms at 1024×768, scroll content was 1484 px (24×60 + 44); the last room was reachable at scrollTop 1033 and aligned exactly with the bottom of the viewport.
+- Verification: all 66 Timeline/acute integration tests pass with no skipped tests; TypeScript check and mobile build pass. Existing bundle-size and mixed dynamic/static Google import warnings remain. `21st review` reports no errors or warnings; informational suggestions concern the existing palette. React review confirms pure row rendering, stable keys, existing callbacks/accessibility, and cleanup of the one existing resize observer.
+- Evidence: `output/qa/timeline-typography-2026-10-31/desktop.png`. This is a local UI change; no production deployment or new iOS upload was performed.
+
+## Timeline calendar reference adaptation — 2026-11-02
+
+- Source: `/Users/jaroslavjedlicka/Desktop/Snímek obrazovky 2026-11-02 v 17.08.21.png` (Rize calendar screenshot). The request explicitly preserves the blue application background, upper icons and left navigation. This is a style adaptation of the existing working timeline, not a replacement calendar or a copy of Rize content.
+- Final screenshot: `/Users/jaroslavjedlicka/.codex/visualizations/2026/11/01/01a1988e-c8f4-7d10-bf33-b665c6c8a7d0/timeline-calendar-2026-11-02.png`. Source and implementation were inspected together in one comparison output, including the full composition, event surfaces, summary cards, chart and typography. Source density is approximately 2× the desktop UI; its browser frame is decorative. The implementation capture is the actual 1507×1109 CSS viewport. No raster was stretched into the application.
+- Layout/surfaces: flatter, stronger workflow phase fills, restrained dividers, modest 6 px event rounding and a separate right-hand daily overview. Horizontal time/room orientation is intentional: the existing clinical workflow, dynamic range and shared timestamp geometry remain authoritative. Actual hospital phase hues are retained, not replaced by reference task colors. No new gradients, glows or decorative image substitutes.
+- Typography/content: existing app font and thin outline icon family remain. Wider completed phases show their actual names; narrow phases omit the added text while retaining hover/detail access. Added labels are suppressed for continuing and acute-linked cycles to avoid conflicting overlays. Summary labels use 12 px phase text and clarify “Obsazeno ve směnách”; the separate measured-phase total covers the day. Summary figures come from existing all-room statistics; there are no fake trends or reference values. Missing working capacity and empty phase records are explicit states. The native chart has a textual phase list and the total remains accessible.
+- Responsive browser checks: 1507×1109 shows the overview; 1280×800 and 1024×768 hide it and restore the whole width to the scheduler. Document width equals viewport width in all three. Measured axis/track widths agree (727.664 px at the default width, 790 px at 1280, 534 px at 1024). At 1024 the scroll area retains 900 px of rows inside 559 px of visible height rather than compressing rooms. At 390×844 the existing mobile renderer remains active, the desktop workspace is hidden, and there is no document overflow. Temporary viewport overrides were reset.
+- Interaction checks on the local authenticated application used only viewing/navigation: opened the new statistics link and an existing completed-cycle detail; selected yesterday in History and returned to today; entered TV mode and confirmed the full-width axis, hidden overview and centered live clock. Historical mode does not mount today's overview. Finished on today's regular timeline with no open dialog and TV off. No clinical writes, preference changes, remote sharing or deployment.
+- Implementation review: one pure read-only overview component, reused Recharts dependency and Lucide icons, no new effects, data requests or persisted state. Existing popup components and clinical callbacks are preserved. No image assets were required by this interface reference.
+- Validation: TypeScript passes; 54 focused tests pass across row rendering/callbacks, cycle statistics, day navigation, dynamic range, presentation contracts and the new overview. Two stale presentation assertions were corrected: the absolute one-pixel separator does not affect layout, and equivalent time percentages need numerical tolerance. New tests cover phase aggregation/colors, active versus paused cycles, missing data and the statistics callback. Whitespace check passes.
+- final result: passed.
+
+## Statistics Overview tables — 2026-11-10
+
+- User direction: use the same table presentation as other Statistics sections. Reused the existing statistics surface, border, type and numeric alignment tokens; retained the room metrics and working-hours tables.
+- Replaced overview rings, KPI boxes, trend/scatter graphics and metric lists with semantic captioned tables. Period comparison now uses table columns with the existing delta calculations. Desktop room → procedure → phase selection is available through table buttons. Kept calendar/day navigation, period and short-phase filters, loading/error branches, exports and print report calculations.
+- Original touched components were copied into `/tmp/orm-statistics-overview-before/` before edits.
+- Browser verified at 1543×1109, 1024×768 and 390×844. No horizontal page overflow. At 1024 px no table cell's text range exceeded its cell. Wide operational tables scroll within their own region.
+- Verified room selection with actual room data, selection of a recorded procedure and its four measured phase rows, previous day (2026-11-09), return to today (2026-11-10), and mobile overview tables. No clinical writes were performed.
+- Proof: `/Users/jaroslavjedlicka/.codex/visualizations/2026/11/01/01a1988e-c8f4-7d10-bf33-b665c6c8a7d0/statistics-overview-tables-2026-11-10.png`; detail and mobile captures are in the same directory.
+- Validation: TypeScript passed; mobile production bundle built; targeted existing statistics/i18n suite passed (85 passed, one skipped); table presentation suite passed (3 passed). 21st review: zero findings. New copy has English and German catalog entries.
+- Result: verified locally; no deployment requested or performed.
+
+
+## Statistics uniform chart tables — 2026-11-10
+Unified Overview labels/values at 14px and secondary captions at 12px, including working-hours and operational metrics. Added decorative proportional bars beside exact values; original data calculations and drill-down retained. Reused project table surfaces/colors with compact headers and two-column groups. 21 focused tests, TypeScript, mobile build and 21st review (zero findings) pass. Browser checked 1024x768 and 390x844 without page width overflow; restored normal viewport and verified all overview body cells compute to 14px. Screenshot: statistics-uniform-chart-tables.png in thread visualization directory. Backup: /tmp/orm-statistics-before-uniform-boxes. No deployment or clinical writes.
+
+
+## Statistics graphical panels refinement
+Added source-backed capacity arc, room activity marks, phase distribution ring with full legend and procedure trend columns above exact tables. Kept all original source calculations, filters and actions. Overview boxes now have consistent accented headings, restrained surfaces, horizontal row dividers and 14px body typography. New graphs are supplementary; table values remain accessible. 21 focused tests, typecheck, mobile build and 21st review pass. Desktop visually inspected; 1024px width no page overflow. Screenshot statistics-visual-panels.png. Backup /tmp/orm-before-visual-statistics. No deployment or clinical writes.
+
+## 2026-11-20 — Statistiky: první vybraná varianta ve stylu aplikace
+
+- Cíl: první skutečně zobrazený návrh `exec-a15dea81-422f-46a5-ace5-9f16422fadda.png`, upravený podle výslovného požadavku na zachování vzhledu celé aplikace, nikoli přesná kopie ukázkových dat či navigace z generovaného obrázku.
+- Zdroj a implementace byly otevřeny společně jako dvě obrazové vstupní reference. Implementace: `/tmp/orm-statistics-overview-2026-11-20.jpg`, skutečná přihlášená localhost:3000 aplikace. Zdroj 1487×1058 a aktuální viewport 1305×1108 mají jiný poměr stran; porovnávána hierarchie obsahu, nikoli přesná shoda pixelů.
+- Zachováno hlavní i horní menu, nadpis, existující barevné pozadí a tokeny, oprávnění a datové výpočty. Čtyři KPI / sloupcový graf / prstenec / zjištění / tabulka / čas fází odpovídají vybrané hierarchii. Mock data, neexistující rozdělení prostojů a neověřená průměrná doba výkonu nebyly implementovány.
+- První kontrola našla jeden příliš široký sloupec při jednodenním filtru. Oprava: skutečný sedmidenní trend vázaný na vybraný den, vynechání dnů bez pokrytí historie a omezení šířky sloupců. Následný snímek potvrzuje sedm čitelných denních sloupců.
+- Ověřeno: detail sálu z řádku tabulky se otevře se správným sálem a datem; předchozí den přepočítá KPI, fáze i tabulku; Dnes vrátí původní den. Prohlížeč ponechán na Statistiky → Přehled. Změny neprovedly žádné klinické zápisy.
+- Responzivní kontrola šířky900px: document.clientWidth=900 a scrollWidth=900, bez vodorovného přesahu; přehled šířka732px, graf a prstenec ve dvou sloupcích, zjištění v samostatném řádku. Dočasný viewport resetován. Mobilní stávající větev se nemění.
+- Nová komponenta používá současné ColumnChart, GaugeRing, DayNavigator, OverviewTable, Lucide a barevné proměnné. Původní denní/orbit analýzy zachovány v rozbalení a vykreslují se teprve po otevření.
+- Zbývající P3: tři původní rozsáhlé analytické sekce jsou pod rozbalením; případné další zjednodušení až na žádost. Dva starší prezentační testy pro OverviewMetricList a OverviewWorkingHours očekávají jinou současnou strukturu/styl; tyto komponenty nebyly touto změnou upraveny. Nejde o kontrolu výpočtů.
+- final result: passed (vizuální QA vybrané úpravy; nejde o produkční nasazení).

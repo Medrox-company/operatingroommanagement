@@ -1,3 +1,7 @@
+
+// i18n-presentation-enabled
+import { t, tr } from '../lib/i18n/translate';
+import { useAppLanguage } from '../contexts/LanguageContext';
 import React from 'react';
 
 interface EmailTemplateProps {
@@ -21,6 +25,7 @@ export const EmailTemplate: React.FC<EmailTemplateProps> = ({
   footerText = 'Operating Room Manager',
   recipientName,
 }) => {
+  useAppLanguage();
   // Light theme colors
   const primaryColor = '#4A5D8C';
   const primaryColorLight = '#5A6FA0';
@@ -35,12 +40,12 @@ export const EmailTemplate: React.FC<EmailTemplateProps> = ({
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>{title}</title>
-        {preheader && (
+        <title>{tr(title)}</title>
+        {tr(preheader && (
           <span style={{ display: 'none', maxHeight: 0, overflow: 'hidden' }}>
-            {preheader}
+            {tr(preheader)}
           </span>
-        )}
+        ))}
       </head>
       <body style={{
         margin: 0,
@@ -89,7 +94,7 @@ export const EmailTemplate: React.FC<EmailTemplateProps> = ({
                       <td style={{ padding: '48px 40px 32px', textAlign: 'center' }}>
                         <img
                           src={`${process.env.NEXT_PUBLIC_APP_URL || ''}/logo.png`}
-                          alt="Operating Room Manager"
+                          alt={tr("Operating Room Manager")}
                           width="120"
                           height="120"
                           style={{
@@ -101,7 +106,7 @@ export const EmailTemplate: React.FC<EmailTemplateProps> = ({
                     </tr>
 
                     {/* Greeting */}
-                    {recipientName && (
+                    {tr(recipientName && (
                       <tr>
                         <td style={{ 
                           padding: '0 40px 8px',
@@ -112,11 +117,11 @@ export const EmailTemplate: React.FC<EmailTemplateProps> = ({
                             fontSize: '15px',
                             color: textSecondary,
                           }}>
-                            {`Dobrý den, ${recipientName}`}
+                            {t("Dobrý den, {0}", tr(recipientName))}
                           </p>
                         </td>
                       </tr>
-                    )}
+                    ))}
 
                     {/* Main Message */}
                     <tr>
@@ -130,13 +135,13 @@ export const EmailTemplate: React.FC<EmailTemplateProps> = ({
                           lineHeight: 1.7,
                           color: textSecondary,
                         }}>
-                          {message}
+                          {tr(message)}
                         </p>
                       </td>
                     </tr>
 
                     {/* Link/URL if no CTA button */}
-                    {ctaUrl && !ctaText && (
+                    {tr(ctaUrl && !ctaText && (
                       <tr>
                         <td style={{ 
                           padding: '0 40px 24px',
@@ -150,11 +155,11 @@ export const EmailTemplate: React.FC<EmailTemplateProps> = ({
                               fontSize: '14px',
                             }}
                           >
-                            {ctaUrl}
+                            {tr(ctaUrl)}
                           </a>
                         </td>
                       </tr>
-                    )}
+                    ))}
 
                     {/* Section Heading */}
                     <tr>
@@ -169,7 +174,7 @@ export const EmailTemplate: React.FC<EmailTemplateProps> = ({
                           color: textPrimary,
                           lineHeight: 1.4,
                         }}>
-                          {heading}
+                          {tr(heading)}
                         </h2>
                       </td>
                     </tr>
@@ -186,13 +191,12 @@ export const EmailTemplate: React.FC<EmailTemplateProps> = ({
                           lineHeight: 1.6,
                           color: textMuted,
                         }}>
-                          Prosím zkontrolujte aktuální stav v systému Operating Room Manager.
-                        </p>
+                          {tr("Prosím zkontrolujte aktuální stav v systému Operating Room Manager.")}</p>
                       </td>
                     </tr>
 
                     {/* CTA Button */}
-                    {ctaText && ctaUrl && (
+                    {tr(ctaText && ctaUrl && (
                       <tr>
                         <td style={{ 
                           padding: '0 40px 40px',
@@ -211,11 +215,11 @@ export const EmailTemplate: React.FC<EmailTemplateProps> = ({
                               fontSize: '14px',
                             }}
                           >
-                            {ctaText}
+                            {tr(ctaText)}
                           </a>
                         </td>
                       </tr>
-                    )}
+                    ))}
 
                     {/* Footer */}
                     <tr>
@@ -229,15 +233,14 @@ export const EmailTemplate: React.FC<EmailTemplateProps> = ({
                           fontSize: '13px',
                           color: textMuted,
                         }}>
-                          Děkujeme
-                        </p>
+                          {tr("Děkujeme")}</p>
                         <p style={{
                           margin: 0,
                           fontSize: '13px',
                           color: textSecondary,
                           fontWeight: 500,
                         }}>
-                          {footerText}
+                          {tr(footerText)}
                         </p>
                       </td>
                     </tr>
@@ -262,21 +265,19 @@ export const EmailTemplate: React.FC<EmailTemplateProps> = ({
                           fontSize: '13px',
                           color: textMuted,
                         }}>
-                          {'Máte dotazy? Kontaktujte nás na '}
+                          {tr('Máte dotazy? Kontaktujte nás na ')}
                           <a
                             href="mailto:podpora@nemocnice.cz"
                             style={{ color: primaryColor, textDecoration: 'none' }}
                           >
-                            Email
-                          </a>
-                          {' nebo navštivte naši '}
+                            {tr("Email")}</a>
+                          {tr(' nebo navštivte naši ')}
                           <a
                             href="#"
                             style={{ color: primaryColor, textDecoration: 'none' }}
                           >
-                            Nápovědu
-                          </a>
-                          {'.'}
+                            {tr("Nápovědu")}</a>
+                          {tr('.')}
                         </p>
                       </td>
                     </tr>
@@ -301,7 +302,7 @@ export const EmailTemplate: React.FC<EmailTemplateProps> = ({
                           fontSize: '12px',
                           color: '#b0b8c4',
                         }}>
-                          {`© ${new Date().getFullYear()} Operating Room Manager. Všechna práva vyhrazena.`}
+                          {t("© {0} Operating Room Manager. Všechna práva vyhrazena.", tr(new Date().getFullYear()))}
                         </p>
                       </td>
                     </tr>
@@ -322,50 +323,50 @@ export const LateArrivalEmailTemplate: React.FC<{
   roomName: string;
   scheduledTime: string;
   ctaUrl?: string;
-}> = ({ operatorName, roomName, scheduledTime, ctaUrl = '#' }) => (
+}> = ({ operatorName, roomName, scheduledTime, ctaUrl = '#' }) => { useAppLanguage(); return (
   <EmailTemplate
-    title="Pozdní příchod operatéra"
+    title={tr("Pozdní příchod operatéra")}
     preheader={`Upozornění: ${operatorName} má zpoždění`}
-    heading="Co je potřeba udělat"
+    heading={tr("Co je potřeba udělat")}
     recipientName="koordinátore"
-    message={`Operatér ${operatorName} má zpoždění v sálu ${roomName}. Plánovaný čas příchodu byl ${scheduledTime}. Prosím zkontrolujte aktuální stav a případně upravte rozvrh.`}
+    message={t("Operatér {0} má zpoždění v sálu {1}. Plánovaný čas příchodu byl {2}. Prosím zkontrolujte aktuální stav a případně upravte rozvrh.", tr(operatorName), roomName, tr(scheduledTime))}
     ctaText="Pozdní příchod operatéra"
     ctaUrl={ctaUrl}
     footerText="Operating Room Manager"
   />
-);
+); };
 
 export const ScheduleChangeEmailTemplate: React.FC<{
   recipientName: string;
   changeDescription: string;
   ctaUrl?: string;
-}> = ({ recipientName, changeDescription, ctaUrl = '#' }) => (
+}> = ({ recipientName, changeDescription, ctaUrl = '#' }) => { useAppLanguage(); return (
   <EmailTemplate
-    title="Změna v rozvrhu"
+    title={tr("Změna v rozvrhu")}
     preheader="Byl upraven rozvrh operačních sálů"
-    heading="Co je potřeba udělat"
+    heading={tr("Co je potřeba udělat")}
     recipientName={recipientName}
-    message={changeDescription}
+    message={tr(changeDescription)}
     ctaText="Zobrazit rozvrh"
     ctaUrl={ctaUrl}
     footerText="Operating Room Manager"
   />
-);
+); };
 
 export const WelcomeEmailTemplate: React.FC<{
   recipientName: string;
   loginUrl?: string;
-}> = ({ recipientName, loginUrl = '#' }) => (
+}> = ({ recipientName, loginUrl = '#' }) => { useAppLanguage(); return (
   <EmailTemplate
-    title="Vítejte v Operating Room Manager"
+    title={tr("Vítejte v Operating Room Manager")}
     preheader="Váš účet byl úspěšně vytvořen"
-    heading="Co je potřeba udělat"
+    heading={tr("Co je potřeba udělat")}
     recipientName={recipientName}
-    message="Váš účet byl úspěšně vytvořen a je připraven k použití. Můžete se přihlásit pomocí svých přihlašovacích údajů a začít spravovat operační sály."
+    message={tr("Váš účet byl úspěšně vytvořen a je připraven k použití. Můžete se přihlásit pomocí svých přihlašovacích údajů a začít spravovat operační sály.")}
     ctaText="Přihlásit se"
     ctaUrl={loginUrl}
     footerText="Operating Room Manager"
   />
-);
+); };
 
 export default EmailTemplate;

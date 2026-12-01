@@ -2,6 +2,8 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, KeyRound, Loader2, ShieldCheck, Smartphone } from 'lucide-react';
+import LoginEntryLogo from '../../../components/LoginEntryLogo';
+import '../../../components/login-entry.css';
 import { getGoogleAuthClient, clearGoogleAuthSession } from '../../../lib/auth/google-client';
 
 /**
@@ -228,132 +230,125 @@ export default function GoogleLoginCallbackPage() {
   };
 
   return (
-    <div className="relative flex min-h-[100dvh] w-full items-center justify-center overflow-hidden bg-[#06101D] px-5 py-10 text-white">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0"
-        style={{ background: 'linear-gradient(145deg, #07162B 0%, #0A1029 48%, #08091A 100%)' }}
-      />
-      {/* Stejné pozadí jako na přihlašovací stránce — sklo potřebuje čím prosvítat. */}
-      <div aria-hidden className="login-aurora-flow pointer-events-none absolute" />
-      <div aria-hidden className="login-aurora-vignette pointer-events-none absolute inset-0" />
+    <div className="login-entry entry-verification app-module-background">
+      <header className="entry-header">
+        <div className="entry-brand" aria-label="OperatingRoom">
+          <span className="entry-symbol" aria-hidden="true" />
+          <span>Operating<span className="entry-brand-light">Room</span></span>
+        </div>
+      </header>
 
-      <main className="login-glass relative z-10 w-full max-w-[430px] rounded-[26px] p-8">
-        {stage === 'loading' && (
-          <div className="flex flex-col items-center py-6 text-center">
-            <Loader2 className="h-7 w-7 animate-spin text-[#64C2D2]" />
-            <p className="mt-5 text-[13px] font-semibold text-white/70">Ověřujeme přihlášení…</p>
-          </div>
-        )}
-
-        {stage === 'finishing' && (
-          <div className="flex flex-col items-center py-6 text-center">
-            <Loader2 className="h-7 w-7 animate-spin text-[#64C2D2]" />
-            <p className="mt-5 text-[13px] font-semibold text-white/70">Dokončujeme přihlášení…</p>
-          </div>
-        )}
-
-        {stage === 'enroll' && (
-          <>
-            <div className="mb-6 text-center">
-              <span className="mx-auto grid h-11 w-11 place-items-center rounded-2xl bg-[#64C2D2]/12 text-[#64C2D2]">
-                <ShieldCheck className="h-5 w-5" />
-              </span>
-              <h1 className="mt-4 text-[22px] font-extrabold tracking-[-0.03em]">Nastavení dvoufázového ověření</h1>
-              <p className="mt-2 text-[12px] leading-relaxed text-white/40">
-                Superadministrátorský přístup vyžaduje druhý krok ověření. Stačí nastavit jednou.
-              </p>
+      <main className="entry-main">
+        <LoginEntryLogo />
+        <div className="entry-verification-panel">
+          {(stage === 'loading' || stage === 'finishing') && (
+            <div role="status" className="entry-verification-copy flex flex-col items-center gap-4 py-4 text-center">
+              <Loader2 aria-hidden="true" className="size-6 text-[var(--entry-accent)] motion-safe:animate-spin" />
+              <p>{stage === 'loading' ? 'Ověřujeme přihlášení…' : 'Dokončujeme přihlášení…'}</p>
             </div>
+          )}
 
-            <ol className="mb-5 space-y-2.5 text-[12px] text-white/55">
-              <li className="flex gap-2.5">
-                <Smartphone className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#64C2D2]" />
-                <span>V telefonu otevřete Google Authenticator, 1Password nebo podobnou aplikaci.</span>
-              </li>
-              <li className="flex gap-2.5">
-                <KeyRound className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#64C2D2]" />
-                <span>Naskenujte kód níže a opište šestimístné číslo, které se zobrazí.</span>
-              </li>
-            </ol>
-
-            {qrCode && (
-              <div className="mx-auto mb-4 w-[188px] rounded-2xl bg-white p-3">
-                {/* QR kód přichází ze Supabase jako hotový obrázek (data URI). */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={qrCode} alt="QR kód pro nastavení dvoufázového ověření" className="h-full w-full" />
+          {stage === 'enroll' && (
+            <>
+              <div className="mb-6 text-center">
+                <span className="mx-auto grid h-11 w-11 place-items-center rounded-2xl bg-[#64C2D2]/12 text-[#64C2D2]">
+                  <ShieldCheck aria-hidden="true" className="h-5 w-5" />
+                </span>
+                <h1 className="mt-4">Nastavení dvoufázového ověření</h1>
+                <p className="entry-verification-copy mt-2">
+                  Superadministrátorský přístup vyžaduje druhý krok ověření. Stačí nastavit jednou.
+                </p>
               </div>
-            )}
 
-            {secret && (
-              <details className="mb-5">
-                <summary className="cursor-pointer text-center text-[11px] font-semibold text-white/32 transition-colors hover:text-white/60">
-                  QR kód nejde naskenovat?
-                </summary>
-                <p className="mt-2.5 text-center text-[11px] text-white/40">
-                  Zadejte do aplikace tento klíč ručně:
-                </p>
-                <p className="mt-1.5 break-all login-glass-field rounded-xl px-3 py-2.5 text-center font-mono text-[12px] tracking-wider text-white/75">
-                  {secret}
-                </p>
-              </details>
-            )}
+              <ol className="entry-verification-copy mb-5 space-y-2.5">
+                <li className="flex gap-2.5">
+                  <Smartphone className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#64C2D2]" />
+                  <span>V telefonu otevřete Google Authenticator, 1Password nebo podobnou aplikaci.</span>
+                </li>
+                <li className="flex gap-2.5">
+                  <KeyRound className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#64C2D2]" />
+                  <span>Naskenujte kód níže a opište šestimístné číslo, které se zobrazí.</span>
+                </li>
+              </ol>
 
-            <CodeForm
-              code={code}
-              setCode={setCode}
-              busy={busy}
-              error={error}
-              onSubmit={submitCode}
-              label="Dokončit nastavení"
-            />
+              {qrCode && (
+                <div className="mx-auto mb-4 w-full max-w-[188px] rounded-2xl bg-white p-3">
+                  {/* QR kód přichází ze Supabase jako hotový obrázek (data URI). */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={qrCode} alt="QR kód pro nastavení dvoufázového ověření" className="h-full w-full" />
+                </div>
+              )}
 
-            <p className="mt-5 rounded-xl border border-amber-300/15 bg-amber-300/[0.06] px-3.5 py-3 text-[11px] leading-relaxed text-amber-200/75">
-              Uschovejte si přístup k telefonu. Při jeho ztrátě je potřeba dvoufázové ověření
-              resetovat v databázi — postup je v dokumentaci projektu.
-            </p>
-          </>
-        )}
+              {secret && (
+                <details className="mb-5">
+                  <summary className="cursor-pointer text-center text-[11px] font-semibold text-white/32 transition-colors hover:text-white/60">
+                    QR kód nejde naskenovat?
+                  </summary>
+                  <p className="mt-2.5 text-center text-[11px] text-white/40">
+                    Zadejte do aplikace tento klíč ručně:
+                  </p>
+                  <p className="entry-field mt-1.5 justify-center break-all px-3 py-2.5 text-center font-mono text-xs tracking-wider">
+                    {secret}
+                  </p>
+                </details>
+              )}
 
-        {stage === 'challenge' && (
-          <>
-            <div className="mb-6 text-center">
-              <span className="mx-auto grid h-11 w-11 place-items-center rounded-2xl bg-[#64C2D2]/12 text-[#64C2D2]">
-                <KeyRound className="h-5 w-5" />
-              </span>
-              <h1 className="mt-4 text-[22px] font-extrabold tracking-[-0.03em]">Ověřovací kód</h1>
-              <p className="mt-2 text-[12px] leading-relaxed text-white/40">
-                Opište šestimístné číslo z autentizační aplikace.
+              <CodeForm
+                code={code}
+                setCode={setCode}
+                busy={busy}
+                error={error}
+                onSubmit={submitCode}
+                label="Dokončit nastavení"
+              />
+
+              <p className="mt-5 rounded-xl border border-amber-300/15 bg-amber-300/[0.06] px-3.5 py-3 text-[11px] leading-relaxed text-amber-200/75">
+                Uschovejte si přístup k telefonu. Při jeho ztrátě je potřeba dvoufázové ověření
+                resetovat v databázi — postup je v dokumentaci projektu.
               </p>
+            </>
+          )}
+
+          {stage === 'challenge' && (
+            <>
+              <div className="mb-5 text-center">
+                <h1>Ověřovací kód</h1>
+                <p className="entry-verification-copy mt-2">
+                  Opište šestimístné číslo z autentizační aplikace.
+                </p>
+              </div>
+
+              <CodeForm
+                code={code}
+                setCode={setCode}
+                busy={busy}
+                error={error}
+                onSubmit={submitCode}
+                label="Přihlásit se"
+              />
+            </>
+          )}
+
+          {stage === 'error' && (
+            <div className="text-center">
+              <span className="mx-auto grid h-11 w-11 place-items-center rounded-2xl bg-red-400/12 text-red-300">
+                <AlertCircle aria-hidden="true" className="h-5 w-5" />
+              </span>
+              <h1 className="mt-4">Přihlášení se nezdařilo</h1>
+              <p role="alert" className="entry-verification-copy mt-2.5">{error}</p>
+              <button
+                type="button"
+                onClick={() => void backToLogin()}
+                className="entry-submit"
+              >
+                Zpět na přihlášení
+              </button>
             </div>
-
-            <CodeForm
-              code={code}
-              setCode={setCode}
-              busy={busy}
-              error={error}
-              onSubmit={submitCode}
-              label="Přihlásit se"
-            />
-          </>
-        )}
-
-        {stage === 'error' && (
-          <div className="text-center">
-            <span className="mx-auto grid h-11 w-11 place-items-center rounded-2xl bg-red-400/12 text-red-300">
-              <AlertCircle className="h-5 w-5" />
-            </span>
-            <h1 className="mt-4 text-[20px] font-extrabold tracking-[-0.03em]">Přihlášení se nezdařilo</h1>
-            <p className="mt-2.5 text-[12px] leading-relaxed text-white/45">{error}</p>
-            <button
-              type="button"
-              onClick={() => void backToLogin()}
-              className="mt-6 h-[46px] w-full rounded-xl bg-[#E7F2F6] text-[12px] font-extrabold text-[#09243D] transition-colors hover:bg-white"
-            >
-              Zpět na přihlášení
-            </button>
-          </div>
-        )}
+          )}
+        </div>
       </main>
+
+      <footer className="entry-footer">Powered by Medrox - Czech Republic and Canada</footer>
     </div>
   );
 }
@@ -370,21 +365,27 @@ interface CodeFormProps {
 function CodeForm({ code, setCode, busy, error, onSubmit, label }: CodeFormProps) {
   return (
     <form onSubmit={onSubmit}>
-      <input
-        type="text"
-        inputMode="numeric"
-        autoComplete="one-time-code"
-        autoFocus
-        maxLength={CODE_LENGTH}
-        value={code}
-        onChange={event => setCode(event.target.value.replace(/\D/g, '').slice(0, CODE_LENGTH))}
-        placeholder="000000"
-        className="login-glass-field h-[56px] w-full rounded-xl text-center font-mono text-[24px] font-bold tracking-[0.4em] text-white outline-none placeholder:text-white/15 focus:border-[#64B9CD]/45"
-      />
+      <label htmlFor="verification-code" className="sr-only">Šestimístný ověřovací kód</label>
+      <div className="entry-field">
+        <input
+          id="verification-code"
+          type="text"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          autoFocus
+          maxLength={CODE_LENGTH}
+          value={code}
+          onChange={event => setCode(event.target.value.replace(/\D/g, '').slice(0, CODE_LENGTH))}
+          placeholder="000000"
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? 'verification-code-error' : undefined}
+          className="entry-verification-code font-mono"
+        />
+      </div>
 
       {error && (
-        <p className="mt-3 flex items-start gap-2 text-[11.5px] font-semibold leading-snug text-red-300">
-          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+        <p id="verification-code-error" role="alert" className="entry-error">
+          <AlertCircle aria-hidden="true" className="size-4" />
           {error}
         </p>
       )}
@@ -392,9 +393,9 @@ function CodeForm({ code, setCode, busy, error, onSubmit, label }: CodeFormProps
       <button
         type="submit"
         disabled={busy || code.length !== CODE_LENGTH}
-        className="mt-4 flex h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-[#E7F2F6] text-[12px] font-extrabold text-[#09243D] transition-colors hover:bg-white disabled:opacity-40"
+        className="entry-submit"
       >
-        {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Ověřujeme…</> : label}
+        {busy ? <><Loader2 aria-hidden="true" className="size-4 motion-safe:animate-spin" /> Ověřujeme…</> : label}
       </button>
     </form>
   );

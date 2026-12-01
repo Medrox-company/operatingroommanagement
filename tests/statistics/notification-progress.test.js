@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -48,7 +49,7 @@ function loader({ rows = [], onPage, errorPage, configured = true, countAvailabl
     };
     return builder;
   } };
-  new Function('exports', 'supabase', 'isSupabaseConfigured', 'console', code)(exports, supabase, configured, { error: (...args) => errors.push(args) });
+  new LocalizedFunction('exports', 'supabase', 'isSupabaseConfigured', 'console', code)(exports, supabase, configured, { error: (...args) => errors.push(args) });
   return { ...exports, queries, errors };
 }
 

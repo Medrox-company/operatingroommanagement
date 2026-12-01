@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -13,7 +14,7 @@ const { outputText } = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 });
 const moduleStub = { exports: {} };
-new Function('exports', 'module', outputText)(moduleStub.exports, moduleStub);
+new LocalizedFunction('exports', 'module', outputText)(moduleStub.exports, moduleStub);
 const { buildStatisticsPrintHtml, OPERATINGROOM_REPORT_LOGO } = moduleStub.exports;
 const metadata = {
   tabLabel: 'Historické statistiky za období', periodLabel: '1. 7. – 15. 7. 2026',

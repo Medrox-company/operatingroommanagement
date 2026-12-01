@@ -37,3 +37,6 @@ tsconfig.tsbuildinfo
 *.key
 *.keystore
 secrets.json
+*.p8
+/.local-secrets/
+/supabase/.temp/

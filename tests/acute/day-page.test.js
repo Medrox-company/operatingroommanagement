@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -16,9 +17,10 @@ function load(path, imports = {}) {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
   });
   const module = { exports: {} };
-  new Function('require', 'module', 'exports', outputText)(name => {
+  new LocalizedFunction('require', 'module', 'exports', outputText)(name => {
     if (Object.hasOwn(imports, name)) return imports[name];
     if (name.endsWith('.css')) return {};
+    if (name === './LiveClock') return () => null;
     return require(name);
   }, module, module.exports);
   return module.exports;
@@ -49,7 +51,6 @@ const controller = changes => ({
   execute: () => assert.fail('Day selection must never write clinical data'),
   refresh: () => assert.fail('Day selection must never refresh request data during render'), ...changes,
 });
-const DayNavigator = () => null;
 const GlassCalendar = () => null;
 const AcuteCircularTimeline = () => null;
 const AcuteReorderDialog = () => null;
@@ -63,8 +64,12 @@ const imports = (react, mobile = () => false) => ({
   '../lib/acute-module-cycles': cycles,
   '../lib/acute-day-view': days,
   '../lib/acute-circular-timeline': timeline,
+  './mobile/MobileShell': { MobileModuleHeader: ({ title }) => React.createElement('header', null, React.createElement('h1', null, title)) },
   './ModulePageHeading': load('components/ModulePageHeading.tsx'),
-  './statistics/AppCharts': { DayNavigator, GlassCalendar },
+  './statistics/OverviewDayMetrics': { OverviewMeasures: ({ items }) => React.createElement('dl', null, items.map(item => React.createElement('div', { key: item.label }, React.createElement('dt', null, item.label), React.createElement('dd', null, item.value)))) },
+  './statistics/AppCharts': { GlassCalendar },
+  // Přepínač vzhledu Statistik v hlavičce na počítači; v testu výchozí tmavý vzhled.
+  './statistics/AstraAppearance': { AstraToneSwitch: () => null, useAstraTone: () => ({ tone: 'dark', switchTone() {} }) },
   './acute/display': display,
   './acute/AcuteDialogs': { AcuteReorderDialog, AcuteRequestFormDialog },
   './acute/AcuteCircularTimeline': { default: AcuteCircularTimeline, __esModule: true },
@@ -123,7 +128,7 @@ test('mobile shows today without calendar controls and restores the desktop sele
   let tree = app.render();
   const requestIds = node => [...elements(node)].filter(element => element.props.request).map(element => element.props.request.id);
   assert.deepEqual(requestIds(tree), ['today']);
-  assert.equal([...elements(tree)].some(element => element.type === DayNavigator || element.type === GlassCalendar), false);
+  assert.equal([...elements(tree)].some(element => element.type === GlassCalendar), false);
   assert.ok([...elements(tree)].some(element => element.props.className === 'acute-other-day-note'));
   mobile = false;
   tree = app.render();
@@ -222,11 +227,11 @@ test('oldest controlled selection rolls into the new range at Prague midnight in
       const changes = [];
       const app = harness({ now: beforeMidnight, selectedDayKey: '2025-10-10', onSelectedDayChange: key => changes.push(key), controller: controller({ requests }) });
       const original = app.render();
-      assert.equal(days.acutePickerDateKey(find(original, element => element.type === DayNavigator).props.value), '2025-10-10');
+      assert.equal(days.acutePickerDateKey(find(original, element => element.type === GlassCalendar).props.value), '2025-10-10');
       assert.match(panel(renderToStaticMarkup(original)), /Request previous-oldest/);
       let advanced;
       assert.doesNotThrow(() => { advanced = app.render({ now: afterMidnight }); });
-      assert.equal(days.acutePickerDateKey(find(advanced, element => element.type === DayNavigator).props.value), '2025-10-11');
+      assert.equal(days.acutePickerDateKey(find(advanced, element => element.type === GlassCalendar).props.value), '2025-10-11');
       assert.equal(days.acutePickerDateKey(find(advanced, element => element.type === GlassCalendar).props.minDate), '2025-10-11');
       assert.match(panel(renderToStaticMarkup(advanced)), /Request new-oldest/);
       assert.doesNotMatch(panel(renderToStaticMarkup(advanced)), /Request previous-oldest/);
@@ -283,18 +288,16 @@ test('missing receipt cycles disclose their start-day fallback in Requests, Time
   assert.doesNotMatch(knownDay, /U některých historických cyklů není původní čas zadání dostupný|Den podle zahájení cyklu/);
 });
 
-test('day navigator and calendar callbacks change the same selected day without mutations', () => {
+test('the desktop calendar changes the selected day without mutations', () => {
   const requests = [request('today'), request('yesterday', { receivedAt: '2026-10-08T09:00:00Z' })];
   const app = harness({ controller: controller({ requests }) });
   let tree = app.render();
-  const navigator = find(tree, element => element.type === DayNavigator);
   const calendar = find(tree, element => element.type === GlassCalendar);
-  assert.equal(days.acutePickerDateKey(navigator.props.value), '2026-10-09');
   assert.equal(days.acutePickerDateKey(calendar.props.value), '2026-10-09');
   assert.deepEqual(Object.keys(calendar.props.heat).sort(), ['2026-10-08', '2026-10-09']);
   assert.ok(Object.values(calendar.props.heat).every(value => value > 0 && value <= 1));
   assert.equal(days.acutePickerDateKey(calendar.props.minDate), '2025-10-10', 'The shared calendar exposes the API-supported 365 calendar days');
-  navigator.props.onChange(days.acutePickerDateFromKey('2026-10-08'));
+  calendar.props.onChange(days.acutePickerDateFromKey('2026-10-08'));
   tree = app.render();
   assert.match(panel(renderToStaticMarkup(tree)), /Request yesterday/);
   assert.doesNotMatch(panel(renderToStaticMarkup(tree)), /Request today/);
@@ -311,7 +314,7 @@ test('day navigator and calendar callbacks change the same selected day without 
   assert.match(panel(renderToStaticMarkup(controlled.render({ selectedDayKey: changes[0] }))), /Request yesterday/);
 });
 
-test('shared native date input and calendar day buttons call the production selection handler', () => {
+test('shared calendar day buttons call the production selection handler', () => {
   const chartReact = {
     ...React, useMemo: compute => compute(), useEffect: () => {},
     useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}],
@@ -321,20 +324,16 @@ test('shared native date input and calendar day buttons call the production sele
   });
   const app = harness({ controller: controller({ requests: [request('today'), request('yesterday', { receivedAt: '2026-10-08T09:00:00Z' })] }) });
   let tree = app.render();
-  const navigator = charts.DayNavigator(find(tree, element => element.type === DayNavigator).props);
-  assert.equal(find(navigator, element => element.type === 'button' && React.Children.toArray(element.props.children).includes('Dnes')).props.disabled, true);
-  assert.equal(find(navigator, element => element.props['aria-label'] === 'Následující den').props.disabled, true);
   const initialCalendar = charts.GlassCalendar(find(tree, element => element.type === GlassCalendar).props);
   assert.ok(React.Children.toArray(find(initialCalendar, element => element.props['aria-current'] === 'date').props.children).includes(9));
   assert.equal(find(initialCalendar, element => element.type === 'button' && React.Children.toArray(element.props.children).includes(10)).props.disabled, true);
-  const input = find(navigator, element => element.type === 'input' && element.props.type === 'date');
-  assert.equal(input.props.value, '2026-10-09');
-  input.props.onChange({ target: { value: '2026-10-08' } });
+  assert.equal(find(initialCalendar, element => element.props['aria-label'] === 'Následující měsíc').props.disabled, false);
+  find(initialCalendar, element => element.type === 'button' && React.Children.toArray(element.props.children).includes(8)).props.onClick();
   tree = app.render();
   assert.match(panel(renderToStaticMarkup(tree)), /Request yesterday/);
   const calendar = charts.GlassCalendar(find(tree, element => element.type === GlassCalendar).props);
   const selected = find(calendar, element => element.type === 'button' && element.props['aria-current'] === 'date');
-  assert.ok(React.Children.toArray(selected.props.children).includes(8), 'The selected native date is highlighted');
+  assert.ok(React.Children.toArray(selected.props.children).includes(8), 'The selected date is highlighted');
   const today = find(calendar, element => element.type === 'button' && React.Children.toArray(element.props.children).includes(9));
   assert.equal(today.props.disabled, false);
   today.props.onClick();
@@ -349,12 +348,12 @@ test('saving a new request from a historical day returns to today and the Reques
     const app = harness({ controller: controller({ requests }), ...(controlled ? {
       selectedDayKey: '2026-10-08', onSelectedDayChange: key => changes.push(key),
     } : {}) });
-    if (!controlled) find(app.render(), element => element.type === DayNavigator).props.onChange(days.acutePickerDateFromKey('2026-10-08'));
+    if (!controlled) find(app.render(), element => element.type === GlassCalendar).props.onChange(days.acutePickerDateFromKey('2026-10-08'));
     let tree = app.render();
     assert.match(panel(renderToStaticMarkup(tree)), /Request historical/);
     clickTab(tree, 'history');
     tree = app.render();
-    find(tree, element => element.type === 'button' && React.Children.toArray(element.props.children).includes('Nový požadavek')).props.onClick({ currentTarget: {} });
+    find(tree, element => element.type === 'button' && renderToStaticMarkup(element).includes('Nový požadavek')).props.onClick({ currentTarget: {} });
     const form = find(app.render(), element => element.type === AcuteRequestFormDialog).props;
     assert.equal(form.request, null);
     assert.equal(form.revision, 5);
@@ -362,7 +361,7 @@ test('saving a new request from a historical day returns to today and the Reques
     if (controlled) assert.deepEqual(changes, ['2026-10-09']);
     const saved = request('just-saved');
     tree = app.render({ controller: controller({ requests: [old, saved] }), ...(controlled ? { selectedDayKey: changes.at(-1) } : {}) });
-    assert.equal(days.acutePickerDateKey(find(tree, element => element.type === DayNavigator).props.value), '2026-10-09');
+    assert.equal(days.acutePickerDateKey(find(tree, element => element.type === GlassCalendar).props.value), '2026-10-09');
     assert.equal(find(tree, element => element.props.id === 'acute-tab-requests').props['aria-selected'], true);
     assert.ok(![...elements(tree)].some(element => element.type === AcuteRequestFormDialog));
     const html = renderToStaticMarkup(tree);
@@ -381,19 +380,16 @@ test('invalid, future and older-than-365 picker dates leave the selected day and
     const app = harness({ controller: controller({ requests }), ...(controlled ? {
       selectedDayKey: '2026-10-09', onSelectedDayChange: key => changes.push(key),
     } : {}) });
-    for (const component of [DayNavigator, GlassCalendar]) {
-      for (const date of rejectedDates) {
-        find(app.render(), element => element.type === component).props.onChange(date);
-        const tree = app.render();
-        assert.equal(days.acutePickerDateKey(find(tree, element => element.type === DayNavigator).props.value), '2026-10-09');
-        assert.equal(days.acutePickerDateKey(find(tree, element => element.type === GlassCalendar).props.value), '2026-10-09');
-        assert.match(panel(renderToStaticMarkup(tree)), /Request today/);
-        assert.deepEqual(changes, [], 'Rejected dates never reach the controlled selection callback');
-      }
+    for (const date of rejectedDates) {
+      find(app.render(), element => element.type === GlassCalendar).props.onChange(date);
+      const tree = app.render();
+      assert.equal(days.acutePickerDateKey(find(tree, element => element.type === GlassCalendar).props.value), '2026-10-09');
+      assert.match(panel(renderToStaticMarkup(tree)), /Request today/);
+      assert.deepEqual(changes, [], 'Rejected dates never reach the controlled selection callback');
     }
     find(app.render(), element => element.type === GlassCalendar).props.onChange(days.acutePickerDateFromKey('2025-10-10'));
     if (controlled) assert.deepEqual(changes, ['2025-10-10'], 'The oldest supported date remains selectable');
-    else assert.equal(days.acutePickerDateKey(find(app.render(), element => element.type === DayNavigator).props.value), '2025-10-10');
+    else assert.equal(days.acutePickerDateKey(find(app.render(), element => element.type === GlassCalendar).props.value), '2025-10-10');
     assert.deepEqual(requests, [request('today')]);
   }
 });
@@ -424,12 +420,12 @@ test('Timeline receives only selected-day projection while global reorder retain
   clickTab(app.render(), 'timeline');
   let tree = app.render();
   assert.deepEqual(find(tree, element => element.type === AcuteCircularTimeline).props.nodes.map(node => node.requestId).sort(), ['bound-done', 'today']);
-  find(tree, element => element.type === DayNavigator).props.onChange(days.acutePickerDateFromKey('2026-10-08'));
+  find(tree, element => element.type === GlassCalendar).props.onChange(days.acutePickerDateFromKey('2026-10-08'));
   tree = app.render();
   assert.deepEqual(find(tree, element => element.type === AcuteCircularTimeline).props.nodes.map(node => node.requestId).sort(), ['old-running', 'old-waiting']);
   clickTab(tree, 'requests');
   tree = app.render();
-  find(tree, element => element.type === 'button' && React.Children.toArray(element.props.children).includes('Upravit pořadí')).props.onClick({ currentTarget: {} });
+  find(tree, element => element.type === 'button' && renderToStaticMarkup(element).includes('Upravit pořadí')).props.onClick({ currentTarget: {} });
   const reorder = find(app.render(), element => element.type === AcuteReorderDialog).props;
   assert.deepEqual(reorder.requests.map(item => item.id), ['old-waiting', 'today', 'old-running', 'bound-done']);
   assert.equal(reorder.revision, 5);
@@ -450,7 +446,7 @@ test('loading and errors suppress request cards, activity heat and successful co
       const tree = app.render();
       const html = renderToStaticMarkup(tree);
       assert.doesNotMatch(html, /Request unsafe|Frozen unsafe|Frozen orphan-stale-cycle|Provedené výkony:|0 čekajících požadavků|Žádné čekající požadavky/);
-      assert.equal((html.match(/class="acute-metric"><div><span>[^<]+<\/span><strong>—<\/strong>/g) ?? []).length, 4, 'Every summary metric remains unknown until both sources are ready');
+      assert.equal((html.match(/<dd>—<\/dd>/g) ?? []).length, 4, 'Every summary metric remains unknown until both sources are ready');
       assert.ok(![...elements(tree)].some(element => element.type === AcuteCircularTimeline), 'Unverified data must not produce timeline nodes');
       const calendar = find(tree, element => element.type === GlassCalendar);
       assert.ok(calendar.props.heat === undefined || Object.keys(calendar.props.heat).length === 0, 'Unverified data must not create successful calendar activity');

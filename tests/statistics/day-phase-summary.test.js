@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -12,12 +13,12 @@ function loadModule(path) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const exports = {};
-  new Function('require', 'exports', code)(dependency => {
+  new LocalizedFunction('require', 'exports', code)(dependency => {
     assert.fail(`Unexpected runtime dependency: ${dependency}`);
   }, exports);
   return exports;
 }
-const { statisticsDayPhaseSummary: summary } = loadModule('../../lib/statistics-day-phases.ts');
+const { statisticsDayPhaseSummary: summary, statisticsDayPhasesByRoom } = loadModule('../../lib/statistics-day-phases.ts');
 const { filterStatisticsPhaseDurations } = loadModule('../../lib/statistics-phase-filter.ts');
 const { statisticsDayWindow } = loadModule('../../lib/statistics-room-scope.ts');
 const hour = (startHour = 7, endHour = 16, extra = {}) => ({
@@ -71,6 +72,24 @@ test('measured intervals are clipped to the selected day, not assigned by their 
   assert.equal(find(result, 'Úklid sálu').milliseconds, hoursMs(2), 'A phase ending tomorrow contributes only today 14:00–16:00');
   assert.equal(result.totalMilliseconds, hoursMs(3));
   assert.equal(totalPercent(result), 100);
+});
+
+test('room charts keep the day summary measurement rules and isolate phases by room', () => {
+  const events = [
+    phase('crosses-day-start', at(13, 8), 2 * 3600),
+    phase('other-room', at(13, 10), 45 * 60, 'Úklid sálu', { operating_room_id: 'qa-b' }),
+    phase('ready', at(13, 11), 3600, 'Sál připraven'),
+  ];
+  const pauses = { byRoom: new Map([['qa-room', [{ startMs: +new Date(at(13, 7, 15)), endMs: +new Date(at(13, 7, 30)) }]]]), label: 'Pauza', color: '#123ABC' };
+  const rooms = [room(), room('qa-b'), room('qa-empty')];
+  const result = statisticsDayPhasesByRoom(events, rooms, steps, window, { ...options, pauses });
+  assert.deepEqual(result.get('qa-room').map(({ label, color, milliseconds }) => [label, color, milliseconds]), [
+    ['Chirurgický výkon', '#ef4444', hoursMs(.75)], ['Pauza', '#123ABC', hoursMs(.25)],
+  ]);
+  assert.deepEqual(result.get('qa-b').map(({ label, milliseconds }) => [label, milliseconds]), [['Úklid sálu', hoursMs(.75)]]);
+  assert.deepEqual(result.get('qa-empty'), []);
+  assert.equal([...result.values()].flat().reduce((sum, phase) => sum + phase.milliseconds, 0),
+    summary(events, rooms, steps, window, { ...options, pauses }).totalMilliseconds);
 });
 
 test('known room working hours clip each recorded phase without prorating configured breaks', () => {
@@ -298,4 +317,28 @@ test('summary calculation leaves immutable source histories, room schedules and 
   const result = calculate(history, immutableRooms, immutableSteps);
   assert.equal(result.totalMilliseconds, hoursMs(1));
   assert.equal(JSON.stringify({ history, immutableRooms, immutableSteps }), snapshot);
+});
+
+test('recorded pauses move out of their phase into their own share without changing the total', () => {
+  const ms = value => Date.parse(value);
+  const pauses = { label: 'Pauza', color: '#0033cc', byRoom: new Map([['qa-room', [
+    { startMs: ms(at(13, 8, 30)), endMs: ms(at(13, 9, 15)) }, // přes hranici dvou fází
+    { startMs: ms(at(13, 6)), endMs: ms(at(13, 7, 30)) }, // mimo zaznamenané fáze
+    { startMs: ms(at(13, 15, 30)), endMs: ms(at(13, 17)) }, // jen část v pracovní době
+  ]]]) };
+  const history = [
+    phase('qa-a', at(13, 9), 3600), phase('qa-b', at(13, 10), 3600, 'Úklid sálu'),
+    phase('qa-late', at(13, 17), 2 * 3600),
+    phase('qa-other-room', at(13, 9), 3600, 'Chirurgický výkon', { operating_room_id: 'qa-second' }),
+  ];
+  const rooms = [room(), room('qa-second')];
+  const before = calculate(history, rooms);
+  const result = calculate(history, rooms, steps, window, { ...options, pauses });
+  assert.equal(result.totalMilliseconds, before.totalMilliseconds);
+  assert.equal(find(result, 'Pauza').milliseconds, 75 * 60000);
+  assert.equal(find(result, 'Pauza').color, '#0033cc');
+  assert.equal(find(result, 'Chirurgický výkon').milliseconds, 120 * 60000);
+  assert.equal(find(result, 'Úklid sálu').milliseconds, 45 * 60000);
+  assert.equal(totalPercent(result), 100);
+  assert.equal(find(before, 'Pauza'), undefined);
 });

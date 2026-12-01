@@ -1,5 +1,20 @@
 /* Keep the existing tab-bar footprint: the room-detail footer reserves 70px. */
 @media (max-width: 767px) {
+  /* A separate backdrop layer softens cards as they pass behind the dock.
+     The mask feathers the upper edge; foreground controls stay on their own layer. */
+  .mobile-dock-frost {
+    position: fixed;
+    z-index: 99;
+    inset: auto 0 0;
+    height: calc(124px + 2.98svh + env(safe-area-inset-bottom, 0px));
+    pointer-events: none;
+    background: transparent;
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, .08) 12%, rgba(0, 0, 0, .35) 27%, rgba(0, 0, 0, .75) 43%, black 62%, black 100%);
+    mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, .08) 12%, rgba(0, 0, 0, .35) 27%, rgba(0, 0, 0, .75) 43%, black 62%, black 100%);
+  }
+
   .mobile-reference-nav {
     position: fixed;
     z-index: 100;

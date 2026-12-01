@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -13,15 +14,14 @@ function load(path, imports) {
     compilerOptions: { jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
   });
   const module = { exports: {} };
-  new Function('require', 'exports', 'module', outputText)(name => {
+  new LocalizedFunction('require', 'exports', 'module', outputText)(name => {
     assert.ok(Object.hasOwn(imports, name), `Unexpected dependency: ${name}`);
     return imports[name];
   }, module.exports, module);
   return module.exports;
 }
-const model = load('lib/dashboard-carousel.ts', {});
+const model = load('lib/dashboard-view.ts', {});
 const Placeholder = () => null;
-const Carousel = () => null;
 const props = {
   rooms: [{ id: 'real-room', name: 'Konfigurovaný sál' }], roomsLoaded: true,
   onSelectRoom: () => {}, onEmergency: () => {}, onLock: () => {},
@@ -33,7 +33,7 @@ function elements(node, predicate) {
 }
 function chosen(tree) {
   return elements(tree, element => element.type === 'button' && element.props['aria-pressed'] === true)
-    .find(element => ['Karty', '3D dispozice', 'Carousel'].includes(element.props['aria-label']))?.props['aria-label'];
+    .find(element => ['Karty', '3D dispozice'].includes(element.props['aria-label']))?.props['aria-label'];
 }
 
 // Execute the actual client component with bounded hooks: render first, then
@@ -86,8 +86,8 @@ function harness(storage, initialHospital = 'hospital-a', initialPermission = tr
     '../hooks/useSpatialProject': { preloadSpatialProject: () => Promise.resolve() },
     './spatial/SpatialLoadingBar': Placeholder, './spatial/SpatialDashboardView': Placeholder,
     '../hooks/useDashboardGridLayout': { useDashboardGridLayout: (_, enabled) => { gridEnabled.push(enabled); return null; } },
-    '../lib/dashboard-carousel': model, './dashboard/DashboardCarousel': Carousel,
-    './tutorial/tutorial.css': {}, './dashboard/dashboard-card-polish.css': {},
+    '../lib/dashboard-view': model,
+    './tutorial/tutorial.css': {}, './dashboard/dashboard-ios.css': {},
   }).default;
   const render = () => { cursor = 0; pending = []; dirty = false; return Dashboard(props); };
   return {
@@ -126,35 +126,38 @@ function withStorage(values, run, failures = {}) {
   }
 }
 
-test('saved carousel renders on the very first frame, including remount after another module/detail', () => {
-  withStorage({ 'or-dashboard-view:hospital-a': 'carousel' }, ({ storage }) => {
+test('retired views open cards immediately and migrate only the active facility preference', () => {
+  for (const retired of ['carousel', 'ios']) withStorage({ 'or-dashboard-view:hospital-a': retired, 'or-dashboard-view:hospital-b': 'ios' }, ({ storage, stored }) => {
     const app = harness(storage);
-    for (const tree of [app.render(), app.remount(), app.remount()]) {
-      assert.equal(chosen(tree), 'Carousel');
-      assert.equal(elements(tree, element => element.type === Carousel).length, 1);
-      assert.equal(elements(tree, element => element.props.className === 'dashboard-room-grid').length, 0);
+    for (const tree of [harness(storage).render(), app.paint(), app.remount()]) {
+      assert.equal(chosen(tree), 'Karty');
+      assert.equal(elements(tree, element => element.props.className?.split(' ').includes('dashboard-room-grid')).length, 1);
+      assert.equal(elements(tree, element => element.props['aria-label'] === 'Carousel').length, 0);
+      assert.equal(elements(tree, element => element.props['aria-label'] === 'iOS').length, 0);
     }
-    assert.ok(app.gridEnabled.every(value => value === false));
+    assert.ok(app.gridEnabled.every(Boolean));
+    assert.equal(stored.get('or-dashboard-view:hospital-a'), 'cards');
+    assert.equal(stored.get('or-dashboard-view:hospital-b'), 'ios');
   });
 });
 test('missing/invalid preference keeps original Cards, and spatial remains permission-gated on first frame', () => {
-  for (const [saved, permission, expected] of [[null, true, 'Karty'], ['unknown', true, 'Karty'], ['cards', true, 'Karty'], ['spatial', false, 'Karty'], ['spatial', true, '3D dispozice'], ['carousel', false, 'Carousel']]) {
+  for (const [saved, permission, expected] of [[null, true, 'Karty'], ['unknown', true, 'Karty'], ['cards', true, 'Karty'], ['spatial', false, 'Karty'], ['spatial', true, '3D dispozice'], ['carousel', false, 'Karty'], ['ios', true, 'Karty']]) {
     withStorage(saved ? { 'or-dashboard-view:hospital-a': saved } : {}, ({ storage }) => {
       assert.equal(chosen(harness(storage, 'hospital-a', permission).render()), expected);
     });
   }
 });
 test('facility switch resolves its own preference before paint; neither selection overwrites the other', () => {
-  withStorage({ 'or-dashboard-view:hospital-a': 'carousel', 'or-dashboard-view:hospital-b': 'cards' }, ({ storage, stored, accesses }) => {
+  withStorage({ 'or-dashboard-view:hospital-a': 'spatial', 'or-dashboard-view:hospital-b': 'cards' }, ({ storage, stored, accesses }) => {
     const app = harness(storage);
-    assert.equal(chosen(app.paint()), 'Carousel');
+    assert.equal(chosen(app.paint()), '3D dispozice');
     app.hospital('hospital-b');
     assert.equal(chosen(app.paint()), 'Karty');
     app.hospital('hospital-a');
-    assert.equal(chosen(app.paint()), 'Carousel');
+    assert.equal(chosen(app.paint()), '3D dispozice');
     app.hospital(null);
     assert.equal(chosen(app.paint()), 'Karty');
-    assert.equal(stored.get('or-dashboard-view:hospital-a'), 'carousel');
+    assert.equal(stored.get('or-dashboard-view:hospital-a'), 'spatial');
     assert.equal(stored.get('or-dashboard-view:hospital-b'), 'cards');
     assert.ok(!accesses.includes('or-dashboard-view:null'));
   });
@@ -171,10 +174,10 @@ test('revoked spatial access falls back before paint without replacing the saved
 test('manual selection persists under the original facility key and restores on remount', () => {
   withStorage({}, ({ storage, stored }) => {
     const app = harness(storage);
-    const button = elements(app.render(), element => element.type === 'button' && element.props['aria-label'] === 'Carousel')[0];
+    const button = elements(app.render(), element => element.type === 'button' && element.props['aria-label'] === '3D dispozice')[0];
     button.props.onClick();
-    assert.equal(stored.get('or-dashboard-view:hospital-a'), 'carousel');
-    assert.equal(chosen(app.remount()), 'Carousel');
+    assert.equal(stored.get('or-dashboard-view:hospital-a'), 'spatial');
+    assert.equal(chosen(app.remount()), '3D dispozice');
   });
 });
 test('mobile ignores saved 3D without mounting it or erasing the desktop preference', () => {
@@ -207,9 +210,9 @@ test('blocked storage does not crash initial render or manual selection', () => 
   withStorage({}, ({ storage }) => {
     const app = harness(storage);
     assert.equal(chosen(app.paint()), 'Karty');
-    const button = elements(app.render(), element => element.type === 'button' && element.props['aria-label'] === 'Carousel')[0];
+    const button = elements(app.render(), element => element.type === 'button' && element.props['aria-label'] === '3D dispozice')[0];
     assert.doesNotThrow(() => button.props.onClick());
-    assert.equal(chosen(app.render()), 'Carousel');
+    assert.equal(chosen(app.render()), '3D dispozice');
   }, { read: true, write: true });
 });
 test('non-browser render keeps a safe default without touching browser storage', () => {
@@ -221,4 +224,25 @@ test('non-browser render keeps a safe default without touching browser storage',
   } finally {
     if (previous !== undefined) globalThis.window = previous;
   }
+});
+
+
+test('retired iOS restores Cards with the existing proportional card graphics and measured grid sizing', () => {
+  withStorage({ 'or-dashboard-view:hospital-a': 'ios' }, ({ storage }) => {
+    const app = harness(storage);
+    for (const tree of [app.render(), app.remount()]) {
+      assert.equal(chosen(tree), 'Karty');
+      const grids = elements(tree, element => element.props.className?.split(' ').includes('dashboard-ios-grid'));
+      assert.equal(grids.length, 1);
+      const cards = elements(grids[0], element => Boolean(element.props.room));
+      assert.equal(cards.length, 1);
+    }
+    assert.ok(app.gridEnabled.every(enabled => enabled === true));
+  });
+});
+
+test('retired preferences still open cards when migration cannot be saved', () => {
+  for (const retired of ['carousel', 'ios']) withStorage({ 'or-dashboard-view:hospital-a': retired }, ({ storage }) => {
+    assert.equal(chosen(harness(storage).paint()), 'Karty');
+  }, { write: true });
 });

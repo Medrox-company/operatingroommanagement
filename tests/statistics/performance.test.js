@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -8,7 +9,7 @@ const compiled = ts.transpileModule(source, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText;
 const exports = {};
-new Function('exports', compiled)(exports);
+new LocalizedFunction('exports', compiled)(exports);
 const { buildMonthlyPerformance, PERFORMANCE_METRICS, calculateTurnoverWorkingSeconds } = exports;
 const schedule = () => Object.fromEntries(
   ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']

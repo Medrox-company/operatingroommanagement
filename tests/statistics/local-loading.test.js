@@ -1,3 +1,5 @@
+import { loaderDialModule } from '../helpers/loader-dial.js';
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -13,7 +15,7 @@ function load(path, imports) {
   const code = ts.transpileModule(read(path), { compilerOptions: {
     module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true,
   } }).outputText;
-  new Function('require', 'exports', 'module', code)(name => {
+  new LocalizedFunction('require', 'exports', 'module', code)(name => {
     assert.ok(Object.hasOwn(imports, name), `Unexpected dependency ${name}`);
     return imports[name];
   }, module.exports, module);
@@ -24,7 +26,7 @@ const planningClient = load('lib/operativity-planning-client.ts', {});
 const loader = load('components/statistics/StatisticsPreloader.tsx', {
   react: React,
   'react/jsx-runtime': require('react/jsx-runtime'),
-  '../../lib/statistics-loading-progress': helper, './performance-preloader.css': {}, './statistics-preloader.css': {},
+  '../../lib/statistics-loading-progress': helper, './loader-dial': loaderDialModule, './performance-preloader.css': {}, './statistics-preloader.css': {},
 });
 const walk = (node, predicate) => Array.isArray(node) ? node.flatMap(child => walk(child, predicate))
   : React.isValidElement(node) ? [...(predicate(node) ? [node] : []), ...walk(node.props.children, predicate)] : [];
@@ -73,6 +75,9 @@ function fixture(name, t, overrides = {}) {
       DistributionHeader: empty, DistributionRing: empty, formatNumber: value => String(value) },
     './AppCharts': { ColumnChart: empty, StatSectionLabel: passthrough,
       GlassCalendar: attributes => React.createElement('div', { ...attributes, 'data-calendar': true }) },
+    './FinanceDashboard': { FinanceDashboard: props => React.createElement('div', { 'data-dashboard': props }, props.status) }, './finance-dashboard.module.css': {},
+    './NotificationsDashboard': { NotificationsDashboard: props => React.createElement('div', { 'data-notifications': props }, props.status, props.calendarStatus) },
+    './FinanceRates': { FinanceRates: props => React.createElement('div', { 'data-rates': props }) },
     '@/components/ui/toast': { toast: { error: empty, success: empty } },
     '../../lib/db': { fetchStatusHistory: sourceRead('history'), fetchNotificationsLog: sourceRead('notifications'),
       getDatabaseHospitalId: () => hospital, updateRoomHourlyOperatingCost: () => assert.fail('No database writes') },

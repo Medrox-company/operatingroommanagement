@@ -1,10 +1,11 @@
+import { readCzechPresentationFile } from '../helpers/presentation-source.js';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import test from 'node:test';
 import postcss from 'postcss';
 
-const source = readFileSync(new URL('../../components/LoginPage.tsx', import.meta.url), 'utf8');
-const css = postcss.parse(readFileSync(new URL('../../components/mobile/mobile-login-wheel.css', import.meta.url), 'utf8'));
+const source = readCzechPresentationFile(new URL('../../components/LoginPage.tsx', import.meta.url), 'utf8');
+const css = postcss.parse(readCzechPresentationFile(new URL('../../components/mobile/mobile-login-wheel.css', import.meta.url), 'utf8'));
 function declarations(selector) {
   const values = {};
   css.walkRules(rule => {
@@ -64,7 +65,7 @@ test('decorative assets are local optimized WebP files, with no embedded labels'
   let total = 0;
   for (const file of files) {
     const path = new URL(`../../public/images/${file}`, import.meta.url);
-    const bytes = readFileSync(path);
+    const bytes = readCzechPresentationFile(path);
     assert.equal(bytes.subarray(0, 4).toString(), 'RIFF');
     assert.equal(bytes.subarray(8, 12).toString(), 'WEBP');
     total += statSync(path).size;

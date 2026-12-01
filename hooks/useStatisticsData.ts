@@ -227,7 +227,7 @@ export function useStatisticsData(period: StatisticsPeriod) {
           : upsertById(current.data, payload.new as unknown as NotificationLogRow),
       };
     }, { revalidate: false });
-  });
+  }, () => { void notification.mutate(); });
   useHospitalRealtime('devices', (payload) => {
     const raw = payload.new ?? payload.old;
     const id = typeof raw?.id === 'string' ? raw.id : null;
@@ -241,7 +241,7 @@ export function useStatisticsData(period: StatisticsPeriod) {
           : upsertById(current.data, payload.new as unknown as DeviceRow),
       };
     }, { revalidate: false });
-  });
+  }, () => { void device.mutate(); });
 
   const statusHistory = status.snapshot?.data ?? EMPTY_HISTORY;
   const dbStats = useMemo(() => aggregateRoomStatistics(statusHistory), [statusHistory]);

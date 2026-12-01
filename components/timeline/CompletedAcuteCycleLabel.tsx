@@ -1,3 +1,7 @@
+
+// i18n-presentation-enabled
+import { tr } from '../../lib/i18n/translate';
+import { useAppLanguage } from '../../contexts/LanguageContext';
 import React from 'react';
 import type { AcuteCycleLink } from '../../lib/acute-cycle-links';
 import { ACUTE_URGENCY_LABELS } from '../../lib/acute-requests';
@@ -11,13 +15,14 @@ export function completedAcuteCycleDescription(link: AcuteCycleLink): string {
 }
 
 export function CompletedAcuteCycleLabel({ link, mobile = false }: { link: AcuteCycleLink; mobile?: boolean }) {
+  useAppLanguage();
   const urgencyColor = link.urgency === 'emergent' ? C.red : link.urgency === 'urgent' ? C.green : C.blue;
   return <span className={`completed-acute-cycle-label${mobile ? ' completed-acute-cycle-label-mobile' : ''}`}
-    data-acute-cycle-request={link.requestId} title={completedAcuteCycleDescription(link)}
-    aria-label={completedAcuteCycleDescription(link)} style={{ '--acute-cycle-color': urgencyColor } as React.CSSProperties}>
+    data-acute-cycle-request={link.requestId} title={tr(completedAcuteCycleDescription(link))}
+    aria-label={tr(completedAcuteCycleDescription(link))} style={{ '--acute-cycle-color': urgencyColor } as React.CSSProperties}>
     <i aria-hidden="true" />
-    <span className="completed-acute-cycle-number" aria-hidden="true">#{link.submissionPosition ?? '—'}</span>
-    <span className="completed-acute-cycle-kind" aria-hidden="true">Akutní</span>
+    <span className="completed-acute-cycle-number" aria-hidden="true">#{tr(link.submissionPosition ?? '—')}</span>
+    <span className="completed-acute-cycle-kind" aria-hidden="true">{tr("Akutní")}</span>
     <span className="completed-acute-cycle-name" aria-hidden="true">{link.procedureName}</span>
   </span>;
 }

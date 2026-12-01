@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -15,7 +16,7 @@ function load(path, imports = {}) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
   }).outputText;
   const exports = {};
-  new Function('require', 'exports', output)(name => {
+  new LocalizedFunction('require', 'exports', output)(name => {
     if (Object.hasOwn(imports, name)) return imports[name];
     assert.ok(!name.startsWith('.'), `Unmapped local dependency: ${name}`);
     return require(name);

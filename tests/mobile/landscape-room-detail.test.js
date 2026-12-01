@@ -12,7 +12,7 @@ test('rozvržení s menu (iPhone na šířku, iPad): pozadí přes celou obrazov
   }
   // Odsazený kořen by iOS použil i jako ořez detailu sálu (černý rám kolem).
   const app = read('App.tsx');
-  assert.match(app, /<div className="flex h-dvh md:h-screen w-full font-sans overflow-hidden bg-black text-white">/);
+  assert.match(app, /<div className="app-mobile-shell flex h-dvh md:h-screen w-full font-sans overflow-hidden bg-black text-white"(?:\s+data-app-view=\{currentView\})?>/);
   assert.doesNotMatch(app + globals, /app-shell-safe/);
   assert.match(globals, /\.content-safe \{[^}]*top: var\(--safe-top\);[^}]*right: var\(--safe-right\);[^}]*bottom: var\(--safe-bottom\);[^}]*left: calc\(6rem \+ var\(--safe-left\)\);/);
   // Moduly odsazují obsah samy.
@@ -43,16 +43,36 @@ test('postranní menu se na nízké obrazovce vejde celé bez posouvání', () =
   assert.match(rules, /\.sidebar-project__actions \{ flex-direction: row;/);
 });
 
-test('okno notifikací a dialogy modulů se na šířku vejdou vedle menu a mimo výřez', () => {
+test('notifikace překryjí celou obrazovku a na šířku respektují bezpečnou oblast', () => {
   const overlay = read('components/NotificationOverlay.tsx');
   for (const name of ['notification-overlay-desktop', 'notification-overlay-close', 'notification-overlay-row', 'notification-overlay-circle', 'notification-overlay-label']) {
     assert.ok(overlay.includes(name), name);
   }
-  assert.match(globals, /\.notification-overlay-close \{\s*top: calc\(2rem \+ var\(--safe-top\)\);\s*right: calc\(2rem \+ var\(--safe-right\)\);/);
-  assert.match(short, /\.notification-overlay-desktop \{[^}]*padding: var\(--safe-top\) calc\(var\(--safe-right\) \+ 72px\) var\(--safe-bottom\) calc\(96px \+ var\(--safe-left\)\);/);
-  assert.match(short, /\.notification-overlay-circle \{\s*width: var\(--no-circle\);\s*height: var\(--no-circle\);/);
-  assert.match(short, /main \.fixed\.inset-0:is\(\.justify-center, \.justify-end\):not\(\.notification-overlay-desktop\) \{\s*padding-left: calc\(96px \+ var\(--safe-left\) \+ 8px\);/);
+  assert.match(overlay, /room-notifications-screen fixed inset-0/);
+  assert.match(overlay, /<Dialog\.Portal>\{screen\}<\/Dialog\.Portal>/);
+  assert.doesNotMatch(overlay, /app-dialog-(surface|backdrop)/);
+  assert.match(read('components/mobile/mobile-room-notifications.css'), /\.room-notifications-screen \{[^}]*color-scheme: dark;/);
+  assert.match(read('public/dialog-theme.css'), /:root, \.room-notifications-screen \{\s*--dialog-ink: #edf2ff;/);
+  assert.match(short, /\.notification-overlay-desktop \.notification-overlay-close\.notification-overlay-close--desktop \{\s*top: 12px;\s*right: 12px;[^}]*margin-top: var\(--safe-top\);\s*margin-right: var\(--safe-right\);/);
+  assert.match(overlay, /notification-overlay-close notification-overlay-close--desktop/);
+  assert.match(read('components/mobile/mobile-room-notifications.css'), /\.notification-overlay-label \{[^}]*width: 70%;[^}]*text-align: center;[^}]*overflow-wrap: break-word;/);
+  assert.match(short, /\.notification-overlay-desktop\.room-notification-safe \{[^}]*padding: calc\(\.75rem \+ var\(--safe-top\)\) calc\(4rem \+ var\(--safe-right\)\)\s*calc\(\.75rem \+ var\(--safe-bottom\)\) calc\(4rem \+ var\(--safe-left\)\);/);
+  assert.match(short, /main \.fixed\.inset-0:is\(\.justify-center, \.justify-end\) \{\s*padding-left: calc\(96px \+ var\(--safe-left\) \+ 8px\);/);
   assert.match(read('components/statistics/RoomActivityPanels.tsx'), /paddingRight:'var\(--safe-right\)'/);
+});
+
+test('notifikace mají kompaktní volby a průsvitné rozostření detailu sálu', () => {
+  const overlay = read('components/NotificationOverlay.tsx');
+  const notificationStyles = read('components/mobile/mobile-room-notifications.css');
+  const mobileStyles = read('components/mobile/mobile-room-orbit.css');
+  assert.match(notificationStyles, /\.room-notifications-screen \{[^}]*--notification-overlay-tint: rgb\([^;]+\/ 62%\);[^}]*backdrop-filter: blur\(26px\);/);
+  assert.match(notificationStyles, /\.notification-overlay-circle\.step-confirm-action-disc \{\s*width: clamp\(100px, 27dvh, 176px\);\s*height: auto;\s*aspect-ratio: 1;/);
+  assert.match(overlay, /notification-overlay-circle step-confirm-action-disc/);
+  assert.match(overlay, /backgroundImage: disc\.fill,\s*boxShadow: disc\.rim,/);
+  assert.doesNotMatch(overlay, /step-confirm-bg|glow-soft|drop-shadow|boxShadow: disc\.shadow/);
+  for (const selector of ['msc-kicker', 'msc-title', 'msc-actions', 'msc-box', 'msc-box-icon', 'msc-box-label']) {
+    assert.match(mobileStyles, new RegExp(`\\.step-confirm-overlay \\.${selector},\\s*\\.room-notifications-screen \\.${selector}\\s*\\{`));
+  }
 });
 
 test('upozornění na dlouhý úklid se měří podle průměru kruhu a zůstává uvnitř prstence', () => {

@@ -1,12 +1,15 @@
 'use client';
+// i18n-presentation-enabled
+import { tr } from '../../lib/i18n/translate';
+import { useAppLanguage } from '../../contexts/LanguageContext';
+
 
 import React from 'react';
-import { Home, DollarSign, BadgeDollarSign, Building2, Layers, Bell, Monitor, TrendingUp } from 'lucide-react';
+import { Home, DollarSign, Building2, Layers, Bell, Monitor, TrendingUp } from 'lucide-react';
 
 export const STATISTICS_TABS = [
   { id: 'prehled', label: 'Přehled', icon: Home },
   { id: 'finance', label: 'Finance', icon: DollarSign },
-  { id: 'sazby', label: 'Sazby', icon: BadgeDollarSign },
   { id: 'saly', label: 'Sály', icon: Building2 },
   { id: 'faze', label: 'Fáze', icon: Layers },
   { id: 'vykonnost', label: 'Výkonnost', icon: TrendingUp },
@@ -14,7 +17,9 @@ export const STATISTICS_TABS = [
   { id: 'zarizeni', label: 'Zařízení', icon: Monitor },
 ] as const;
 
-export type StatisticsTab = (typeof STATISTICS_TABS)[number]['id'];
+/** Nastavení sazby je sekce Financí: vlastní report, ale bez vlastní záložky. */
+export type StatisticsTab = (typeof STATISTICS_TABS)[number]['id'] | 'sazby';
+export const statisticsNavigationTab = (tab: StatisticsTab) => tab === 'sazby' ? 'finance' : tab;
 
 /** Reveal a tab without scrolling the page or any ancestor of the navigation. */
 function revealTab(navigation: HTMLElement, tab: HTMLElement) {
@@ -34,6 +39,7 @@ export function StatisticsNavigation({ value, onChange, compact = false }: {
   onChange: (tab: StatisticsTab) => void;
   compact?: boolean;
 }) {
+  useAppLanguage();
   const navigationRef = React.useRef<HTMLElement>(null);
 
   React.useEffect(() => {
@@ -52,9 +58,9 @@ export function StatisticsNavigation({ value, onChange, compact = false }: {
   }, [value, compact]);
 
   return (
-    <nav ref={navigationRef} className={`stats-section-nav${compact ? ' stats-section-nav--mobile' : ''}`} aria-label="Sekce statistik">
-      <div className="stats-section-tabs" role="tablist" aria-label="Záložky modulu Statistiky">
-        {STATISTICS_TABS.map(({ id, label, icon: Icon }) => (
+    <nav ref={navigationRef} className={`stats-section-nav${compact ? ' stats-section-nav--mobile' : ''}`} aria-label={tr("Sekce statistik")}>
+      <div className="stats-section-tabs" role="tablist" aria-label={tr("Záložky modulu Statistiky")}>
+        {tr(STATISTICS_TABS.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
             id={`statistics-tab-${id}`}
@@ -81,9 +87,9 @@ export function StatisticsNavigation({ value, onChange, compact = false }: {
             }}
           >
             <Icon aria-hidden="true" strokeWidth={1.7} />
-            <span>{label}</span>
+            <span>{tr(label)}</span>
           </button>
-        ))}
+        )))}
       </div>
     </nav>
   );

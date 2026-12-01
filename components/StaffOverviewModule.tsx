@@ -1,4 +1,9 @@
 'use client';
+// i18n-presentation-enabled
+import { t, tr } from '../lib/i18n/translate';
+import { getAppLocale, getAppLanguage } from '../lib/i18n/language';
+import { useAppLanguage } from '../contexts/LanguageContext';
+
 
 import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -31,6 +36,8 @@ import ModulePageHeading from './ModulePageHeading';
 import './mobile/mobile-settings-orbit.css';
 import './mobile/mobile-secondary-orbit.css';
 import StaffPickerModal from './StaffPickerModal';
+import { useMediaQuery } from '../hooks/useMediaQuery';
+import { StaffOverviewDashboard } from './settings/desktop/StaffOverviewDashboard';
 import './mobile/mobile-statistics.css';
 
 interface RoomWithStaff {
@@ -114,6 +121,7 @@ const StaffNode: React.FC<{
   staff: StaffRow | null;
   isRoomActive: boolean;
 }> = ({ role, staff, isRoomActive }) => {
+  useAppLanguage();
   const meta = roleMeta[role];
   const Icon = meta.icon;
 
@@ -136,15 +144,15 @@ const StaffNode: React.FC<{
       </div>
       <div className="min-w-0 flex-1">
         <p className="text-[11px] leading-none font-medium text-white/40 truncate">
-          {meta.shortLabel}
+          {tr(meta.shortLabel)}
         </p>
         <p className={`mt-1 text-sm leading-tight truncate ${staff ? 'font-bold text-white' : 'font-semibold text-rose-300/75'}`}>
-          {staff?.name || 'NEOBSAZENO'}
+          {tr(staff?.name || 'NEOBSAZENO')}
         </p>
       </div>
-      {staff && isRoomActive && (
+      {tr(staff && isRoomActive && (
         <span className="w-1.5 h-1.5 shrink-0 rounded-full" style={{ background: meta.color }} />
-      )}
+      ))}
     </div>
   );
 };
@@ -164,6 +172,7 @@ const PersonTile: React.FC<{
   badge?: string;
   onClick?: () => void;
 }> = ({ tone, name, role, place, accent, badge, onClick }) => {
+  useAppLanguage();
   const meta = roleMeta[role];
   const isGap = tone === 'gap';
 
@@ -190,7 +199,7 @@ const PersonTile: React.FC<{
           borderColor: isGap ? `${COLORS.red}45` : `${meta.color}40`,
         }}
       >
-        {isGap ? '—' : initials(name)}
+        {tr(isGap ? '—' : initials(name))}
       </span>
 
       <span className="mobile-staff-card-copy min-w-0 flex-1">
@@ -198,18 +207,18 @@ const PersonTile: React.FC<{
           className="m-unified-card-title block truncate text-[12.5px] font-semibold leading-tight"
           style={{ color: isGap ? COLORS.red : 'rgba(255,255,255,0.9)' }}
         >
-          {name}
+          {tr(name)}
         </span>
         <span className="mt-0.5 flex items-center gap-1.5 text-[9.5px] leading-tight">
-          <span className="shrink-0 font-semibold" style={{ color: `${meta.color}B0` }}>{meta.shortLabel}</span>
+          <span className="shrink-0 font-semibold" style={{ color: `${meta.color}B0` }}>{tr(meta.shortLabel)}</span>
           <span className="text-white/16">·</span>
           <span className="mobile-staff-place truncate" style={{ color: tone === 'working' ? `${accent}D0` : 'rgba(255,255,255,0.42)' }}>
-            {place}
+            {tr(place)}
           </span>
         </span>
       </span>
 
-      {badge && (
+      {tr(badge && (
         <span
           className="mobile-staff-card-meta shrink-0 rounded-md border px-1.5 py-0.5 text-[9px] font-bold tabular-nums"
           style={{
@@ -218,9 +227,9 @@ const PersonTile: React.FC<{
             color: accent,
           }}
         >
-          {badge}
+          {tr(badge)}
         </span>
-      )}
+      ))}
     </button>
   );
 };
@@ -231,17 +240,17 @@ const BoardSectionHeading: React.FC<{
   count: number;
   color: string;
   hint?: string;
-}> = ({ title, count, color, hint }) => (
+}> = ({ title, count, color, hint }) => { useAppLanguage(); return (
   <div className="mb-2.5 flex items-center gap-3">
     <span className="inline-flex shrink-0 items-center gap-2">
       <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: color }} />
-      <span className="text-[9px] font-bold uppercase tracking-[0.18em]" style={{ color }}>{title}</span>
-      <span className="text-[13px] font-light tabular-nums text-white/85">{count}</span>
+      <span className="text-[9px] font-bold uppercase tracking-[0.18em]" style={{ color }}>{tr(title)}</span>
+      <span className="text-[13px] font-light tabular-nums text-white/85">{tr(count)}</span>
     </span>
-    {hint && <span className="shrink-0 text-[9px] text-white/26">{hint}</span>}
+    {tr(hint && <span className="shrink-0 text-[9px] text-white/26">{tr(hint)}</span>)}
     <span className="h-px flex-1 bg-white/[0.07]" />
   </div>
-);
+); };
 
 /** Karta sálu ve stejném jazyce jako karty v modulu Operační obory.
     Je stavěná tak, aby se četla i ve třech sloupcích vedle sebe. */
@@ -250,6 +259,7 @@ const RoomNetworkCard: React.FC<{
   isSelected: boolean;
   onSelect: () => void;
 }> = ({ room, isSelected, onSelect }) => {
+  useAppLanguage();
   const state = roomState(room);
   const StateIcon = state.icon;
   const roles = [
@@ -265,7 +275,7 @@ const RoomNetworkCard: React.FC<{
       type="button"
       onClick={onSelect}
       aria-pressed={isSelected}
-      aria-label={`${room.name} — ${state.running ? 'v provozu' : 'mimo provoz'}, ${state.label}, obsazeno ${filled} z ${roles.length}`}
+      aria-label={t("{0} — {1}, {2}, obsazeno {3} z {4}", room.name, tr(state.running ? 'v provozu' : 'mimo provoz'), tr(state.label), tr(filled), tr(roles.length))}
       className={`m-unified-card mobile-staff-room-card relative flex h-full w-full flex-col overflow-hidden rounded-xl border py-3 pl-4 pr-3 text-left font-sans transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/60 ${state.running ? '' : 'opacity-[0.72] hover:opacity-95'}`}
       style={{
         background: isSelected ? `${accent}10` : 'rgba(255,255,255,0.025)',
@@ -296,7 +306,7 @@ const RoomNetworkCard: React.FC<{
             />
             <StateIcon className="h-2.5 w-2.5 shrink-0" style={{ color: state.color }} />
             <span className="truncate font-semibold" style={{ color: state.running ? accent : 'rgba(255,255,255,0.38)' }}>
-              {state.running ? state.label : 'Mimo provoz'}
+              {tr(state.running ? state.label : 'Mimo provoz')}
             </span>
           </p>
         </div>
@@ -310,7 +320,7 @@ const RoomNetworkCard: React.FC<{
           }}
         >
           <Users className="h-2.5 w-2.5" />
-          {filled}/{roles.length}
+          {tr(filled)}/{tr(roles.length)}
         </span>
       </div>
 
@@ -322,21 +332,21 @@ const RoomNetworkCard: React.FC<{
               className="w-[82px] shrink-0 whitespace-nowrap text-[8px] font-bold uppercase tracking-[0.12em]"
               style={{ color: `${roleMeta[role].color}99` }}
             >
-              {roleMeta[role].shortLabel}
+              {tr(roleMeta[role].shortLabel)}
             </span>
             <span
               className="mobile-staff-assigned-name min-w-0 flex-1 truncate text-[11.5px] font-semibold leading-[15px]"
               style={{ color: staff ? 'rgba(255,255,255,0.88)' : COLORS.red }}
               title={staff ? staff.name : 'Neobsazeno'}
             >
-              {staff ? staff.name : 'Neobsazeno'}
+              {staff ? staff.name : tr('Neobsazeno')}
             </span>
           </div>
         ))}
       </div>
 
       <p className="mt-2 truncate text-[8.5px] uppercase tracking-[0.14em] text-white/22">
-        {room.department || 'Bez oddělení'}
+        {(room.department || tr('Bez oddělení'))}
       </p>
     </button>
   );
@@ -349,6 +359,7 @@ interface StaffOverviewModuleProps {
 }
 
 const StaffOverviewModule: React.FC<StaffOverviewModuleProps> = ({ rooms: operatingRooms, onStaffChange }) => {
+  useAppLanguage();
   const isMobileDark = useIsMobileDark();
   const { staff: staffList, loading } = useStaffData();
   const { activeStatuses } = useWorkflowStatusesContext();
@@ -359,11 +370,12 @@ const StaffOverviewModule: React.FC<StaffOverviewModuleProps> = ({ rooms: operat
   const [overviewView, setOverviewView] = useState<'cards' | 'list'>('cards');
   /** Otevřený výběr personálu — který sál a která pozice se obsazuje. */
   const [picker, setPicker] = useState<{ roomId: string; role: StaffRole } | null>(null);
+  const isMobileViewport = useMediaQuery('(max-width: 767px)');
 
-  /** Přepínač zobrazení — stejná velikost ikon jako v levém postranním menu. */
+  /** Přepínač zobrazení ve společném stylu hlaviček modulů. */
   const overviewViewToggle = (
-    <div className="flex items-center gap-1">
-      {([
+    <div className="module-header-tools flex items-center gap-1">
+      {tr(([
         ['cards', 'Nástěnku směny', LayoutGrid],
         ['list', 'Seznam', List],
       ] as const).map(([value, label, Icon]) => (
@@ -372,16 +384,14 @@ const StaffOverviewModule: React.FC<StaffOverviewModuleProps> = ({ rooms: operat
           type="button"
           onClick={() => setOverviewView(value)}
           aria-pressed={overviewView === value}
-          title={`Zobrazit jako ${label.toLocaleLowerCase('cs')}`}
-          aria-label={`Zobrazit jako ${label.toLocaleLowerCase('cs')}`}
-          className={`grid h-[clamp(2.5rem,7vh,4rem)] w-[clamp(2.5rem,7vh,4rem)] place-items-center rounded-[clamp(0.75rem,1.8vh,1rem)] transition-colors duration-200 ${overviewView === value ? 'bg-white/[0.15] text-white' : 'text-white/40 hover:bg-white/5 hover:text-white'}`}
+          title={t("Zobrazit jako {0}", tr(label.toLocaleLowerCase(getAppLocale())))}
+          aria-label={t("Zobrazit jako {0}", tr(label.toLocaleLowerCase(getAppLocale())))}
+          className="module-header-tool"
         >
-          <Icon
-            className="h-[clamp(1.1rem,2.7vh,1.5rem)] w-[clamp(1.1rem,2.7vh,1.5rem)] transition-colors duration-200"
-            strokeWidth={overviewView === value ? 2.5 : 2}
-          />
+          <Icon strokeWidth={1.65} aria-hidden="true" />
+          <span className="module-header-label">{tr(label === 'Nástěnku směny' ? 'Nástěnka' : label)}</span>
         </button>
-      ))}
+      )))}
     </div>
   );
 
@@ -423,7 +433,7 @@ const StaffOverviewModule: React.FC<StaffOverviewModuleProps> = ({ rooms: operat
         stepCount,
       };
     });
-  }, [activeStatuses, operatingRooms, staffList]);
+  }, [activeStatuses, operatingRooms, staffList, getAppLanguage()]);
 
   const assignedIds = useMemo(() => {
     const ids = new Set<string>();
@@ -432,7 +442,7 @@ const StaffOverviewModule: React.FC<StaffOverviewModuleProps> = ({ rooms: operat
       if (room.anesthesiologist) ids.add(room.anesthesiologist.id);
     });
     return ids;
-  }, [rooms]);
+  }, [rooms, getAppLanguage()]);
 
   const availableStaff = useMemo(
     () => staffList
@@ -440,8 +450,8 @@ const StaffOverviewModule: React.FC<StaffOverviewModuleProps> = ({ rooms: operat
         staff.is_active
         && (staff.role === 'DOCTOR' || staff.role === 'ANESTHESIOLOGIST' || staff.role === 'NURSE')
         && !assignedIds.has(staff.id))
-      .sort((a, b) => (b.availability ?? 100) - (a.availability ?? 100) || a.name.localeCompare(b.name, 'cs')),
-    [assignedIds, staffList],
+      .sort((a, b) => (b.availability ?? 100) - (a.availability ?? 100) || a.name.localeCompare(b.name, getAppLocale())),
+    [assignedIds, staffList, getAppLanguage()],
   );
 
   const stats = useMemo(() => {
@@ -464,15 +474,15 @@ const StaffOverviewModule: React.FC<StaffOverviewModuleProps> = ({ rooms: operat
       missingSlots,
       coverage,
     };
-  }, [availableStaff.length, rooms]);
+  }, [availableStaff.length, rooms, getAppLanguage()]);
 
   const departments = useMemo(
-    () => [...new Set(rooms.map(room => room.department).filter((value): value is string => Boolean(value)))].sort((a, b) => a.localeCompare(b, 'cs')),
-    [rooms],
+    () => [...new Set(rooms.map(room => room.department).filter((value): value is string => Boolean(value)))].sort((a, b) => a.localeCompare(b, getAppLocale())),
+    [rooms, getAppLanguage()],
   );
 
   const filteredRooms = useMemo(() => {
-    const query = search.toLocaleLowerCase('cs').trim();
+    const query = search.toLocaleLowerCase(getAppLocale()).trim();
     return rooms.filter(room => {
       const missing = !room.anesthesiologist || !room.nurse;
       const matchesFilter =
@@ -485,10 +495,10 @@ const StaffOverviewModule: React.FC<StaffOverviewModuleProps> = ({ rooms: operat
         room.department,
         room.anesthesiologist?.name,
         room.nurse?.name,
-      ].filter(Boolean).join(' ').toLocaleLowerCase('cs');
+      ].filter(Boolean).join(' ').toLocaleLowerCase(getAppLocale());
       return matchesFilter && matchesDepartment && (!query || haystack.includes(query));
     });
-  }, [department, filter, rooms, search]);
+  }, [department, filter, rooms, search, getAppLanguage()]);
 
   /** Podklad pro nástěnku směny: díry v rozpisu, nasazení lidé a lavička. */
   const board = useMemo(() => {
@@ -530,9 +540,9 @@ const StaffOverviewModule: React.FC<StaffOverviewModuleProps> = ({ rooms: operat
       });
     });
 
-    const query = search.toLocaleLowerCase('cs').trim();
+    const query = search.toLocaleLowerCase(getAppLocale()).trim();
     const free = availableStaff
-      .filter(person => !query || person.name.toLocaleLowerCase('cs').includes(query))
+      .filter(person => !query || person.name.toLocaleLowerCase(getAppLocale()).includes(query))
       .map(person => ({
         id: person.id,
         name: person.name,
@@ -540,7 +550,58 @@ const StaffOverviewModule: React.FC<StaffOverviewModuleProps> = ({ rooms: operat
       }));
 
     return { gaps, working, free };
-  }, [availableStaff, filteredRooms, search]);
+  }, [availableStaff, filteredRooms, search, getAppLanguage()]);
+
+      {/* Výběr personálu — tentýž modal jako v detailu sálu, včetně uložení
+          přes App → updateOperatingRoom, takže se zapíše do databáze. */}
+  const pickerModal = tr(picker && (() => {
+        const room = rooms.find(item => item.id === picker.roomId);
+        const current = picker.role === 'nurse' ? room?.nurse : room?.anesthesiologist;
+        const dbRole = picker.role === 'nurse' ? 'nurse' : 'doctor';
+        return (
+          <StaffPickerModal
+            isOpen
+            onClose={() => setPicker(null)}
+            onSelect={(staffId, staffName) => {
+              onStaffChange?.(picker.roomId, dbRole, staffId, staffName);
+              setPicker(null);
+            }}
+            onUnassign={() => {
+              onStaffChange?.(picker.roomId, dbRole, '', '');
+              setPicker(null);
+            }}
+            currentStaffId={current?.id ?? null}
+            currentStaffName={current?.name ?? null}
+            filterRole={picker.role === 'nurse' ? 'NURSE' : 'DOCTOR'}
+            title={tr(picker.role === 'nurse' ? 'Sestra — výběr a správa' : 'Lékař — výběr a správa')}
+            allRooms={operatingRooms}
+            currentRoomId={picker.roomId}
+          />
+        );
+      })());
+
+  if (!isMobileViewport) {
+    return (
+      <>
+        <StaffOverviewDashboard
+          rooms={rooms.map(room => ({ id: room.id, name: room.name, department: room.department, isActive: room.isActive, anesthesiologist: room.anesthesiologist, nurse: room.nurse, state: roomState(room) }))}
+          visible={filteredRooms.map(room => ({ id: room.id, name: room.name, department: room.department, isActive: room.isActive, anesthesiologist: room.anesthesiologist, nurse: room.nurse, state: roomState(room) }))}
+          free={board.free}
+          stats={stats}
+          departments={departments}
+          department={department}
+          onDepartment={setDepartment}
+          filter={filter}
+          onFilter={setFilter}
+          query={search}
+          onQuery={setSearch}
+          loading={loading}
+          onAssign={onStaffChange ? (roomId, role) => setPicker({ roomId, role }) : undefined}
+        />
+        {pickerModal}
+      </>
+    );
+  }
 
   return (
     <div
@@ -553,7 +614,7 @@ const StaffOverviewModule: React.FC<StaffOverviewModuleProps> = ({ rooms: operat
         style={{ zIndex: -1 }}
       />
       <div className="md:hidden mb-3">
-        <MobileModuleHeader kicker="Živý operační program" title="Přehled personálu">
+        <MobileModuleHeader kicker={tr("Živý operační program")} title={tr("Přehled personálu")}>
           <MobileHeaderMetrics
             items={[
               {
@@ -578,9 +639,9 @@ const StaffOverviewModule: React.FC<StaffOverviewModuleProps> = ({ rooms: operat
       <header className="hidden md:block mb-7">
         <ModulePageHeading
           icon={Users}
-          kicker="REAL-TIME OVERVIEW"
-          title="PŘEHLED"
-          mutedTitle="PERSONÁLU"
+          kicker={tr("REAL-TIME OVERVIEW")}
+          title={tr("PŘEHLED")}
+          mutedTitle={tr("PERSONÁLU")}
           actions={overviewViewToggle}
         />
       </header>
@@ -588,7 +649,7 @@ const StaffOverviewModule: React.FC<StaffOverviewModuleProps> = ({ rooms: operat
       {/* Lišta i menu ve stejné skladbě a velikostech jako v modulu Nastavení. */}
       <section className="hide-scrollbar mb-4 hidden overflow-x-auto rounded-xl border border-white/[0.06] bg-white/[0.025] p-3 md:block">
         <div className="flex min-w-max items-center gap-2.5">
-          {([
+          {tr(([
             { label: 'V provozu', value: stats.activeRooms, suffix: 'sálů', icon: Activity, color: COLORS.cyan },
             { label: 'Na sálech', value: stats.activeStaff, suffix: 'osob', icon: Users, color: COLORS.blue },
             { label: 'Dostupní', value: stats.available, suffix: 'osob', icon: Zap, color: COLORS.green },
@@ -598,26 +659,26 @@ const StaffOverviewModule: React.FC<StaffOverviewModuleProps> = ({ rooms: operat
             <div key={label} className="relative flex h-[68px] w-[112px] shrink-0 items-center overflow-hidden rounded-lg border border-white/[0.05] bg-black/10 px-3 py-2.5 2xl:w-[128px]">
               <div className="flex w-full items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="truncate text-[8px] font-semibold uppercase tracking-[0.08em] text-white/38" title={label}>{label}</p>
+                  <p className="truncate text-[8px] font-semibold uppercase tracking-[0.08em] text-white/38" title={tr(label)}>{tr(label)}</p>
                   <div className="mt-1.5 flex items-baseline gap-1">
-                    <span className="text-[22px] font-light leading-none tabular-nums text-white/95">{value}</span>
-                    <span className="text-[8px] font-medium text-white/28">{suffix}</span>
+                    <span className="text-[22px] font-light leading-none tabular-nums text-white/95">{tr(value)}</span>
+                    <span className="text-[8px] font-medium text-white/28">{tr(suffix)}</span>
                   </div>
                 </div>
                 <Icon className="h-4 w-4 shrink-0" style={{ color }} strokeWidth={1.5} />
               </div>
             </div>
-          ))}
+          )))}
 
           <div className="ml-1 h-10 w-px shrink-0 bg-white/[0.07]" aria-hidden="true" />
 
           <div className="w-[104px] shrink-0">
-            <h2 className="text-[11px] font-semibold leading-tight text-white/92">Personální síť</h2>
-            <p className="mt-1 text-[8px] leading-tight text-white/38">Živé obsazení sálů</p>
+            <h2 className="text-[11px] font-semibold leading-tight text-white/92">{tr("Personální síť")}</h2>
+            <p className="mt-1 text-[8px] leading-tight text-white/38">{tr("Živé obsazení sálů")}</p>
           </div>
 
           <div className="grid shrink-0 grid-cols-3 rounded-lg border border-white/[0.055] bg-white/[0.025] p-0.5">
-            {([['all', 'Všechny'], ['active', 'V provozu'], ['gaps', 'Chybí']] as const).map(([id, label]) => (
+            {tr(([['all', 'Všechny'], ['active', 'V provozu'], ['gaps', 'Chybí']] as const).map(([id, label]) => (
               <button
                 key={id}
                 type="button"
@@ -625,24 +686,24 @@ const StaffOverviewModule: React.FC<StaffOverviewModuleProps> = ({ rooms: operat
                 aria-pressed={filter === id}
                 className={`h-8 rounded-md px-3 text-[8px] font-semibold uppercase tracking-[0.08em] ${filter === id ? 'bg-white/[0.09] text-cyan-200' : 'text-white/38 hover:text-white/70'}`}
               >
-                {label}
+                {tr(label)}
               </button>
-            ))}
+            )))}
           </div>
 
-          {departments.length > 1 && (
+          {tr(departments.length > 1 && (
             <select
               value={department}
               onChange={event => setDepartment(event.target.value)}
-              aria-label="Filtrovat podle oddělení"
+              aria-label={tr("Filtrovat podle oddělení")}
               className="h-10 w-[180px] shrink-0 rounded-lg border border-white/[0.07] bg-[#10182a] px-3 text-[9px] font-semibold text-white/78 outline-none focus-visible:border-cyan-300/30 focus-visible:ring-2 focus-visible:ring-cyan-300/20"
             >
-              <option value="all">Všechna oddělení</option>
-              {departments.map(item => (
-                <option key={item} value={item}>{item}</option>
-              ))}
+              <option value="all">{tr("Všechna oddělení")}</option>
+              {tr(departments.map(item => (
+                <option key={item} value={item}>{tr(item)}</option>
+              )))}
             </select>
-          )}
+          ))}
 
           <label className="flex h-10 w-[190px] shrink-0 items-center gap-2 rounded-lg border border-white/[0.055] bg-black/10 px-3">
             <Search className="h-4 w-4 shrink-0 text-white/30" />
@@ -650,15 +711,14 @@ const StaffOverviewModule: React.FC<StaffOverviewModuleProps> = ({ rooms: operat
               type="search"
               value={search}
               onChange={event => setSearch(event.target.value)}
-              placeholder="Hledat sál nebo tým"
-              aria-label="Hledat sál nebo člena týmu"
+              placeholder={tr("Hledat sál nebo tým")}
+              aria-label={tr("Hledat sál nebo člena týmu")}
               className="min-w-0 flex-1 bg-transparent text-[11px] font-semibold text-white/88 outline-none placeholder:font-normal placeholder:text-white/28"
             />
           </label>
 
           <span className="shrink-0 px-1 text-[9px] font-semibold tabular-nums text-white/28">
-            {filteredRooms.length} / {rooms.length} SÁLŮ
-          </span>
+            {tr(filteredRooms.length)} / {tr(rooms.length)}{tr(" SÁLŮ")}</span>
         </div>
       </section>
 
@@ -666,13 +726,12 @@ const StaffOverviewModule: React.FC<StaffOverviewModuleProps> = ({ rooms: operat
         className="m-unified-card mobile-staff-panel mobile-staff-filters p-4 mb-3 flex flex-col gap-3 md:hidden"
       >
         <div className="m-unified-card-header">
-          <h2 className="m-unified-card-title">Personální síť</h2>
+          <h2 className="m-unified-card-title">{tr("Personální síť")}</h2>
           <span className="text-[13px] tabular-nums" style={{ color: 'var(--m-muted)' }}>
-            {filteredRooms.length} / {rooms.length} sálů
-          </span>
+            {tr(filteredRooms.length)} / {tr(rooms.length)}{tr(" sálů")}</span>
         </div>
         <div className="flex items-center gap-1 overflow-x-auto hide-scrollbar">
-          {([
+          {tr(([
             ['all', 'Všechny sály', Building2],
             ['active', 'V provozu', Radio],
             ['gaps', 'Chybí personál', AlertTriangle],
@@ -690,67 +749,66 @@ const StaffOverviewModule: React.FC<StaffOverviewModuleProps> = ({ rooms: operat
                   : { color: 'var(--m-muted)', border: '1px solid transparent' }}
               >
                 <Icon className="w-3.5 h-3.5" />
-                {label}
+                {tr(label)}
               </button>
             );
-          })}
+          }))}
         </div>
 
         <div className="hidden xl:block w-px h-7 bg-white/[0.07]" />
 
         <div className="flex flex-1 flex-col sm:flex-row gap-2">
-          {departments.length > 1 && (
+          {tr(departments.length > 1 && (
             <select
               value={department}
               onChange={event => setDepartment(event.target.value)}
-              aria-label="Filtrovat podle oddělení"
+              aria-label={tr("Filtrovat podle oddělení")}
               className="h-11 min-w-0 px-3 rounded-xl border text-[16px] focus:outline-none focus:border-cyan-300/35"
               style={{ background: 'var(--m-card-2)', borderColor: 'var(--m-border)', color: 'var(--m-text)' }}
             >
-              <option value="all" style={{ background: 'var(--m-card-solid)' }}>Všechna oddělení</option>
-              {departments.map(item => (
-                <option key={item} value={item} style={{ background: 'var(--m-card-solid)' }}>{item}</option>
-              ))}
+              <option value="all" style={{ background: 'var(--m-card-solid)' }}>{tr("Všechna oddělení")}</option>
+              {tr(departments.map(item => (
+                <option key={item} value={item} style={{ background: 'var(--m-card-solid)' }}>{tr(item)}</option>
+              )))}
             </select>
-          )}
+          ))}
           <label className="relative flex-1 min-w-0">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-white/28" />
             <input
               type="search"
               value={search}
               onChange={event => setSearch(event.target.value)}
-              placeholder="Hledat sál nebo člena týmu…"
-              aria-label="Hledat sál nebo člena týmu"
+              placeholder={tr("Hledat sál nebo člena týmu…")}
+              aria-label={tr("Hledat sál nebo člena týmu")}
               className="w-full h-11 pl-10 pr-12 rounded-xl border text-[16px] placeholder:text-white/24 focus:outline-none focus:border-cyan-300/35"
               style={{ background: 'var(--m-card-2)', borderColor: 'var(--m-border)', color: 'var(--m-text)' }}
             />
-            {search && (
+            {tr(search && (
               <button
                 type="button"
                 onClick={() => setSearch('')}
-                aria-label="Vymazat hledání"
+                aria-label={tr("Vymazat hledání")}
                 className="absolute right-0 top-1/2 -translate-y-1/2 w-11 h-11 rounded-lg flex items-center justify-center text-white/30 hover:text-white hover:bg-white/5"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
-            )}
+            ))}
           </label>
         </div>
 
       </section>
 
-      {loading ? (
+      {tr(loading ? (
         <section className="m-unified-card mobile-staff-panel flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-xl border border-white/[0.06] bg-white/[0.025]">
           <Loader2 className="h-7 w-7 animate-spin text-cyan-300/70" />
-          <p className="text-[10px] font-bold tracking-[0.2em] text-white/28">SYNCHRONIZUJI TÝMY</p>
+          <p className="text-[10px] font-bold tracking-[0.2em] text-white/28">{tr("SYNCHRONIZUJI TÝMY")}</p>
         </section>
       ) : rooms.length === 0 ? (
         <section className="m-unified-card mobile-staff-panel flex min-h-[320px] flex-col items-center justify-center rounded-xl border border-white/[0.06] bg-white/[0.025] px-6 text-center">
           <Users className="mb-4 h-9 w-9 text-white/20" strokeWidth={1.4} />
-          <h2 className="m-unified-card-title text-sm font-semibold text-white/65">Personální data nejsou dostupná</h2>
+          <h2 className="m-unified-card-title text-sm font-semibold text-white/65">{tr("Personální data nejsou dostupná")}</h2>
           <p className="mt-2 max-w-md text-xs text-white/35">
-            Jakmile se připojí databáze a načtou sály, živá personální síť se zobrazí zde.
-          </p>
+            {tr("Jakmile se připojí databáze a načtou sály, živá personální síť se zobrazí zde.")}</p>
         </section>
       ) : (
         <div className="grid grid-cols-1 gap-5 items-start">
@@ -758,35 +816,34 @@ const StaffOverviewModule: React.FC<StaffOverviewModuleProps> = ({ rooms: operat
           <section className="m-unified-card mobile-staff-panel relative overflow-hidden rounded-xl border border-white/[0.06] bg-white/[0.025] p-3 sm:p-4">
             <div className="m-unified-card-header relative mb-4 flex items-center justify-between gap-3 px-1">
               <div>
-                <h2 className="m-unified-card-title text-[11px] font-semibold leading-tight text-white/92">Kdo pracuje a kdo je volný</h2>
-                <p className="mt-1 text-[8px] leading-tight text-white/38">Vlevo volný personál · vpravo obsazení sálů</p>
+                <h2 className="m-unified-card-title text-[11px] font-semibold leading-tight text-white/92">{tr("Kdo pracuje a kdo je volný")}</h2>
+                <p className="mt-1 text-[8px] leading-tight text-white/38">{tr("Vlevo volný personál · vpravo obsazení sálů")}</p>
               </div>
               <div className="hidden items-center gap-3 text-[8px] font-semibold uppercase tracking-[0.08em] text-white/28 sm:flex">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="h-1.5 w-1.5 rounded-full" style={{ background: 'linear-gradient(90deg, #36D9EC, #A78BFA)' }} />
-                  Barva = aktuální status sálu
-                </span>
-                <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-white/25" /> Mimo provoz</span>
-                <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-rose-300" /> Neobsazená pozice</span>
+                  {tr("Barva = aktuální status sálu")}</span>
+                <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-white/25" />{tr(" Mimo provoz")}</span>
+                <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-rose-300" />{tr(" Neobsazená pozice")}</span>
               </div>
             </div>
 
             <AnimatePresence mode="popLayout">
-              {filteredRooms.length > 0 ? (
+              {tr(filteredRooms.length > 0 ? (
                 overviewView === 'cards' ? (
                   /* Nástěnka směny — atomem je člověk, ne sál. Nejdřív díry
                      v rozpisu, pak kdo na kterém sále je, nakonec lavička. */
                   <motion.div layout className="relative">
-                    {board.gaps.length > 0 && (
+                    {tr(board.gaps.length > 0 && (
                       <section className="mb-5">
                         <BoardSectionHeading
-                          title="Chybí obsadit"
+                          title={tr("Chybí obsadit")}
                           count={board.gaps.length}
                           color={COLORS.red}
                           hint="kliknutím přiřadíte personál"
                         />
                         <div className="mobile-staff-card-grid grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-                          {board.gaps.map(item => (
+                          {tr(board.gaps.map(item => (
                             <PersonTile
                               key={`${item.roomId}-${item.role}`}
                               tone="gap"
@@ -797,25 +854,24 @@ const StaffOverviewModule: React.FC<StaffOverviewModuleProps> = ({ rooms: operat
                               badge={item.roomNumber}
                               onClick={onStaffChange ? () => setPicker({ roomId: item.roomId, role: item.role }) : undefined}
                             />
-                          ))}
+                          )))}
                         </div>
                       </section>
-                    )}
+                    ))}
 
                     <section className="mb-5">
                       <BoardSectionHeading
-                        title="Na sálech"
+                        title={tr("Na sálech")}
                         count={board.working.length}
                         color={COLORS.cyan}
                         hint="kliknutím změníte přiřazení"
                       />
-                      {board.working.length === 0 ? (
+                      {tr(board.working.length === 0 ? (
                         <p className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-6 text-center text-[11px] text-white/32">
-                          Na žádném sále není přiřazený personál.
-                        </p>
+                          {tr("Na žádném sále není přiřazený personál.")}</p>
                       ) : (
                         <div className="mobile-staff-card-grid grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-                          {board.working.map(item => (
+                          {tr(board.working.map(item => (
                             <PersonTile
                               key={item.id}
                               tone="working"
@@ -826,25 +882,24 @@ const StaffOverviewModule: React.FC<StaffOverviewModuleProps> = ({ rooms: operat
                               badge={item.roomNumber}
                               onClick={onStaffChange ? () => setPicker({ roomId: item.roomId, role: item.role }) : undefined}
                             />
-                          ))}
+                          )))}
                         </div>
-                      )}
+                      ))}
                     </section>
 
                     <section>
                       <BoardSectionHeading
-                        title="Volní"
+                        title={tr("Volní")}
                         count={board.free.length}
                         color={COLORS.green}
                         hint="k dispozici pro nasazení"
                       />
-                      {board.free.length === 0 ? (
+                      {tr(board.free.length === 0 ? (
                         <p className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-6 text-center text-[11px] text-white/32">
-                          Nikdo není volný — celý aktivní personál je nasazený.
-                        </p>
+                          {tr("Nikdo není volný — celý aktivní personál je nasazený.")}</p>
                       ) : (
                         <div className="mobile-staff-card-grid grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-                          {board.free.map(item => (
+                          {tr(board.free.map(item => (
                             <PersonTile
                               key={item.id}
                               tone="free"
@@ -853,21 +908,21 @@ const StaffOverviewModule: React.FC<StaffOverviewModuleProps> = ({ rooms: operat
                               place="K dispozici"
                               accent={COLORS.green}
                             />
-                          ))}
+                          )))}
                         </div>
-                      )}
+                      ))}
                     </section>
                   </motion.div>
                 ) : (
                   <motion.div layout className="mobile-staff-card-grid relative grid gap-2.5 sm:grid-cols-2 2xl:grid-cols-3">
-                    {filteredRooms.map(room => (
+                    {tr(filteredRooms.map(room => (
                       <RoomNetworkCard
                         key={room.id}
                         room={room}
                         isSelected={selectedRoomId === room.id}
                         onSelect={() => setSelectedRoomId(current => current === room.id ? null : room.id)}
                       />
-                    ))}
+                    )))}
                   </motion.div>
                 )
               ) : (
@@ -877,7 +932,7 @@ const StaffOverviewModule: React.FC<StaffOverviewModuleProps> = ({ rooms: operat
                   className="relative flex min-h-[320px] flex-col items-center justify-center text-center"
                 >
                   <Search className="mb-3 h-9 w-9 text-white/20" strokeWidth={1.4} />
-                  <p className="text-sm font-semibold text-white/65">Žádný sál neodpovídá filtru</p>
+                  <p className="text-sm font-semibold text-white/65">{tr("Žádný sál neodpovídá filtru")}</p>
                   <button
                     type="button"
                     onClick={() => {
@@ -887,42 +942,15 @@ const StaffOverviewModule: React.FC<StaffOverviewModuleProps> = ({ rooms: operat
                     }}
                     className="mt-3 text-[10px] font-semibold text-cyan-300/75 hover:text-cyan-200"
                   >
-                    Zobrazit všechny sály
-                  </button>
+                    {tr("Zobrazit všechny sály")}</button>
                 </motion.div>
-              )}
+              ))}
             </AnimatePresence>
           </section>
         </div>
-      )}
+      ))}
 
-      {/* Výběr personálu — tentýž modal jako v detailu sálu, včetně uložení
-          přes App → updateOperatingRoom, takže se zapíše do databáze. */}
-      {picker && (() => {
-        const room = rooms.find(item => item.id === picker.roomId);
-        const current = picker.role === 'nurse' ? room?.nurse : room?.anesthesiologist;
-        const dbRole = picker.role === 'nurse' ? 'nurse' : 'doctor';
-        return (
-          <StaffPickerModal
-            isOpen
-            onClose={() => setPicker(null)}
-            onSelect={(staffId, staffName) => {
-              onStaffChange?.(picker.roomId, dbRole, staffId, staffName);
-              setPicker(null);
-            }}
-            onUnassign={() => {
-              onStaffChange?.(picker.roomId, dbRole, '', '');
-              setPicker(null);
-            }}
-            currentStaffId={current?.id ?? null}
-            currentStaffName={current?.name ?? null}
-            filterRole={picker.role === 'nurse' ? 'NURSE' : 'DOCTOR'}
-            title={picker.role === 'nurse' ? 'Sestra — výběr a správa' : 'Lékař — výběr a správa'}
-            allRooms={operatingRooms}
-            currentRoomId={picker.roomId}
-          />
-        );
-      })()}
+      {pickerModal}
     </div>
   );
 };

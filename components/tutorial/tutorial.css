@@ -106,11 +106,6 @@
   flex-direction: column;
   gap: 10px;
   padding: 20px 20px 16px;
-  border-radius: 22px;
-  border: 1px solid rgba(251, 191, 36, .28);
-  background: linear-gradient(160deg, rgba(16, 26, 56, .97), rgba(8, 14, 34, .98));
-  box-shadow: 0 28px 70px -24px rgba(0, 0, 0, .85), 0 0 0 1px rgba(255, 255, 255, .04);
-  backdrop-filter: blur(14px);
   transition: top .42s cubic-bezier(.22,1,.36,1), left .42s cubic-bezier(.22,1,.36,1);
 }
 
@@ -284,9 +279,8 @@
   place-items: center;
   background: radial-gradient(ellipse 70% 60% at 50% 40%, #0E1B41 0%, #060C24 55%, #03060F 100%);
 }
-/* Buňka dashboardové mřížky v ukázkové velikosti. Výšku si karta drží sama
-   (.dashboard-workspace-card--sized) — je to pevná hodnota, bez které by se
-   vnitřní mřížka s počítadlem cyklů rozsypala. */
+/* Buňka dashboardové mřížky v ukázkové velikosti; karta si výšku odvozuje
+   z poměru stran (dashboard-ios.css). */
 .tut-stage-card {
   /* Plocha karty je vystřižená polygonem odvozeným z předlohy 980 × 750 —
      včetně výřezu vpravo dole pro kruhy nouze a zámku. Aby výřez seděl přesně

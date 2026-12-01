@@ -19,8 +19,8 @@ přes Capacitor. Provoz na operatingroom.eu. **Jazyk kódu i rozhraní: češtin
 ## Spouštění
 
 ```bash
-# Node 16 ze systému je příliš starý. Vždy:
-export PATH="$HOME/.nvm/versions/node/v22.13.0/bin:$PATH"
+# Použijte verzi z .nvmrc. Pokud chybí, nainstalujte ji příkazem nvm install.
+nvm use
 
 npx tsc --noEmit -p tsconfig.json      # typová kontrola
 node --test "tests/**/*.test.js"       # sada testů (npm test)

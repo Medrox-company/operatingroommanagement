@@ -1,4 +1,10 @@
 'use client';
+import { formatFixed } from '../lib/i18n/language';
+// i18n-presentation-enabled
+import { t, tr } from '../lib/i18n/translate';
+import { getAppLocale, getAppLanguage } from '../lib/i18n/language';
+import { useAppLanguage } from '../contexts/LanguageContext';
+
 
 import React, { useCallback, useMemo, useState } from 'react';
 import {
@@ -94,7 +100,8 @@ async function fetchWithTimeout(url: string, timeoutMs = 12000) {
   }
 }
 
-const SpeedDiagnosticsPanel: React.FC<SpeedDiagnosticsPanelProps> = ({ hospitalName, hospitalId }) => {
+/** Průběh a výsledek měření; sdílí ho mobilní panel a počítačový vzhled. */
+export function useSpeedDiagnostics(hospitalId?: string | null) {
   const [stage, setStage] = useState<TestStage>('idle');
   const [progress, setProgress] = useState(0);
   const [result, setResult] = useState<SpeedResult | null>(null);
@@ -103,7 +110,7 @@ const SpeedDiagnosticsPanel: React.FC<SpeedDiagnosticsPanelProps> = ({ hospitalN
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const running = !['idle', 'done', 'error'].includes(stage);
-  const quality = useMemo(() => getQuality(result?.score ?? 0), [result?.score]);
+  const quality = useMemo(() => getQuality(result?.score ?? 0), [result?.score, getAppLanguage()]);
   const stageMeta = STAGE_META[stage];
 
   const runTest = useCallback(async () => {
@@ -209,44 +216,50 @@ const SpeedDiagnosticsPanel: React.FC<SpeedDiagnosticsPanelProps> = ({ hospitalN
       return 'Připojení je nestabilní. Odezva kolísá; prověřte Wi‑Fi signál, proxy server nebo vytížení linky.';
     }
     return 'Připojení je stabilní a připravené pro běžný provoz aplikace v reálném čase.';
-  }, [result]);
+  }, [result, getAppLanguage()]);
+
+  return { stage, stageMeta, progress, result, liveAppMs, liveDatabaseMs, errorMessage, running, quality, recommendation, runTest };
+}
+
+const SpeedDiagnosticsPanel: React.FC<SpeedDiagnosticsPanelProps> = ({ hospitalName, hospitalId }) => {
+  useAppLanguage();
+  const { stageMeta, progress, result, liveAppMs, liveDatabaseMs, errorMessage, running, quality, recommendation, runTest } = useSpeedDiagnostics(hospitalId);
 
   return (
     <div className="speed-diagnostics space-y-6">
       <div>
-        <p className="text-[8px] font-bold uppercase tracking-[0.22em] text-white/38">Živá diagnostika</p>
-        <h2 className="mt-1.5 text-lg font-semibold tracking-tight text-white">Rychlost aplikace a databáze</h2>
+        <p className="text-[8px] font-bold uppercase tracking-[0.22em] text-white/38">{tr("Živá diagnostika")}</p>
+        <h2 className="mt-1.5 text-lg font-semibold tracking-tight text-white">{tr("Rychlost aplikace a databáze")}</h2>
         <p className="mt-1 max-w-2xl text-[12px] leading-relaxed text-white/60">
-          Měření probíhá mezi tímto zařízením, serverem aplikace a databází. Nečte ani nepřenáší údaje pacientů.
-        </p>
+          {tr("Měření probíhá mezi tímto zařízením, serverem aplikace a databází. Nečte ani nepřenáší údaje pacientů.")}</p>
       </div>
 
-      <section className="speed-diagnostics-surface space-y-5" aria-label="Stav diagnostiky">
+      <section className="speed-diagnostics-surface space-y-5" aria-label={tr("Stav diagnostiky")}>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex min-w-0 items-start gap-3">
             <span className="system-settings-nav-icon" aria-hidden="true">
-              {running ? <Activity size={18} /> : result ? <CheckCircle2 size={18} /> : <Gauge size={18} />}
+              {tr(running ? <Activity size={18} /> : result ? <CheckCircle2 size={18} /> : <Gauge size={18} />)}
             </span>
             <div role="status" aria-live="polite">
-              <p className="text-sm font-medium text-white/95">{stageMeta.label}</p>
-              <p className="speed-diagnostics-muted mt-1 text-xs leading-relaxed">{stageMeta.detail}</p>
+              <p className="text-sm font-medium text-white/95">{tr(stageMeta.label)}</p>
+              <p className="speed-diagnostics-muted mt-1 text-xs leading-relaxed">{tr(stageMeta.detail)}</p>
             </div>
           </div>
           <span className="system-settings-badge max-w-full break-words">
             <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            {hospitalName || 'Aktivní zařízení'}
+            {tr(hospitalName || 'Aktivní zařízení')}
           </span>
         </div>
 
-        {running && (
+        {tr(running && (
           <div>
             <div className="speed-diagnostics-muted mb-2 flex items-center justify-between text-xs">
-              <span>Průběh měření</span><span className="tabular-nums text-white/90">{progress} %</span>
+              <span>{tr("Průběh měření")}</span><span className="tabular-nums text-white/90">{tr(progress)} %</span>
             </div>
             <div
               className="h-1.5 overflow-hidden rounded-full bg-white/[0.07]"
               role="progressbar"
-              aria-label="Průběh diagnostiky"
+              aria-label={tr("Průběh diagnostiky")}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={progress}
@@ -254,50 +267,50 @@ const SpeedDiagnosticsPanel: React.FC<SpeedDiagnosticsPanelProps> = ({ hospitalN
               <div className="h-full rounded-full" style={{ width: `${progress}%`, background: COLORS.blue }} />
             </div>
           </div>
-        )}
+        ))}
 
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-white/[0.08] pt-4">
-          {result ? (
+          {tr(result ? (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <div>
-                <p className="speed-diagnostics-muted text-[11px]">Celkové skóre</p>
-                <p className="mt-1 text-2xl font-normal tabular-nums text-white/95">{result.score}<span className="speed-diagnostics-muted ml-1 text-xs">/ 100</span></p>
+                <p className="speed-diagnostics-muted text-[11px]">{tr("Celkové skóre")}</p>
+                <p className="mt-1 text-2xl font-normal tabular-nums text-white/95">{tr(result.score)}<span className="speed-diagnostics-muted ml-1 text-xs">/ 100</span></p>
               </div>
-              <span className="rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-semibold tracking-wide" style={{ color: quality.color }}>{quality.label}</span>
+              <span className="rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-semibold tracking-wide" style={{ color: quality.color }}>{tr(quality.label)}</span>
             </div>
           ) : (
             <p className="speed-diagnostics-muted max-w-sm text-xs leading-relaxed">
-              {running
+              {tr(running
                 ? 'Výsledky se zobrazí po dokončení měření.'
                 : hospitalId
                   ? 'Test můžete spustit pro aktuálně vybrané zařízení.'
-                  : 'Pro spuštění testu nejprve vyberte zdravotnické zařízení.'}
+                  : 'Pro spuštění testu nejprve vyberte zdravotnické zařízení.')}
             </p>
-          )}
+          ))}
           <button
             type="button"
             onClick={runTest}
             disabled={running || !hospitalId}
             className="system-settings-primary flex items-center gap-2 px-5 py-2.5 text-white disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {running ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : result ? <RefreshCw className="h-4 w-4" aria-hidden="true" /> : <Gauge className="h-4 w-4" aria-hidden="true" />}
-            {running ? 'Probíhá měření' : result ? 'Změřit znovu' : 'Spustit test'}
+            {tr(running ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : result ? <RefreshCw className="h-4 w-4" aria-hidden="true" /> : <Gauge className="h-4 w-4" aria-hidden="true" />)}
+            {tr(running ? 'Probíhá měření' : result ? 'Změřit znovu' : 'Spustit test')}
           </button>
         </div>
       </section>
 
       <div className="speed-diagnostics-grid">
-        <MetricCard icon={Server} label="Odezva aplikace" value={result?.appMs ?? liveAppMs} suffix="ms" detail="zařízení → aplikace" />
-        <MetricCard icon={Database} label="Odezva databáze" value={result?.databaseMs ?? liveDatabaseMs} suffix="ms" detail="server → Supabase" />
-        <MetricCard icon={Wifi} label="Rychlost přenosu" value={result?.downloadMbps ?? null} suffix="Mb/s" detail="kontrolní data" />
+        <MetricCard icon={Server} label={tr("Odezva aplikace")} value={result?.appMs ?? liveAppMs} suffix="ms" detail="zařízení → aplikace" />
+        <MetricCard icon={Database} label={tr("Odezva databáze")} value={result?.databaseMs ?? liveDatabaseMs} suffix="ms" detail="server → Supabase" />
+        <MetricCard icon={Wifi} label={tr("Rychlost přenosu")} value={result?.downloadMbps ?? null} suffix="Mb/s" detail="kontrolní data" />
       </div>
 
-      <section className="speed-diagnostics-surface" aria-label="Stabilita jednotlivých měření">
+      <section className="speed-diagnostics-surface" aria-label={tr("Stabilita jednotlivých měření")}>
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>
-            <h3 className="text-sm font-medium text-white/90">Stabilita jednotlivých měření</h3>
+            <h3 className="text-sm font-medium text-white/90">{tr("Stabilita jednotlivých měření")}</h3>
             <p className="speed-diagnostics-muted mt-1 text-xs">
-              {result ? `Kolísání odezvy ${result.jitterMs.toFixed(0)} ms` : 'Zobrazí se po dokončení testu'}
+              {tr(result ? `Kolísání odezvy ${formatFixed(result.jitterMs, 0)} ms` : 'Zobrazí se po dokončení testu')}
             </p>
           </div>
           <Activity className="h-4 w-4 shrink-0 text-white/50" aria-hidden="true" />
@@ -305,34 +318,34 @@ const SpeedDiagnosticsPanel: React.FC<SpeedDiagnosticsPanelProps> = ({ hospitalN
         <SampleBars samples={result?.appSamples ?? []} />
       </section>
 
-      {result && recommendation && (
+      {tr(result && recommendation && (
         <div className="speed-diagnostics-surface flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-start gap-3">
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" style={{ color: quality.color }} aria-hidden="true" />
             <div>
-              <h3 className="text-sm font-medium text-white/90">Doporučení diagnostiky</h3>
-              <p className="speed-diagnostics-muted mt-1 text-xs leading-relaxed">{recommendation}</p>
+              <h3 className="text-sm font-medium text-white/90">{tr("Doporučení diagnostiky")}</h3>
+              <p className="speed-diagnostics-muted mt-1 text-xs leading-relaxed">{tr(recommendation)}</p>
             </div>
           </div>
           <div className="speed-diagnostics-muted text-xs">
-            <p>Poslední test</p>
-            <p className="mt-1 tabular-nums">{new Date(result.measuredAt).toLocaleString('cs-CZ')}</p>
+            <p>{tr("Poslední test")}</p>
+            <p className="mt-1 tabular-nums">{tr(new Date(result.measuredAt).toLocaleString(getAppLocale()))}</p>
           </div>
         </div>
-      )}
+      ))}
 
-      {errorMessage && (
+      {tr(errorMessage && (
         <div role="alert" className="flex items-start gap-3 rounded-2xl border border-rose-400/25 bg-rose-400/[0.04] p-4 text-sm text-rose-100/90">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" aria-hidden="true" />
           <div>
-            <p className="font-bold text-rose-200">Test se nepodařilo dokončit</p>
-            <p className="mt-1 text-xs leading-relaxed text-rose-100/80">{errorMessage}</p>
+            <p className="font-bold text-rose-200">{tr("Test se nepodařilo dokončit")}</p>
+            <p className="mt-1 text-xs leading-relaxed text-rose-100/80">{tr(errorMessage)}</p>
           </div>
         </div>
-      )}
+      ))}
 
       <div className="speed-diagnostics-grid border-t border-white/[0.08] pt-5">
-        {[
+        {tr([
           { icon: Cloud, title: 'Aplikační server', text: 'Celková odezva včetně nemocniční sítě a proxy.' },
           { icon: Database, title: 'Databázové spojení', text: 'Bezpečný dotaz omezený na právě zvolené zařízení.' },
           { icon: ShieldCheck, title: 'Bez klinických dat', text: 'Test nepřenáší pacienty, výkony ani personální údaje.' },
@@ -340,11 +353,11 @@ const SpeedDiagnosticsPanel: React.FC<SpeedDiagnosticsPanelProps> = ({ hospitalN
           <div key={title} className="flex min-w-0 gap-3">
             <Icon className="mt-0.5 h-4 w-4 shrink-0 text-white/50" aria-hidden="true" />
             <div>
-              <p className="text-xs font-medium text-white/85">{title}</p>
-              <p className="speed-diagnostics-muted mt-1 text-[11px] leading-relaxed">{text}</p>
+              <p className="text-xs font-medium text-white/85">{tr(title)}</p>
+              <p className="speed-diagnostics-muted mt-1 text-[11px] leading-relaxed">{tr(text)}</p>
             </div>
           </div>
-        ))}
+        )))}
       </div>
     </div>
   );
@@ -358,38 +371,39 @@ interface MetricCardProps {
   detail: string;
 }
 
-const MetricCard: React.FC<MetricCardProps> = ({ icon: Icon, label, value, suffix, detail }) => (
+const MetricCard: React.FC<MetricCardProps> = ({ icon: Icon, label, value, suffix, detail }) => { useAppLanguage(); return (
   <div className="speed-diagnostics-surface">
     <div className="mb-4 flex items-center gap-2 text-white/65">
       <Icon className="h-4 w-4 shrink-0" />
-      <h3 className="text-xs font-medium">{label}</h3>
+      <h3 className="text-xs font-medium">{tr(label)}</h3>
     </div>
     <div className="flex flex-wrap items-baseline gap-1.5">
       <span className="text-3xl font-normal tabular-nums tracking-tight text-white/95">
-        {value === null ? '—' : value < 10 ? value.toFixed(1) : Math.round(value)}
+        {tr(value === null ? '—' : value < 10 ? formatFixed(value, 1) : Math.round(value))}
       </span>
-      <span className="speed-diagnostics-muted text-xs">{suffix}</span>
+      <span className="speed-diagnostics-muted text-xs">{tr(suffix)}</span>
     </div>
-    <p className="speed-diagnostics-muted mt-2 text-[11px]">{detail}</p>
+    <p className="speed-diagnostics-muted mt-2 text-[11px]">{tr(detail)}</p>
   </div>
-);
+); };
 
 const SampleBars: React.FC<{ samples: number[] }> = ({ samples }) => {
+  useAppLanguage();
   if (!samples.length) {
-    return <p className="speed-diagnostics-muted rounded-xl border border-dashed border-white/[0.10] px-4 py-5 text-center text-xs">Čeká na data</p>;
+    return <p className="speed-diagnostics-muted rounded-xl border border-dashed border-white/[0.10] px-4 py-5 text-center text-xs">{tr("Čeká na data")}</p>;
   }
   const max = Math.max(...samples, 1);
 
   return (
-    <div className="flex items-end gap-3" role="list" aria-label="Naměřené odezvy aplikace">
-      {samples.map((sample, index) => (
-        <div key={index} role="listitem" className="min-w-0 flex-1" aria-label={`Měření ${index + 1}: ${Math.round(sample)} ms`}>
+    <div className="flex items-end gap-3" role="list" aria-label={tr("Naměřené odezvy aplikace")}>
+      {tr(samples.map((sample, index) => (
+        <div key={index} role="listitem" className="min-w-0 flex-1" aria-label={t("Měření {0}: {1} ms", tr(index + 1), tr(Math.round(sample)))}>
           <div className="flex h-12 items-end" aria-hidden="true">
             <div className="w-full rounded-t-md bg-white/20" style={{ height: clamp((sample / max) * 48, 4, 48) }} />
           </div>
-          <p className="speed-diagnostics-muted mt-2 text-center text-[10px] tabular-nums">{Math.round(sample)} ms</p>
+          <p className="speed-diagnostics-muted mt-2 text-center text-[10px] tabular-nums">{tr(Math.round(sample))}{tr(" ms")}</p>
         </div>
-      ))}
+      )))}
     </div>
   );
 };

@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -12,7 +13,7 @@ function loadModule(path, dependencies = {}) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const exports = {};
-  new Function('require', 'exports', code)(dependency => {
+  new LocalizedFunction('require', 'exports', code)(dependency => {
     assert.ok(Object.hasOwn(dependencies, dependency), `Unexpected dependency: ${dependency}`);
     return dependencies[dependency];
   }, exports);
@@ -123,7 +124,7 @@ function evaluate(expression, scope) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const exports = {};
-  new Function('exports', ...Object.keys(scope), code)(exports, ...Object.values(scope));
+  new LocalizedFunction('exports', ...Object.keys(scope), code)(exports, ...Object.values(scope));
   return exports.value;
 }
 
@@ -136,7 +137,7 @@ test('global filter cannot remove rooms whose only historical operating evidence
       ...roomScope, ...phaseFilter, excludeShortPhases: excluded,
       useMemo: factory => factory(), allRooms: [room], rawStatusHistory: raw, rawDayHistory: raw,
       allStatusHistory: raw, allDayHistory: raw,
-      period: 'den', metricsDay: window.start,
+      tab: 'saly', period: 'den', metricsDay: window.start,
       statisticsPeriodWindow: () => window, statisticsDayWindow: () => window,
     };
     // Evaluate explicit derived histories when present. After the regression
@@ -152,6 +153,7 @@ test('global filter cannot remove rooms whose only historical operating evidence
     }
     assert.equal(evaluate(initializer('statusHistory'), scope)[0].duration_seconds, excluded ? null : 59);
     assert.equal(evaluate(initializer('dayHistory'), scope)[0].duration_seconds, excluded ? null : 59);
+    assert.equal(evaluate(initializer('dayHistory'), { ...scope, tab: 'prehled' })[0].duration_seconds, 59);
   }
 });
 
@@ -197,6 +199,11 @@ test('report registration appends the actual global filter note without mutating
     assert.equal(cleanup, unregister, 'Effect cleanup unregisters the exact published snapshot');
     contexts.useStatisticsReport('finance', null);
     assert.equal(registered[1].payload, null, 'Loading/error reports stay null, not a note-only printable snapshot');
+    const rooms = { view: 'rooms', title: 'Sály', columns: [], rows: [] };
+    const phases = { ...rooms, view: 'phases', title: 'Fáze' };
+    contexts.useStatisticsReport('finance', { ...report, sections: [rooms, phases] }, 'rooms');
+    assert.equal(registered[2].payload.view, 'rooms');
+    assert.deepEqual(registered[2].payload.sections, [rooms]);
   }
 });
 

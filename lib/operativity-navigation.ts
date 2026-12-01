@@ -4,7 +4,6 @@ export const OPERATIVITY_NAVIGATION = [
     { id: 'home', label: 'Přehled', icon: 'home' },
     { id: 'kal', label: 'Kalendář provozu', icon: 'calendar' },
     { id: 'map', label: 'Operační sály 3D', icon: 'cube' },
-    { id: 'mine', label: 'Pohled oboru', icon: 'specialty' },
     { id: 'timeline', label: 'Časová osa', icon: 'timeline' },
   ] },
   { id: 'planning', label: 'Plánování', items: [

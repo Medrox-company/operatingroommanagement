@@ -1,3 +1,7 @@
+
+// i18n-presentation-enabled
+import { tr } from '../lib/i18n/translate';
+import { useAppLanguage } from '../contexts/LanguageContext';
 import React, { useLayoutEffect, useRef, useState, ReactNode } from 'react';
 
 /* ════════════════════════════════════════════════════════════════════════
@@ -29,6 +33,7 @@ const FitGrid: React.FC<FitGridProps> = ({
   minCellH = 240,
   fallbackRowH = 330,
 }) => {
+  useAppLanguage();
   const ref = useRef<HTMLDivElement>(null);
   const [grid, setGrid] = useState<{ cols: number; rows: number }>({ cols: 0, rows: 0 });
 
@@ -84,7 +89,7 @@ const FitGrid: React.FC<FitGridProps> = ({
           gridAutoRows: `${fallbackRowH}px`,
         }}
       >
-        {children}
+        {tr(children)}
       </div>
     </div>
   );

@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -16,7 +17,7 @@ function load(path, imports = {}) {
     jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true,
   } }).outputText;
   const module = { exports: {} };
-  new Function('require', 'module', 'exports', 'Date', js)(name => {
+  new LocalizedFunction('require', 'module', 'exports', 'Date', js)(name => {
     if (name.endsWith('.css')) return {};
     assert.ok(Object.hasOwn(imports, name), `Unexpected runtime dependency: ${name}`);
     return imports[name];

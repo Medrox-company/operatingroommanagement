@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -37,7 +38,7 @@ const reactStub = {
   useEffect: (effect, dependencies) => pendingEffects.push({ effect, dependencies }),
 };
 const imports = { react: reactStub, 'lucide-react': require('lucide-react') };
-new Function('require', 'exports', 'module', 'ResizeObserver', outputText)(
+new LocalizedFunction('require', 'exports', 'module', 'ResizeObserver', outputText)(
   (name) => {
     assert.ok(Object.hasOwn(imports, name), `Unexpected navigation dependency: ${name}`);
     return imports[name];
@@ -51,7 +52,6 @@ const { StatisticsNavigation } = moduleStub.exports;
 const expectedTabs = [
   ['prehled', 'Přehled'],
   ['finance', 'Finance'],
-  ['sazby', 'Sazby'],
   ['saly', 'Sály'],
   ['faze', 'Fáze'],
   ['vykonnost', 'Výkonnost'],
@@ -122,6 +122,11 @@ function keyEvent(key, currentTarget) {
   };
 }
 
+test('rates belong to Finance and have no tab of their own', () => {
+  assert.equal(moduleStub.exports.statisticsNavigationTab('sazby'), 'finance');
+  assert.equal(moduleStub.exports.statisticsNavigationTab('saly'), 'saly');
+});
+
 test('both navigation variants preserve the original tabs and the performance tab', () => {
   for (const compact of [false, true]) {
     const { tree, buttons } = render('prehled', compact);
@@ -160,14 +165,14 @@ test('each tab click requests its own selection once', () => {
 
 test('arrow and endpoint keys select and focus the expected tab', () => {
   const cases = [
-    ['ArrowLeft', 0, 7],
-    ['ArrowRight', 7, 0],
+    ['ArrowLeft', 0, 6],
+    ['ArrowRight', 6, 0],
     ['ArrowLeft', 3, 2],
     ['ArrowRight', 3, 4],
     ['Home', 4, 0],
-    ['End', 2, 7],
+    ['End', 2, 6],
     ['Home', 0, 0],
-    ['End', 7, 7],
+    ['End', 6, 6],
   ];
   for (const compact of [false, true]) {
     for (const [key, from, to] of cases) {
@@ -187,8 +192,8 @@ test('arrow and endpoint keys select and focus the expected tab', () => {
 test('unrelated keys retain native handling and do not change selection or focus', () => {
   const { buttons, targets, calls } = render('saly');
   for (const key of ['Tab', 'Escape', 'Enter', ' ', 'ArrowUp', 'ArrowDown', 'a']) {
-    const event = keyEvent(key, targets[3]);
-    buttons[3].props.onKeyDown(event);
+    const event = keyEvent(key, targets[2]);
+    buttons[2].props.onKeyDown(event);
     assert.equal(event.prevented, 0, `${key} must retain native handling`);
   }
   assert.deepEqual(calls, []);
@@ -200,7 +205,7 @@ test('mount reveals the active mobile tab and one observer handles width changes
   assert.deepEqual(effects[0].dependencies, ['zarizeni', true]);
   const before = observers.length;
   const cleanup = effects[0].effect();
-  assert.equal(navigation.scrollLeft, 492, 'The active tab ends at the navigation right edge');
+  assert.equal(navigation.scrollLeft, 392, 'The active tab ends at the navigation right edge');
   assert.equal(navigation.scrollTop, 173, 'Revealing a tab must preserve the vertical position');
   assert.equal(observers.length, before + 1);
   const observer = observers.at(-1);
@@ -208,7 +213,7 @@ test('mount reveals the active mobile tab and one observer handles width changes
 
   navigation.clientWidth = 220;
   observer.callback();
-  assert.equal(navigation.scrollLeft, 572, 'Narrowing the navigation reveals the active tab again');
+  assert.equal(navigation.scrollLeft, 472, 'Narrowing the navigation reveals the active tab again');
   assert.equal(navigation.scrollTop, 173);
   assert.deepEqual(calls, [], 'Automatic reveal must not change selection or steal focus');
   cleanup();
@@ -235,7 +240,7 @@ test('effects depend on value and compact mode and tolerate a hidden navigation'
     assert.equal(navigation.scrollLeft, 0, 'No measurement-based scroll occurs while hidden');
     navigation.clientWidth = 300;
     observers.at(-1).callback();
-    assert.equal(navigation.scrollLeft, value === 'zarizeni' ? 492 : 0);
+    assert.equal(navigation.scrollLeft, value === 'zarizeni' ? 392 : 0);
     cleanup();
   }
 });
@@ -243,8 +248,8 @@ test('effects depend on value and compact mode and tolerate a hidden navigation'
 test('keyboard navigation reveals either edge using only the navigation horizontal offset', () => {
   const { buttons, targets, navigation, calls } = render('prehled', true, 300);
   buttons[0].props.onKeyDown(keyEvent('End', targets[0]));
-  assert.equal(navigation.scrollLeft, 492);
-  buttons[7].props.onKeyDown(keyEvent('Home', targets[7]));
+  assert.equal(navigation.scrollLeft, 392);
+  buttons[6].props.onKeyDown(keyEvent('Home', targets[6]));
   assert.equal(navigation.scrollLeft, 4);
   assert.equal(navigation.scrollTop, 173);
   assert.deepEqual(calls, [

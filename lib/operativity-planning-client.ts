@@ -1,15 +1,15 @@
 import type { OperativityPlanningAllocation, OperativityPlanningDepartment } from './operativity-planning';
 
-/** Read every page; the database's default 1,000 row limit is not a complete annual plan. */
-export async function loadOperativityPlanningYear(year: number, signal: AbortSignal, request: typeof fetch = fetch) {
+/** Read every page; the database's default 1,000 row limit may truncate a plan. */
+export async function loadRoomSpecialtySchedule(query: string, signal?: AbortSignal, request: typeof fetch = fetch) {
   const allocations: OperativityPlanningAllocation[] = [];
   let departments: OperativityPlanningDepartment[] = [];
   const seenIds = new Set<string>();
   let offset = 0;
   for (let page = 0; page < 100; page++) {
-    signal.throwIfAborted();
-    const response = await request(`/api/room-specialty-allocations?year=${year}&offset=${offset}`, {
-      signal, cache: 'no-store', credentials: 'same-origin',
+    signal?.throwIfAborted();
+    const response = await request(`/api/room-specialty-allocations?${query}&offset=${offset}`, {
+      signal, cache: 'no-store', credentials: 'include',
     });
     const payload = await response.json().catch(() => null);
     if (!response.ok) {
@@ -36,4 +36,8 @@ export async function loadOperativityPlanningYear(year: number, signal: AbortSig
     offset = payload.nextOffset;
   }
   throw new Error('Roční rozpis je příliš velký pro bezpečné načtení. Zmenšete plánované období.');
+}
+
+export function loadOperativityPlanningYear(year: number, signal: AbortSignal, request: typeof fetch = fetch) {
+  return loadRoomSpecialtySchedule(`year=${year}`, signal, request);
 }

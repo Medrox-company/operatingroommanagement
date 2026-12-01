@@ -1,3 +1,7 @@
+
+// i18n-presentation-enabled
+import { tr } from '../../lib/i18n/translate';
+import { useAppLanguage } from '../../contexts/LanguageContext';
 import React from 'react';
 import { motion } from 'framer-motion';
 import { C } from './constants';
@@ -11,7 +15,7 @@ interface StatBoxProps {
   glow?: boolean;
 }
 
-const StatBox: React.FC<StatBoxProps> = ({ icon: Icon, label, value, color, glow }) => (
+const StatBox: React.FC<StatBoxProps> = ({ icon: Icon, label, value, color, glow }) => { useAppLanguage(); return (
   <motion.div
     whileHover={{ scale: 1.03, y: -2 }}
     transition={{ type: 'spring', stiffness: 400, damping: 20 }}
@@ -27,14 +31,14 @@ const StatBox: React.FC<StatBoxProps> = ({ icon: Icon, label, value, color, glow
     }}
   >
     {/* Ambient glow for emergency/special states */}
-    {glow && (
+    {tr(glow && (
       <div
         className="absolute inset-0 opacity-50"
         style={{
           background: `radial-gradient(ellipse at 50% -20%, ${color}30 0%, transparent 60%)`,
         }}
       />
-    )}
+    ))}
     {/* Top accent line */}
     <div
       className="absolute top-0 left-0 right-0 h-[2px]"
@@ -52,11 +56,11 @@ const StatBox: React.FC<StatBoxProps> = ({ icon: Icon, label, value, color, glow
         <span style={{ color }}><Icon className="w-4 h-4" /></span>
       </div>
       <div className="min-w-0">
-        <p className="text-[9px] text-white/50 uppercase tracking-[0.25em] font-semibold">{label}</p>
-        <p className="text-sm font-bold leading-tight" style={{ color: glow ? color : C.textHi }}>{value}</p>
+        <p className="text-[9px] text-white/50 uppercase tracking-[0.25em] font-semibold">{tr(label)}</p>
+        <p className="text-sm font-bold leading-tight" style={{ color: glow ? color : C.textHi }}>{tr(value)}</p>
       </div>
     </div>
   </motion.div>
-);
+); };
 
 export default StatBox;

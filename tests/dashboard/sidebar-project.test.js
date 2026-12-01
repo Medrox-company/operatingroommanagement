@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -8,6 +9,9 @@ import postcss from 'postcss';
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const source = read('components/Sidebar.tsx');
 const css = postcss.parse(read('components/sidebar-project.css'));
+const lightSidebar = "html[data-app-theme='light'] .sidebar-project";
+const lightCanvasSidebar = "html[data-app-theme='light'] .app-mobile-shell[data-app-view]:not([data-app-view='dashboard'], [data-app-view='no-access']) > .sidebar-project";
+const lightButtonStates = `${lightSidebar} .sidebar-project__button:is(:hover, :active, [aria-current='page'])`;
 const compiled = ts.transpileModule(source, {
   compilerOptions: { jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
 }).outputText;
@@ -32,20 +36,20 @@ function elements(node, predicate) {
   return [...(predicate(node) ? [node] : []), ...elements(node.props.children, predicate)];
 }
 
-function render({ access = () => true, isAdmin = false, currentView = 'dashboard', onNavigate = () => {}, onSendMessage, logout = () => {} } = {}) {
+function render({ access = () => true, isAdmin = false, isSuperAdmin = false, submoduleAccess = () => true, onOpenPlanning, currentView = 'dashboard', onNavigate = () => {}, onSendMessage, logout = () => {} } = {}) {
   const imports = {
     react: { ...React, memo: component => component, useMemo: compute => compute() },
     '../constants': { SIDEBAR_ITEMS: items },
     'lucide-react': { LogOut: 'icon-logout', Megaphone: 'icon-message' },
-    '../contexts/AuthContext': { useAuth: () => ({ isAdmin, logout, hasModuleAccess: access }) },
+    '../contexts/AuthContext': { useAuth: () => ({ isAdmin, isSuperAdmin, logout, hasModuleAccess: access, hasSubmoduleAccess: submoduleAccess }) },
     './sidebar-project.css': {},
   };
   const mod = { exports: {} };
-  new Function('require', 'module', 'exports', compiled)(name => {
+  new LocalizedFunction('require', 'module', 'exports', compiled)(name => {
     assert.ok(Object.hasOwn(imports, name), name);
     return imports[name];
   }, mod, mod.exports);
-  return mod.exports.default({ currentView, onNavigate, onSendMessage });
+  return mod.exports.default({ currentView, onNavigate, onSendMessage, onOpenPlanning });
 }
 
 const buttons = tree => elements(tree, node => node.type === 'button');
@@ -108,9 +112,12 @@ test('the visual rewrite stays inside the existing 96px desktop rail, with no ap
   assert.equal(declarations('.sidebar-project__links')['flex-direction'], 'column');
   assert.equal(declarations('.sidebar-project__links')['justify-content'], undefined, 'Links remain a compact top-aligned stack');
   css.walkRules(rule => rule.selectors.forEach(selector => {
-    assert.match(selector, /^(?:html\[data-operativity-design="light"\] )?\.(?:sidebar-project|planner-rail)(?:\b|__)/);
+    assert.ok(selector.startsWith(lightSidebar) || selector.startsWith(lightCanvasSidebar)
+      || /^\.(?:sidebar-project|planner-rail)(?:\b|__)/.test(selector), selector);
   }));
-  assert.doesNotMatch(css.toString(), /(?:linear|radial)-gradient|backdrop-filter|box-shadow/);
+  const railCss = css.clone();
+  railCss.walkRules(rule => { if (rule.selector === '.sidebar-project__tooltip') rule.remove(); });
+  assert.doesNotMatch(railCss.toString(), /(?:linear|radial)-gradient|backdrop-filter|box-shadow/);
 });
 
 test('all sidebar actions keep visible keyboard focus, legible hover/focus labels and at least 44px targets', () => {
@@ -122,6 +129,9 @@ test('all sidebar actions keep visible keyboard focus, legible hover/focus label
   assert.equal(declarations('.sidebar-project__button:hover .sidebar-project__tooltip').visibility, 'visible');
   const tooltip = declarations('.sidebar-project__tooltip');
   assert.equal(tooltip['font-size'], '14px');
+  assert.equal(tooltip.background, 'transparent');
+  assert.equal(tooltip['backdrop-filter'], 'blur(18px)');
+  assert.equal(tooltip['-webkit-backdrop-filter'], 'blur(18px)');
   assert.equal(tooltip['text-transform'], undefined);
   assert.equal(declarations('.sidebar-project__button', '(prefers-reduced-motion: reduce)').transition, 'none');
   for (const button of buttons(render({ isAdmin: true, onSendMessage: () => {} }))) {
@@ -134,22 +144,17 @@ test('all sidebar actions keep visible keyboard focus, legible hover/focus label
   }
 });
 
-test('dark and opt-in planning-light rail palettes match the source project without changing clinical tokens', () => {
+test('the dark rail palette matches the source project without changing clinical tokens', () => {
   const dark = declarations('.sidebar-project');
-  const light = declarations('html[data-operativity-design="light"] .sidebar-project');
   const sourceCss = read('public/planning/operativity-source.txt');
-  for (const [tokens, mappings] of [
-    [dark, { '--or-sidebar-bg': '--bg', '--or-sidebar-raised': '--raised', '--or-sidebar-line': '--line', '--or-sidebar-muted': '--ink-3' }],
-    [light, { '--or-sidebar-bg': '--bg', '--or-sidebar-raised': '--raised', '--or-sidebar-line': '--line-2', '--or-sidebar-muted': '--ink-3' }],
-  ]) {
-    for (const [local, original] of Object.entries(mappings)) assert.ok(sourceCss.includes(`${original}:${tokens[local]}`), `${local} uses the upstream project palette`);
-  }
+  const mappings = { '--or-sidebar-bg': '--bg', '--or-sidebar-raised': '--raised', '--or-sidebar-line': '--line', '--or-sidebar-muted': '--ink-3' };
+  for (const [local, original] of Object.entries(mappings)) assert.ok(sourceCss.includes(`${original}:${dark[local]}`), `${local} uses the upstream project palette`);
   css.walkDecls(declaration => {
     if (declaration.prop.startsWith('--')) assert.ok(declaration.prop.startsWith('--or-sidebar-'), 'Sidebar styles must not override workflow or global application color tokens');
   });
 });
 
-test('application modules keep the original neutral white highlight without relying on :has()', () => {
+test('the dark menu keeps the original neutral highlight', () => {
   const scope = '.sidebar-project__button';
   const active = declarations(`${scope}[aria-current="page"]`);
   assert.equal(active.background, 'rgba(255, 255, 255, 0.15)', 'Active module must not take the navy raised token');
@@ -163,4 +168,31 @@ test('application modules keep the original neutral white highlight without rely
       assert.doesNotMatch(rule.toString(), /--or-sidebar-raised/, `${rule.selector} must stay neutral`);
     }
   });
+});
+
+test('light navigation uses the shell theme even before modules mount, with no white pressed or selected box', () => {
+  const app = read('App.tsx');
+  assert.ok(app.indexOf('<Sidebar') < app.indexOf('<main key={currentView}'));
+  assert.match(app, /data-app-view=\{currentView\}/);
+  const active = declarations(lightButtonStates);
+  assert.equal(active.background, 'transparent');
+  assert.equal(active.color, 'var(--or-sidebar-active-ink, #C4CFFD)');
+  assert.equal(declarations(lightCanvasSidebar)['--or-sidebar-active-ink'], '#3F51B5');
+  assert.equal(declarations(`${lightCanvasSidebar} .sidebar-project__tooltip`).background, 'var(--or-sidebar-bg)');
+  for (const file of ['statistics/statistics-astra.css', 'timeline/timeline-light.css', 'timeline/timeline-levels.css']) {
+    assert.doesNotMatch(read(`components/${file}`), /\.sidebar-project\b/, file);
+  }
+});
+
+test('planning shortcut is exclusive to superadmin with permitted schedule access', () => {
+  let opened = 0;
+  const onOpenPlanning = () => opened++;
+  const find = options => buttons(render({ onOpenPlanning, ...options })).filter(button => button.props['aria-label'] === 'Navigace rozpisu');
+  assert.equal(find({ isAdmin: true }).length, 0);
+  assert.equal(find({ isSuperAdmin: true, access: id => id !== 'settings' }).length, 0);
+  assert.equal(find({ isSuperAdmin: true, submoduleAccess: () => false }).length, 0);
+  const shortcuts = find({ isSuperAdmin: true });
+  assert.equal(shortcuts.length, 1);
+  shortcuts[0].props.onClick();
+  assert.equal(opened, 1);
 });

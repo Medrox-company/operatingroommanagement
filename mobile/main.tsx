@@ -8,16 +8,9 @@ import App from '../App';
 import '../app/globals.css';
 import { installNativeApiBridge } from './native-api';
 import { captureNativeGoogleCallback } from '../lib/auth/native-google-client';
+import { syncStoredAppTheme } from '../lib/app-theme';
 
-// Tmavý motiv je výchozí. Výslovná uživatelská volba světlého režimu
-// zůstává zachována i při dalším spuštění nativní aplikace.
-try {
-  if (localStorage.getItem('or-mobile-theme') !== 'light') {
-    document.documentElement.classList.add('m-dark');
-  }
-} catch {
-  document.documentElement.classList.add('m-dark');
-}
+syncStoredAppTheme();
 
 document.documentElement.dataset.appDesign='cliniq';
 

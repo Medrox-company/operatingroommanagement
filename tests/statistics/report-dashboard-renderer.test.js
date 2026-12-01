@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -12,7 +13,7 @@ const { outputText } = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 });
 const moduleStub = { exports: {} };
-new Function('exports', 'module', outputText)(moduleStub.exports, moduleStub);
+new LocalizedFunction('exports', 'module', outputText)(moduleStub.exports, moduleStub);
 const { buildStatisticsPrintHtml, OPERATINGROOM_REPORT_LOGO } = moduleStub.exports;
 
 const metadata = {
@@ -39,39 +40,39 @@ test('dashboard is opt-in: a supplied dashboard array alone does not change a de
   }
 });
 
-test('the dashboard uses independent two-card and three-card columns with continuations below', () => {
-  const titles = ['Vytížení podle rozpisu', 'Fáze cyklů', 'Dokončené cykly', 'Provoz v ÚPS', 'Provozní upozornění', 'Pokračování sálů'];
-  const html = render(report(titles.map((title, index) => chartSection(title, index === 1 ? 'donut' : 'bars'))));
+test('the featured trend, one bounded comparison and wide charts follow one printable reading order', () => {
+  const room = chartSection('Vytížení podle rozpisu');
+  const phases = chartSection('Fáze cyklů', 'donut');
+  const cycles = chartSection('Dokončené cykly', 'columns');
+  const ups = chartSection('Provoz v ÚPS', 'donut');
+  const notices = chartSection('Provozní upozornění');
+  const trend = chartSection('Vývoj vytížení', 'line', [
+    { label: '01.07.', value: 12 }, { label: '02.07.', value: 25 }, { label: '03.07.', value: null },
+    { label: '04.07.', value: 44 }, { label: '05.07.', value: 33 },
+  ], '%');
+  trend.columns = [{ label: 'Období' }, { label: 'Vytížení (%)', align: 'right' }, { label: 'Kapacita (h)', align: 'right' }];
+  trend.rows = [['2026-07-01', 12, 32], ['2026-07-02', 25, 32], ['2026-07-03', '—', 0]];
+  const html = render(report([room, phases, cycles, ups, notices, trend], { sections: [trend] }));
   const body = bodyOf(html);
-  assert.equal(count(body, 'class="report-dashboard"'), 1);
-  assert.equal(count(body, 'class="dashboard-primary"'), 1);
-  assert.equal(count(body, 'class="dashboard-left"'), 1);
-  assert.equal(count(body, 'class="dashboard-side"'), 1);
-  assert.equal(count(body, 'class="dashboard-secondary"'), 1);
-  assert.equal(count(body, 'class="dashboard-card dashboard-utilization"'), 1);
-  assert.equal(count(body, 'class="dashboard-card"'), 5);
-  const leftStart = body.indexOf('<div class="dashboard-left">');
-  const sideStart = body.indexOf('<div class="dashboard-side">');
-  const secondaryStart = body.indexOf('<div class="dashboard-secondary">');
-  for (const index of [0, 3]) {
-    assert.ok(body.indexOf(`<h2>${titles[index]}</h2>`) > leftStart);
-    assert.ok(body.indexOf(`<h2>${titles[index]}</h2>`) < sideStart);
-  }
-  for (const index of [1, 2, 4]) {
-    const title = titles[index];
-    assert.ok(body.indexOf(`<h2>${title}</h2>`) > sideStart);
-    assert.ok(body.indexOf(`<h2>${title}</h2>`) < secondaryStart);
-  }
-  assert.ok(body.indexOf(`<h2>${titles[5]}</h2>`) > secondaryStart);
-  const css = styleOf(html);
-  for (const name of ['dashboard-primary', 'dashboard-secondary']) {
-    assert.match(css, new RegExp(`\\.${name}\\s*\\{[^}]*display:\\s*grid;[^}]*grid-template-columns:\\s*repeat\\(2, minmax\\(0, 1fr\\)\\)`));
-  }
-  assert.match(css, /\.dashboard-left\s*\{[^}]*display:\s*grid/);
-  assert.match(css, /\.dashboard-side\s*\{[^}]*display:\s*grid/);
-  assert.match(css, /\.dashboard-card\s*\{[^}]*min-width:\s*0[^}]*break-inside:\s*avoid/);
-  const fiveCards = bodyOf(render(report(titles.slice(0, 5).map(title => chartSection(title)))));
-  assert.doesNotMatch(fiveCards, /class="dashboard-secondary"/);
+  const first = title => body.indexOf(`<h2>${title}</h2>`);
+  const order = [trend, phases, ups, room, cycles, notices].map(section => first(section.title));
+  assert.ok(order.every((offset, index) => offset >= 0 && (!index || offset > order[index - 1])));
+  assert.equal(count(body, 'class="report-pair dashboard-pair"'), 1);
+  assert.equal(count(body, 'dashboard-card--keep report-section--half'), 2);
+  assert.doesNotMatch(body, /dashboard-primary|dashboard-left|dashboard-side/);
+  assert.equal(count(body, 'class="chart-line-mark"'), 1);
+  assert.equal(count(body, '<polygon '), 2, 'Visible fill follows each measured segment across the gap');
+  assert.match(body, /<th scope="col" class="numeric">Kapacita \(h\)<\/th>/);
+  assert.ok(body.includes('<td>2026-07-03</td><td class="numeric">—</td><td class="numeric">0</td>'));
+  assert.match(styleOf(html), /\.dashboard-card--keep\s*\{[^}]*break-inside:\s*avoid/);
+});
+
+test('a long or crowded composition stays full width instead of increasing the height of a paired card', () => {
+  const phases = chartSection('Fáze cyklů', 'donut', [{ label: 'Dlouhý název fáze '.repeat(8), value: 1 }]);
+  const ups = chartSection('Provoz v ÚPS', 'donut');
+  const html = bodyOf(render(report([phases, ups])));
+  assert.doesNotMatch(html, /dashboard-pair|report-section--half/);
+  assert.ok(html.includes(phases.chart.points[0].label));
 });
 
 test('all original table rows remain in a clearly separated detailed appendix', () => {
@@ -153,12 +154,12 @@ test('large dashboard series continue in bounded cards without omitting names or
   const points = Array.from({ length: 47 }, (_, index) => ({ label: `Úplný operační sál ${index + 1}`, value: index + 1 }));
   for (const kind of ['bars', 'columns']) {
     const html = bodyOf(render(report([chartSection('Všechny operační sály', kind, points)])));
-    assert.equal(count(html, 'class="dashboard-card'), 3);
-    assert.ok(html.includes('(1–18)'));
-    assert.ok(html.includes('(19–36)'));
-    assert.ok(html.includes('(37–47)'));
+    assert.equal(count(html, 'class="dashboard-card'), 4);
+    for (const range of ['(1–12)', '(13–24)', '(25–36)', '(37–47)']) assert.ok(html.includes(range));
     for (const point of points) assert.ok(html.includes(point.label));
     assert.equal(count(html, kind === 'bars' ? 'class="chart-bar-row"' : 'class="chart-column-index"'), points.length);
+    if (kind === 'bars') assert.equal(count(html, '<span>0</span><span>47</span>'), 4);
+    else assert.equal(count(html, 'bottom:100.000%">47</span>'), 4, 'Column cards use the same vertical scale');
   }
 });
 
@@ -209,6 +210,19 @@ test('busy donut compositions use complete labelled bars instead of grouping awa
   for (const point of points) assert.ok(html.includes(point.label));
 });
 
+test('phase charts print durations and shares together in the legend and in continued bars', () => {
+  const points = [
+    { label: 'Chirurgický výkon', value: 21.5, sharePercent: 86, detail: '10 měření' },
+    { label: 'Úklid', value: 3.5, sharePercent: 14 },
+  ];
+  const composition = bodyOf(render(report([chartSection('Zastoupení operačních fází', 'donut', points, 'h')])));
+  assert.match(composition, /<strong>21,5 h<\/strong><small class="chart-legend-detail">10 měření<\/small><small class="chart-share chart-legend-share">86 %<\/small>/);
+  const many = Array.from({ length: 24 }, (_, index) => ({ label: `Fáze ${index + 1}`, value: 1, sharePercent: 100 / 24 }));
+  const continued = bodyOf(render(report([chartSection('Zastoupení operačních fází', 'donut', many, 'h')])));
+  assert.equal(count(continued, '<small class="chart-share">4,2 %</small>'), many.length);
+  assert.doesNotMatch(continued, /chart-donut-mark/);
+});
+
 test('columns retain every room name and exact visible value; displayed ordinals are not room IDs', () => {
   const points = [
     { label: 'TRAUMATOLOGIE - 1', value: 2, color: '#2563eb', id: 'internal-room-id-never-printed' },
@@ -216,13 +230,34 @@ test('columns retain every room name and exact visible value; displayed ordinals
     { label: 'EXTERNÍ ANESTEZIE', value: null },
   ];
   const html = bodyOf(render(report([chartSection('Dokončené cykly', 'columns', points)])));
-  assert.ok(html.includes('viewBox="0 0 430 150" role="img" aria-label="Dokončené cykly"'));
-  assert.equal(count(html, '<rect '), 2, 'Zero has a real zero-height mark; missing data has no mark');
+  assert.ok(html.includes('class="report-chart report-columns-chart" aria-label="Dokončené cykly"'));
+  assert.equal(count(html, 'class="chart-column-bar'), 2, 'Only known values have a mark');
+  assert.ok(html.includes('class="chart-column-bar is-zero"'));
   assert.equal(count(html, 'class="chart-column-index"'), points.length);
   assert.ok(html.includes('<span>TRAUMATOLOGIE - 1</span><strong>2</strong>'));
   assert.ok(html.includes('<span>GYNEKOLOGIE ZÁKROKOVÝ</span><strong>0</strong>'));
   assert.ok(html.includes('<span>EXTERNÍ ANESTEZIE</span><strong>Není údaj</strong>'));
   assert.doesNotMatch(html, /internal-room-id-never-printed|undefined|NaN|Infinity/);
+});
+
+test('monthly columns show the measured distribution and counts, with a weighted reference and a labelled outlier', () => {
+  const section = chartSection('ARO START · měsíční trend', 'columns', [
+    { label: '04/26', value: 7, median: 4, p90: 13, sampleCount: 12 },
+    { label: '05/26', value: 116, median: 15, p90: 305, sampleCount: 8, partial: true },
+    { label: '06/26', value: null, median: null, p90: null, sampleCount: 0 },
+  ], 'min');
+  section.chart.columnTrend = { scale: { top: 180, ticks: [0, 60, 120, 180] } };
+  const html = bodyOf(render(report([section])));
+  assert.match(html, /Průměr 12 měsíců <b>50,6 min<\/b>/);
+  assert.match(html, /chart-column-over">▲ 305<\/small>/);
+  assert.match(html, /chart-column-bar" data-partial/);
+  assert.equal(count(html, 'class="chart-column-median"'), 2);
+  assert.equal(count(html, 'class="chart-column-p90"'), 1);
+  assert.equal(count(html, 'class="chart-column-samples"'), 2);
+  assert.match(html, /<strong>—<\/strong><small>06\/26<\/small>/);
+  const empty = bodyOf(render(report([{ ...section, chart: { ...section.chart, points: section.chart.points.slice(-1) } }])));
+  assert.match(empty, /Pro vybrané období nejsou k dispozici údaje pro graf/);
+  assert.doesNotMatch(empty, /chart-column-axis/);
 });
 
 test('new chart geometry stays finite and constrained; untrusted colors never become attributes or URLs', () => {
@@ -269,4 +304,14 @@ test('empty new charts use an explicit state rather than fake graphical data', (
     assert.ok(body.includes('Pro vybrané období nejsou k dispozici údaje pro graf.'));
     assert.doesNotMatch(body, /<svg\b|<rect\b|<circle\b|<table>/);
   }
+});
+
+test('an entirely empty graphic summary uses a single notice and keeps the detail tables', () => {
+  const table = { title: 'Sály', columns: [{ label: 'Sál' }], rows: [] };
+  const body = bodyOf(render(report([
+    chartSection('Fáze', 'donut', []), chartSection('Dokončené cykly', 'columns', []),
+  ], { sections: [table] })));
+  assert.equal(count(body, 'Pro vybrané období nejsou k dispozici údaje pro graf.'), 1);
+  assert.ok(body.includes('<th scope="col">Sál</th>'));
+  assert.doesNotMatch(body, /<svg\b/);
 });

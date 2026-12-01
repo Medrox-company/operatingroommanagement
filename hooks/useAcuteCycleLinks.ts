@@ -4,11 +4,12 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import useSWR from 'swr';
 import { useHospital } from '../contexts/HospitalContext';
 import { useAuth } from '../contexts/AuthContext';
-import { useHospitalRealtime } from '../contexts/RealtimeContext';
+import { useHospitalRealtime, useRealtimeContext } from '../contexts/RealtimeContext';
 import type { AcuteCycleLink } from '../lib/acute-cycle-links';
 
 const EMPTY_LINKS: AcuteCycleLink[] = [];
-const CYCLE_EVENTS = new Set(['operation_start', 'operation_end', 'operation_completed', 'step_change']);
+const POLL_FALLBACK_MS = 30_000;
+const POLL_RECOVERY_MS = 120_000;
 export interface AcuteCycleWindow { startMs: number; endMs: number }
 
 /** Calendar arithmetic retains the actual 07:00 day boundary through DST. */
@@ -26,6 +27,7 @@ export function acuteCycleQueryWindow(now = new Date()): AcuteCycleWindow {
 export function useAcuteCycleLinks(shouldLoad = true, windowRange?: AcuteCycleWindow) {
   const { activeHospitalId, loading: hospitalLoading } = useHospital();
   const { user, modules, permissionsLoading, hasModuleAccess } = useAuth();
+  const { connected } = useRealtimeContext();
   const enabled = Boolean(shouldLoad && user && activeHospitalId && !hospitalLoading && !permissionsLoading
     && modules.some(module => module.id === 'acute-requests' && module.is_enabled)
     && hasModuleAccess('acute-requests'));
@@ -52,8 +54,13 @@ export function useAcuteCycleLinks(shouldLoad = true, windowRange?: AcuteCycleWi
       if (currentScope.current !== `${hospitalId}:${userId}`) throw new Error('Aktivní zařízení nebo účet se změnil.');
       return payload.links as AcuteCycleLink[];
     },
-    { refreshInterval: 30_000, revalidateOnFocus: true, revalidateOnReconnect: true,
-      shouldRetryOnError: false, keepPreviousData: false },
+    {
+      refreshInterval: connected ? POLL_RECOVERY_MS : POLL_FALLBACK_MS,
+      revalidateOnFocus: true,
+      revalidateOnReconnect: true,
+      shouldRetryOnError: false,
+      keepPreviousData: false,
+    },
   );
 
   const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -64,14 +71,15 @@ export function useAcuteCycleLinks(shouldLoad = true, windowRange?: AcuteCycleWi
       void mutate();
     }, 150);
   }, [enabled, range, mutate]);
-  useHospitalRealtime('operating_rooms', payload => {
-    const row = payload.new ?? payload.old;
-    if (row?.hospital_id === activeHospitalId) refreshSoon();
-  });
+  // The database inserts the start/end history entry in the same transaction
+  // as the link change. Ordinary room updates cannot change that evidence.
   useHospitalRealtime('room_status_history', payload => {
-    const row = payload.new ?? payload.old;
-    if (row?.hospital_id === activeHospitalId && CYCLE_EVENTS.has(String(row?.event_type))) refreshSoon();
-  });
+    const row = payload.new;
+    if (payload.eventType === 'INSERT' && row?.hospital_id === activeHospitalId
+      && (row.event_type === 'operation_start' || row.event_type === 'operation_end')) {
+      refreshSoon();
+    }
+  }, refreshSoon);
   useEffect(() => {
     if (!enabled) return;
     const onLinked = (event: Event) => {

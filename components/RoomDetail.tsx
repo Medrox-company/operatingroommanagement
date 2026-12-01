@@ -1,4 +1,9 @@
 
+// i18n-presentation-enabled
+import { t, tr } from '../lib/i18n/translate';
+import { getAppLocale, getAppLanguage } from '../lib/i18n/language';
+import { useAppLanguage } from '../contexts/LanguageContext';
+
 import React, { useState, useEffect, useRef, useCallback, useMemo, memo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { OperatingRoom } from '../types';
@@ -86,7 +91,7 @@ const PHASE_TITLE_LINES: Record<string, [string, string]> = {
 
 const renderPhaseTitle = (title?: string): React.ReactNode => {
   const safeTitle = title?.trim() || 'Waiting';
-  const normalizedTitle = safeTitle.toLocaleLowerCase('cs-CZ').replace(/\s+/g, ' ');
+  const normalizedTitle = safeTitle.toLocaleLowerCase(getAppLocale()).replace(/\s+/g, ' ');
   const lines = PHASE_TITLE_LINES[normalizedTitle]
     ?? (normalizedTitle.includes('ukončení') && normalizedTitle.includes('výkonu')
       ? PHASE_TITLE_LINES['ukončení výkonu']
@@ -96,8 +101,8 @@ const renderPhaseTitle = (title?: string): React.ReactNode => {
 
   return (
     <span className="inline-flex flex-col items-center justify-center leading-[1.08]">
-      <span className="whitespace-nowrap">{lines[0]}</span>
-      <span className="whitespace-nowrap">{lines[1]}</span>
+      <span className="whitespace-nowrap">{tr(lines[0])}</span>
+      <span className="whitespace-nowrap">{tr(lines[1])}</span>
     </span>
   );
 };
@@ -135,6 +140,7 @@ const usePrevious = (value: number) => {
 };
 
 const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, onStepChange, onEndTimeChange, onEnhancedHygieneToggle, onPauseChange, onStaffChange, onPatientStatusChange, onClearNotice, acuteContext, acuteContextMessage, onSelectAcuteRequest }) => {
+  useAppLanguage();
   const { activeHospitalId } = useHospital();
   const { connected: realtimeConnected } = useRealtimeContext();
   // Interaktivní nápověda běží nad vymyšleným sálem — události ani notifikace
@@ -420,7 +426,7 @@ const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, o
       percentage: percentages[index],
       isActive: index === safeStepIndex,
     }));
-  }, [activeDbStatuses, liveNowMs, phaseStartTime, room.statusHistory, safeStepIndex]);
+  }, [activeDbStatuses, liveNowMs, phaseStartTime, room.statusHistory, safeStepIndex, getAppLanguage()]);
   
   // Don't show time only for "Sal priprav*" status (ASCII-safe)
   // Normalize string to remove diacritics for comparison
@@ -670,7 +676,7 @@ const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, o
       labelY: (175 + Math.sin(angle) * 148) / 350 * 100,
       labelSide: Math.cos(angle) > .2 ? 'right' : Math.cos(angle) < -.2 ? 'left' : 'center',
     };
-  }), [activeDbStatuses]);
+  }), [activeDbStatuses, getAppLanguage()]);
   const orbitCircumference = 2 * Math.PI * 112;
   const orbitCompletedLength = orbitCircumference * Math.max(0, safeStepIndex) / Math.max(activeDbStatuses.length, 1);
   // Operational warnings take priority over transient patient feedback.
@@ -694,37 +700,31 @@ const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, o
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="room-notice-overlay absolute inset-0 z-[300] flex items-center justify-center p-6 bg-black/70 backdrop-blur-md"
+            className="room-notice-overlay app-dialog-backdrop absolute inset-0 z-[300] flex items-center justify-center p-6"
           >
             <motion.div
               initial={{ opacity: 0, scale: 0.92, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 10 }}
               transition={{ type: 'spring', stiffness: 280, damping: 26 }}
-              className="relative w-full max-w-xl rounded-[2rem] border border-white/12 p-8 sm:p-10 text-center overflow-hidden"
-              style={{ background: 'rgba(13,19,32,0.98)', backdropFilter: 'blur(40px)', boxShadow: '0 30px 80px rgba(0,0,0,0.7)' }}
+              className="app-dialog-surface relative max-h-full w-full max-w-xl overflow-y-auto p-6 text-center sm:p-10"
             >
-              <div aria-hidden className="absolute inset-x-12 top-0 h-[2px] rounded-full" style={{ background: 'linear-gradient(to right, transparent, #22D3EE, transparent)' }} />
-              <div aria-hidden className="absolute -top-24 left-1/2 -translate-x-1/2 w-80 h-80 rounded-full blur-[100px] pointer-events-none" style={{ backgroundColor: '#22D3EE', opacity: 0.16 }} />
-
               <div className="relative flex flex-col items-center gap-5">
-                <div className="w-16 h-16 rounded-2xl flex items-center justify-center" style={{ background: 'rgba(34,211,238,0.14)', border: '1px solid rgba(34,211,238,0.4)' }}>
+                <div className="room-notice-symbol w-16 h-16 rounded-2xl flex items-center justify-center" style={{ background: 'rgba(34,211,238,0.14)', border: '1px solid rgba(34,211,238,0.4)' }}>
                   <Megaphone className="w-8 h-8" style={{ color: '#22D3EE' }} />
                 </div>
-                <p className="text-[10px] font-semibold tracking-[0.3em] uppercase text-white/40">Zpráva pro sál</p>
+                <p className="text-[10px] font-semibold tracking-[0.3em] uppercase text-white/40">{tr("Zpráva pro sál")}</p>
                 <h2 className="text-2xl sm:text-3xl font-bold text-white leading-snug whitespace-pre-wrap break-words max-w-[92%]">
                   {room.noticeMessage}
                 </h2>
-                {room.noticeSender && (
-                  <p className="text-sm text-white/45">— {room.noticeSender}</p>
-                )}
+                {tr(room.noticeSender && (
+                  <p className="text-sm text-white/45">— {tr(room.noticeSender)}</p>
+                ))}
                 <button
                   onClick={handleCloseNotice}
-                  className="mt-2 px-8 py-3 rounded-full text-base font-bold text-white transition-opacity hover:opacity-90"
-                  style={{ background: '#22D3EE', boxShadow: '0 10px 28px -8px #22D3EE' }}
+                  className="mt-2 rounded-lg bg-[var(--dialog-brand)] px-8 py-3 text-base font-semibold text-white hover:bg-[var(--dialog-brand-hover)]"
                 >
-                  Rozumím
-                </button>
+                  {tr("Rozumím")}</button>
               </div>
             </motion.div>
           </motion.div>
@@ -742,53 +742,53 @@ const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, o
         data-hygiene={room.isEnhancedHygiene || undefined}
       >
         <header className="mrd-header">
-          <button ref={acuteMobileBackRef} type="button" className="mrd-back" onClick={onClose} aria-label={acuteContext || acuteContextMessage ? 'Zpět na časovou osu' : 'Zpět na přehled sálů'}>
+          <button ref={acuteMobileBackRef} type="button" className="mrd-back" onClick={onClose} aria-label={tr(acuteContext || acuteContextMessage ? 'Zpět na časovou osu' : 'Zpět na přehled sálů')}>
             <ArrowLeft aria-hidden="true" />
           </button>
           <div className="mrd-room-name">
             <h1>{room.name}</h1>
             <p className="mrd-live-context" data-connected={realtimeConnected || undefined}>
-              <span className="mrd-live-state"><i aria-hidden="true" />{realtimeConnected ? 'Živě' : 'Připojování…'}</span>
-              {room.department && <><span className="mrd-live-separator" aria-hidden="true">–</span><span>{room.department}</span></>}
+              <span className="mrd-live-state"><i aria-hidden="true" />{tr(realtimeConnected ? 'Živě' : 'Připojování…')}</span>
+              {tr(room.department && <><span className="mrd-live-separator" aria-hidden="true">–</span><span>{tr(room.department)}</span></>)}
             </p>
           </div>
-          <button type="button" className="mrd-icon-button" onClick={() => setNotificationOverlayOpen(true)} aria-label="Otevřít notifikace">
+          <button type="button" className="mrd-icon-button" onClick={() => setNotificationOverlayOpen(true)} aria-label={tr("Otevřít notifikace")}>
             <Bell aria-hidden="true" />
             {(room.noticeMessage || room.isEmergency) && <span className="mrd-notification-dot" aria-hidden="true" />}
           </button>
         </header>
 
         <div className="mrd-scroll-content">
-          {acuteContext ? <AcuteRoomQueueRibbon mobile selectedRequest={acuteContext.selectedRequest}
+          {tr(acuteContext ? <AcuteRoomQueueRibbon mobile selectedRequest={acuteContext.selectedRequest}
             cycleLink={acuteContext.cycleLink}
             orderWarning={acuteContext.orderWarning}
             followingRequests={acuteContext.followingRequests} rooms={allRooms} onSelectRequest={onSelectAcuteRequest} />
-            : acuteContextMessage ? <p className="room-detail-acute-message" role="status">{acuteContextMessage}</p> : null}
+            : acuteContextMessage ? <p className="room-detail-acute-message" role="status">{tr(acuteContextMessage)}</p> : null)}
           <RapidSurgeryWarning room={room} statuses={activeDbStatuses} />
 
           <div className="mrd-orbit-viewport">
           <section
             className="mrd-phase-card mrd-orbit-stage"
-            aria-label="Aktuální fáze"
+            aria-label={tr("Aktuální fáze")}
             data-emphasized={activeDbStatuses.length > 0 ? 'true' : undefined}
             data-phase-count={activeDbStatuses.length}
           >
-            {activeDbStatuses.length > 0 && <span className="mrd-phase-count sr-only" aria-label={`Fáze ${safeStepIndex + 1} z ${activeDbStatuses.length}`}>
-              {safeStepIndex + 1}/{activeDbStatuses.length}
-            </span>}
+            {tr(activeDbStatuses.length > 0 && <span className="mrd-phase-count sr-only" aria-label={t("Fáze {0} z {1}", tr(safeStepIndex + 1), tr(activeDbStatuses.length))}>
+              {tr(safeStepIndex + 1)}/{tr(activeDbStatuses.length)}
+            </span>)}
             <img className="mrd-orbit-dial" src="/images/mobile-orbit-dial.png" alt="" aria-hidden="true" width="512" height="512" />
             <svg className="mrd-orbit-chart" viewBox="0 0 390 350" aria-hidden="true" focusable="false">
               <circle className="mrd-orbit-track" cx="195" cy="175" r="112" />
               <circle className="mrd-orbit-progress" cx="195" cy="175" r="112"
                 strokeDasharray={`${orbitCompletedLength} ${orbitCircumference}`}
                 transform="rotate(-90 195 175)" />
-              {safeStepIndex > 0 && <circle className="mrd-orbit-active-segment" cx="195" cy="175" r="112"
+              {tr(safeStepIndex > 0 && <circle className="mrd-orbit-active-segment" cx="195" cy="175" r="112"
                 strokeDasharray={`${orbitCircumference / Math.max(activeDbStatuses.length, 1)} ${orbitCircumference * (1 - 1 / Math.max(activeDbStatuses.length, 1))}`}
                 strokeDashoffset={-orbitCircumference * (safeStepIndex - 1) / Math.max(activeDbStatuses.length, 1)}
-                transform="rotate(-90 195 175)" />}
+                transform="rotate(-90 195 175)" />)}
             </svg>
-            <ol ref={mobilePhaseStepsRef} className="mrd-phase-steps mrd-orbit-steps" aria-label="Pořadí fází">
-              {orbitPhases.map(({ step, index, markerX, markerY, labelX, labelY, labelSide }) => (
+            <ol ref={mobilePhaseStepsRef} className="mrd-phase-steps mrd-orbit-steps" aria-label={tr("Pořadí fází")}>
+              {tr(orbitPhases.map(({ step, index, markerX, markerY, labelX, labelY, labelSide }) => (
                 <li
                   key={step.id || index}
                   className={index < safeStepIndex ? 'is-complete' : index === safeStepIndex ? 'is-current' : ''}
@@ -800,9 +800,9 @@ const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, o
                   } as React.CSSProperties}
                 >
                   <span className="mrd-step-marker" aria-hidden="true"><span /></span>
-                  <span className="mrd-step-name">{step.title || step.name}</span>
+                  <span className="mrd-step-name">{tr(step.title || step.name)}</span>
                 </li>
-              ))}
+              )))}
             </ol>
 
             <button
@@ -810,69 +810,69 @@ const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, o
               className="mrd-phase-advance mrd-orbit-current"
               onClick={handleNextStep}
               disabled={isInteractionBlocked}
-              aria-label={isPaused ? 'Pauza' : isFinalStep ? 'Potvrdit nový cyklus' : 'Přejít na další fázi'}
-              title={isInteractionBlocked
+              aria-label={tr(isPaused ? 'Pauza' : isFinalStep ? 'Potvrdit nový cyklus' : 'Přejít na další fázi')}
+              title={tr(isInteractionBlocked
                 ? (room.isLocked && isFinalStep ? 'Sál uzamčen' : 'Nejprve pokračujte ve fázi')
-                : `${currentStep?.title || currentStep?.name || 'Status'} → ${isFinalStep ? 'Nový cyklus' : nextStep?.title || nextStep?.name || 'další fáze'}`}
+                : `${currentStep?.title || currentStep?.name || 'Status'} → ${isFinalStep ? 'Nový cyklus' : nextStep?.title || nextStep?.name || 'další fáze'}`)}
             >
               <span className="mrd-orbit-phase-icon" data-phase-icon={mobileCenterKind} aria-hidden="true">
-                {MobileCenterStateIcon ? <MobileCenterStateIcon aria-hidden="true" /> : <>
-                  {mobilePhaseVisual.kind === 'ready' || mobilePhaseVisual.kind === 'preparation'
+                {tr(MobileCenterStateIcon ? <MobileCenterStateIcon aria-hidden="true" /> : <>
+                  {tr(mobilePhaseVisual.kind === 'ready' || mobilePhaseVisual.kind === 'preparation'
                     ? <span className="mrd-orbit-phase-mask mrd-orbit-phase-mask--table" />
                     : mobilePhaseVisual.kind === 'surgery'
                       ? <span className="mrd-orbit-phase-mask mrd-orbit-phase-mask--scalpel" />
-                      : <MobilePhaseIcon aria-hidden="true" />}
-                  {mobilePhaseVisual.kind === 'arrival' && <LogIn className="mrd-orbit-phase-cue" aria-hidden="true" />}
-                  {mobilePhaseVisual.kind === 'departure' && <LogOut className="mrd-orbit-phase-cue" aria-hidden="true" />}
-                </>}
+                      : <MobilePhaseIcon aria-hidden="true" />)}
+                  {tr(mobilePhaseVisual.kind === 'arrival' && <LogIn className="mrd-orbit-phase-cue" aria-hidden="true" />)}
+                  {tr(mobilePhaseVisual.kind === 'departure' && <LogOut className="mrd-orbit-phase-cue" aria-hidden="true" />)}
+                </>)}
               </span>
-              <span className="mrd-orbit-phase-title" aria-live="polite" aria-atomic="true">{mobileCenterTitle}</span>
+              <span className="mrd-orbit-phase-title" aria-live="polite" aria-atomic="true">{tr(mobileCenterTitle)}</span>
             </button>
 
-            <div className="mrd-time-adjustments mrd-orbit-adjustments" role="group" aria-label="Úprava odhadovaného konce">
-              <button type="button" onClick={handleDecreaseTime} disabled={isInteractionBlocked || !estimatedEndTime} aria-label="Zkrátit odhadovaný čas o 15 minut">
+            <div className="mrd-time-adjustments mrd-orbit-adjustments" role="group" aria-label={tr("Úprava odhadovaného konce")}>
+              <button type="button" onClick={handleDecreaseTime} disabled={isInteractionBlocked || !estimatedEndTime} aria-label={tr("Zkrátit odhadovaný čas o 15 minut")}>
                 <Minus aria-hidden="true" />
               </button>
-              <button type="button" onClick={handleIncreaseTime} disabled={isInteractionBlocked} aria-label="Prodloužit odhadovaný čas o 15 minut">
+              <button type="button" onClick={handleIncreaseTime} disabled={isInteractionBlocked} aria-label={tr("Prodloužit odhadovaný čas o 15 minut")}>
                 <Plus aria-hidden="true" />
               </button>
             </div>
           </section>
           </div>
 
-          {(room.isEmergency || room.isLocked) && (
+          {tr((room.isEmergency || room.isLocked) && (
             <div className="mrd-state-flags" role="status">
-              {room.isEmergency && <span data-emergency="true"><AlertTriangle aria-hidden="true" />Stav nouze</span>}
-              {room.isLocked && <span><Lock aria-hidden="true" />Uzamčeno</span>}
+              {tr(room.isEmergency && <span data-emergency="true"><AlertTriangle aria-hidden="true" />{tr("Stav nouze")}</span>)}
+              {tr(room.isLocked && <span><Lock aria-hidden="true" />{tr("Uzamčeno")}</span>)}
             </div>
-          )}
-          {showCleaningWarning && (
-            <p className="mrd-notice" role="alert"><AlertTriangle aria-hidden="true" />Úklid sálu přesahuje {thresholds.cleaningWarningMinutes} minut. Tento krok bude automaticky ukončen.</p>
-          )}
+          ))}
+          {tr(showCleaningWarning && (
+            <p className="mrd-notice" role="alert"><AlertTriangle aria-hidden="true" />{tr("Úklid sálu přesahuje ")}{tr(thresholds.cleaningWarningMinutes)}{tr(" minut. Tento krok bude automaticky ukončen.")}</p>
+          ))}
 
-          <section className="mrd-timing" aria-label="Časy sálu">
+          <section className="mrd-timing" aria-label={tr("Časy sálu")}>
             <div className="mrd-time-card mrd-time-card--elapsed">
-              <p className="mrd-time-label">Uplynulý čas</p>
-              <strong className="mrd-time-value">{elapsedTime}</strong>
-              <span className="sr-only">Aktuální fáze · {liveNowMs - phaseStartTime.getTime() >= 3_600_000 ? 'h : min' : 'min : s'}</span>
+              <p className="mrd-time-label">{tr("Uplynulý čas")}</p>
+              <strong className="mrd-time-value">{tr(elapsedTime)}</strong>
+              <span className="sr-only">{tr("Aktuální fáze · ")}{tr(liveNowMs - phaseStartTime.getTime() >= 3_600_000 ? 'h : min' : 'min : s')}</span>
             </div>
             <div className="mrd-time-card mrd-time-card--estimate">
-              <p className="mrd-time-label">Odhad konce</p>
+              <p className="mrd-time-label">{tr("Odhad konce")}</p>
               <strong className="mrd-time-value">
-                {estimatedEndTime && shouldShowTime
-                  ? estimatedEndTime.toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' })
-                  : '—'}
+                {tr(estimatedEndTime && shouldShowTime
+                  ? estimatedEndTime.toLocaleTimeString(getAppLocale(), { hour: '2-digit', minute: '2-digit' })
+                  : '—')}
               </strong>
             </div>
           </section>
 
-          <section className="mrd-actions" aria-label="Akce sálu">
+          <section className="mrd-actions" aria-label={tr("Akce sálu")}>
             <button
               type="button"
               className={`mrd-action${patientCalledTime ? ' is-active' : ''}`}
               data-action="call"
               disabled={Boolean(patientCalledTime)}
-              aria-label="Volat pacienta"
+              aria-label={tr("Volat pacienta")}
               onClick={async () => {
                 if (!patientCalledTime) {
                   const now = new Date();
@@ -891,14 +891,14 @@ const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, o
               }}
             >
               <Phone aria-hidden="true" />
-              <span>Volat</span>
+              <span>{tr("Volat")}</span>
             </button>
             <button
               type="button"
               className={`mrd-action${patientArrivedTime ? ' is-active' : ''}`}
               data-action="arrival"
               disabled={!patientCalledTime || Boolean(patientArrivedTime)}
-              aria-label="Potvrdit příjezd pacienta"
+              aria-label={tr("Potvrdit příjezd pacienta")}
               onClick={async () => {
                 if (patientCalledTime && !patientArrivedTime) {
                   const now = new Date();
@@ -916,13 +916,13 @@ const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, o
                 }
               }}
             >
-              <BedSingle aria-hidden="true" /><span>Příjezd</span>
+              <BedSingle aria-hidden="true" /><span>{tr("Příjezd")}</span>
             </button>
             <button
               type="button"
               className={`mrd-action${room.isEnhancedHygiene ? ' is-active' : ''}`}
               data-action="hygiene"
-              aria-label={room.isEnhancedHygiene ? 'Vypnout hygienický režim' : 'Zapnout hygienický režim'}
+              aria-label={tr(room.isEnhancedHygiene ? 'Vypnout hygienický režim' : 'Zapnout hygienický režim')}
               aria-pressed={Boolean(room.isEnhancedHygiene)}
               onClick={async () => {
                 const newH = !room.isEnhancedHygiene;
@@ -935,14 +935,14 @@ const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, o
                 });
               }}
             >
-              <span className="mrd-action-hygiene-icon" aria-hidden="true" /><span>Hygiena</span>
+              <span className="mrd-action-hygiene-icon" aria-hidden="true" /><span>{tr("Hygiena")}</span>
             </button>
             <button
               type="button"
               className={`mrd-action${isPaused ? ' is-active' : ''}`}
               data-action="pause"
               disabled={Boolean(room.isLocked && isFinalStep)}
-              aria-label={isPaused ? 'Pokračovat ve fázi' : 'Pozastavit fázi'}
+              aria-label={tr(isPaused ? 'Pokračovat ve fázi' : 'Pozastavit fázi')}
               aria-pressed={isPaused}
               data-tour="pause"
               onClick={async () => {
@@ -960,15 +960,15 @@ const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, o
                 });
               }}
             >
-              {isPaused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
-              <span>Pauza</span>
+              {tr(isPaused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />)}
+              <span>{tr("Pauza")}</span>
             </button>
           </section>
 
           <section className="mrd-staff" aria-labelledby="mrd-staff-title">
             <div className="mrd-section-heading sr-only">
-              <h2 id="mrd-staff-title">Personál</h2>
-              <span aria-label="Počet obsazených rolí">{[room.staff?.doctor?.name, room.staff?.nurse?.name].filter(Boolean).length} / 2</span>
+              <h2 id="mrd-staff-title">{tr("Personál")}</h2>
+              <span aria-label={tr("Počet obsazených rolí")}>{[room.staff?.doctor?.name, room.staff?.nurse?.name].filter(Boolean).length} / 2</span>
             </div>
             <div className="mrd-staff-list">
               {([
@@ -980,10 +980,10 @@ const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, o
                   key={role}
                   className="mrd-staff-row"
                   onClick={() => { setStaffPickerRole(role); setStaffPickerOpen(true); }}
-                  aria-label={`${label}: ${name || fallback}`}
+                  aria-label={t("{0}: {1}", tr(label), tr(name || fallback))}
                 >
                   <img className="mrd-staff-icon" src={role === 'doctor' ? '/images/mobile-orbit-doctor.png' : '/images/mobile-orbit-nurse.png'} alt="" aria-hidden="true" width="48" height="48" />
-                  <span><strong>{label}</strong>{name && <span title={name}>{name}</span>}</span>
+                  <span><strong>{tr(label)}</strong>{tr(name && <span title={tr(name)}>{tr(name)}</span>)}</span>
                 </button>
               ))}
             </div>
@@ -993,42 +993,21 @@ const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, o
       </div>
 
       {/* ========== DESKTOP LAYOUT (hidden on mobile) ========== */}
-      <div className="room-detail-desktop hidden md:block w-full h-full overflow-hidden">
+      <div
+        className="room-detail-desktop hidden md:block w-full h-full overflow-hidden"
+        style={{ '--room-detail-accent': activeColor, '--room-detail-glow-opacity': (room.isEmergency || room.isLocked) ? .45 : .25 } as React.CSSProperties}
+      >
       {/* Status Overlay Effects — emergency / locked rámeček */}
-      {room.isEmergency ? (
+      {tr(room.isEmergency ? (
         <div className="absolute inset-0 z-10 pointer-events-none border-[12px] border-red-500/30" />
       ) : room.isLocked ? (
         <div className="absolute inset-0 z-10 pointer-events-none border-[12px] border-amber-500/20" />
-      ) : null}
+      ) : null)}
 
 
-      {/* Statické CSS pozadí detailu — bez fotografií a síťových požadavků. */}
-      <div className="absolute inset-0 z-0 overflow-hidden">
-        <div className="absolute inset-0 bg-black" />
-        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/50 to-black/80" />
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,_transparent_25%,_rgba(0,0,0,0.9)_100%)]" />
-      </div>
-
-      {/* Prostředí laděné barvou probíhající fáze — obrazovka jako celek
-          nese barvu kroku, ne jen prstenec. Barva pochází z nastavení stavů
-          (workflow_statuses.accent_color), takže si ji nemocnice řídí sama. */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 z-0 transition-colors duration-700"
-        style={{
-          background: `radial-gradient(ellipse 70% 55% at 50% 48%, ${activeColor}1f 0%, ${activeColor}0d 42%, transparent 72%)`,
-        }}
-      />
-
-      {/* Atmospheric Edge Glows - static, color via inline style */}
-      <div 
-        className="absolute -left-10 top-0 bottom-0 w-44 blur-[140px] z-10 opacity-30 transition-colors duration-700"
-        style={{ backgroundColor: activeColor }}
-      />
-      <div 
-        className="absolute -right-10 top-0 bottom-0 w-44 blur-[140px] z-10 opacity-30 transition-colors duration-700"
-        style={{ backgroundColor: activeColor }}
-      />
+      {/* One filter-free paint layer prevents retained blur tiles on iPad/WebKit.
+          Every gradient inherits the same current phase color in one render. */}
+      <div aria-hidden="true" className="room-detail-atmosphere" />
 
       {/* Content wrapper — creates positioning context offset from Sidebar (96px).
           All absolute children centered via left-1/2 / flex justify-center will
@@ -1046,9 +1025,9 @@ const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, o
               exit={{ opacity: 0, y: 10 }}
               className="flex min-w-0 items-end gap-[clamp(0.75rem,2vw,1.5rem)]"
             >
-              <ModulePageHeading
+              <ModulePageHeading showClock={false}
                 icon={Stethoscope}
-                kicker="CHIRURGICKÝ BLOK · OVLÁDÁNÍ SÁLU"
+                kicker={tr("CHIRURGICKÝ BLOK · OVLÁDÁNÍ SÁLU")}
                 title={room.name}
                 className="min-w-0"
                 titleClassName={`max-w-[58vw] truncate ${
@@ -1056,29 +1035,29 @@ const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, o
                 }`}
               />
 
-              {room.isEmergency ? (
+              {tr(room.isEmergency ? (
                 <div className="bg-red-500 text-white px-[clamp(0.75rem,2vw,1.5rem)] py-[clamp(0.25rem,1vw,0.5rem)] rounded-2xl flex items-center gap-[clamp(0.5rem,1.5vw,0.75rem)] shadow-[0_0_30px_rgba(239,68,68,0.5)]">
                   <AlertTriangle className="w-[clamp(1rem,2vw,2rem)] h-[clamp(1rem,2vw,2rem)]" />
-                  <span className="text-[clamp(0.875rem,1.8vw,1.5rem)] font-black uppercase tracking-widest">EMERGENCY</span>
+                  <span className="text-[clamp(0.875rem,1.8vw,1.5rem)] font-black uppercase tracking-widest">{tr("EMERGENCY")}</span>
                 </div>
               ) : room.isLocked ? (
                 <div className="bg-amber-500 text-white px-[clamp(0.75rem,2vw,1.5rem)] py-[clamp(0.25rem,1vw,0.5rem)] rounded-2xl flex items-center gap-[clamp(0.5rem,1.5vw,0.75rem)] shadow-[0_0_30px_rgba(245,158,11,0.2)]">
                   <Lock className="w-[clamp(1rem,1.8vw,1.75rem)] h-[clamp(1rem,1.8vw,1.75rem)]" />
-                  <span className="text-[clamp(0.875rem,1.8vw,1.5rem)] font-black uppercase tracking-widest">SÁL UZAMČEN</span>
+                  <span className="text-[clamp(0.875rem,1.8vw,1.5rem)] font-black uppercase tracking-widest">{tr("SÁL UZAMČEN")}</span>
                 </div>
-              ) : null}
+              ) : null)}
             </motion.div>
           </AnimatePresence>
         </div>
       </header>
 
-      {(acuteContext || acuteContextMessage) && <div className="room-detail-acute-ribbon">
-        {acuteContext ? <AcuteRoomQueueRibbon selectedRequest={acuteContext.selectedRequest}
+      {tr((acuteContext || acuteContextMessage) && <div className="room-detail-acute-ribbon">
+        {tr(acuteContext ? <AcuteRoomQueueRibbon selectedRequest={acuteContext.selectedRequest}
           cycleLink={acuteContext.cycleLink}
           orderWarning={acuteContext.orderWarning}
           followingRequests={acuteContext.followingRequests} rooms={allRooms} onSelectRequest={onSelectAcuteRequest} />
-          : <p className="room-detail-acute-message" role="status">{acuteContextMessage}</p>}
-      </div>}
+          : <p className="room-detail-acute-message" role="status">{tr(acuteContextMessage)}</p>)}
+      </div>)}
 
       {/* Upozornění na krátký interval sedí v pravém sloupci mezi horními
           a spodními ikonami. Dřív viselo přes střed obrazovky a překrývalo
@@ -1105,7 +1084,7 @@ const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, o
         <button 
           ref={acuteDesktopCloseRef}
           onClick={onClose}
-          aria-label="Zavřít detail sálu"
+          aria-label={tr("Zavřít detail sálu")}
           className="flex items-center justify-center rounded-2xl border border-white/10 bg-white/5 p-2 opacity-70 backdrop-blur-md transition-all hover:bg-white/10 hover:opacity-100 focus:outline-none focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-[#FBBF24]/60 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
           style={{ width: 'clamp(3.5rem, min(7.5vw, 14vh), 6rem)', height: 'clamp(3.5rem, min(7.5vw, 14vh), 6rem)' }}
         >
@@ -1115,7 +1094,7 @@ const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, o
         {/* Notification Button */}
         <motion.button 
           onClick={() => setNotificationOverlayOpen(true)}
-          aria-label="Otevřít notifikace"
+          aria-label={tr("Otevřít notifikace")}
           data-tour="notifications"
           className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-white/10 bg-white/5 p-2 opacity-70 backdrop-blur-md transition-all hover:border-orange-500/40 hover:bg-orange-500/20 hover:opacity-100 focus:outline-none focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-[#FBBF24]/60 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
           style={{ width: 'clamp(3.5rem, min(7.5vw, 14vh), 6rem)', height: 'clamp(3.5rem, min(7.5vw, 14vh), 6rem)' }}
@@ -1123,7 +1102,7 @@ const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, o
           whileTap={{ scale: 0.95 }}
         >
           <Bell className="w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6 lg:w-8 lg:h-8 text-white/70" />
-          <span className="hidden sm:block text-[7px] sm:text-[8px] md:text-[9px] lg:text-[10px] font-bold uppercase tracking-wider text-white/70">Notifikace</span>
+          <span className="hidden sm:block text-[7px] sm:text-[8px] md:text-[9px] lg:text-[10px] font-bold uppercase tracking-wider text-white/70">{tr("Notifikace")}</span>
         </motion.button>
       </div>
 
@@ -1139,7 +1118,7 @@ const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, o
         {/* Notifikace „Infekční pacient" — zobrazí se POUZE při zvýšeném
             hygienickém režimu, ve stejném řádku a zarovnání jako personál. */}
         <AnimatePresence>
-          {room.isEnhancedHygiene && (
+          {tr(room.isEnhancedHygiene && (
             <motion.div
               key="hyg-staff-card"
               initial={{ opacity: 0, x: 16, scale: 0.95 }}
@@ -1160,17 +1139,16 @@ const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, o
                 >
                   <Biohazard className="w-5 h-5" style={{ color: '#FB923C', filter: 'drop-shadow(0 0 6px rgba(249,115,22,0.7))' }} strokeWidth={2.2} />
                 </motion.div>
-                <span className="text-sm font-bold" style={{ color: '#FDBA74' }}>Infekční pacient</span>
+                <span className="text-sm font-bold" style={{ color: '#FDBA74' }}>{tr("Infekční pacient")}</span>
                 <span className="relative flex h-2 w-2 ml-0.5">
                   <span className="absolute inline-flex h-full w-full rounded-full opacity-70 animate-ping" style={{ background: '#F97316' }} />
                   <span className="relative inline-flex rounded-full h-2 w-2" style={{ background: '#F97316' }} />
                 </span>
               </div>
               <p className="text-[9px] uppercase tracking-wider text-left" style={{ color: 'rgba(253,186,116,0.7)' }}>
-                Zvýšený hygienický režim
-              </p>
+                {tr("Zvýšený hygienický režim")}</p>
             </motion.div>
-          )}
+          ))}
         </AnimatePresence>
         {/* Doctor Button */}
         <button
@@ -1181,7 +1159,7 @@ const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, o
         >
           <Stethoscope className="h-[clamp(1.25rem,min(2.5vw,5vh),2rem)] w-[clamp(1.25rem,min(2.5vw,5vh),2rem)] text-white/70" strokeWidth={2} />
           <span className={`text-[10px] font-bold uppercase tracking-widest leading-tight text-center line-clamp-2 ${room?.staff?.doctor?.name ? 'text-violet-300' : 'text-white/70'}`}>
-            {room?.staff?.doctor?.name || 'Lékař'}
+            {room?.staff?.doctor?.name || tr('Lékař')}
           </span>
         </button>
         {/* Nurse Button */}
@@ -1193,7 +1171,7 @@ const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, o
         >
           <Syringe className="h-[clamp(1.25rem,min(2.5vw,5vh),2rem)] w-[clamp(1.25rem,min(2.5vw,5vh),2rem)] text-white/70" strokeWidth={2} />
           <span className={`text-[10px] font-bold uppercase tracking-widest leading-tight text-center line-clamp-2 ${room?.staff?.nurse?.name ? 'text-emerald-300' : 'text-white/70'}`}>
-            {room?.staff?.nurse?.name || 'Sestra'}
+            {room?.staff?.nurse?.name || tr('Sestra')}
           </span>
         </button>
       </div>
@@ -1221,7 +1199,7 @@ const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, o
               }
             }}
             disabled={!!patientCalledTime}
-            aria-label="Volat pacienta"
+            aria-label={tr("Volat pacienta")}
             data-tour="patient-call"
             className={`flex flex-col items-center justify-center gap-1 rounded-2xl border backdrop-blur-md transition-all disabled:cursor-not-allowed focus:outline-none focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-[#FBBF24]/60 focus-visible:ring-offset-2 focus-visible:ring-offset-black ${
               patientCalledTime && !patientArrivedTime
@@ -1235,7 +1213,7 @@ const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, o
             whileTap={{ scale: 0.95 }}
           >
             <AnimatePresence mode="wait">
-              {patientCalledTime && !patientArrivedTime ? (
+              {tr(patientCalledTime && !patientArrivedTime ? (
                 <motion.div
                   key="call-timer"
                   initial={{ opacity: 0, scale: 0.8 }}
@@ -1245,7 +1223,7 @@ const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, o
                 >
                   <Phone className="w-2 h-2 sm:w-3 sm:h-3 md:w-4 md:h-4 lg:w-5 lg:h-5 text-green-300" strokeWidth={2} />
                   <span className="text-xs sm:text-sm md:text-base lg:text-lg font-black tracking-tighter font-mono tabular-nums text-green-300 leading-none">
-                    {patientCallElapsedTime}
+                    {tr(patientCallElapsedTime)}
                   </span>
                 </motion.div>
               ) : (
@@ -1257,9 +1235,9 @@ const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, o
                   className="flex flex-col items-center gap-2"
                 >
                   <Phone className={`w-4 h-4 sm:w-4 sm:h-4 md:w-5 md:h-5 lg:w-8 lg:h-8 ${patientArrivedTime ? 'text-white/30' : 'text-white/70'}`} strokeWidth={2} />
-                  <span className={`text-[6px] sm:text-[8px] md:text-[9px] lg:text-[10px] font-bold uppercase tracking-widest ${patientArrivedTime ? 'text-white/30' : 'text-white/70'}`}>Volat</span>
+                  <span className={`text-[6px] sm:text-[8px] md:text-[9px] lg:text-[10px] font-bold uppercase tracking-widest ${patientArrivedTime ? 'text-white/30' : 'text-white/70'}`}>{tr("Volat")}</span>
                 </motion.div>
-              )}
+              ))}
             </AnimatePresence>
           </motion.button>
 
@@ -1288,7 +1266,7 @@ const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, o
               }
             }}
             disabled={!patientCalledTime || !!patientArrivedTime}
-            aria-label="Potvrdit příjezd pacienta"
+            aria-label={tr("Potvrdit příjezd pacienta")}
             data-tour="patient-arrived"
             className={`flex flex-col items-center justify-center gap-2 rounded-2xl border backdrop-blur-md transition-all disabled:cursor-not-allowed focus:outline-none focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-[#FBBF24]/60 focus-visible:ring-offset-2 focus-visible:ring-offset-black ${
               patientArrivedTime
@@ -1302,7 +1280,7 @@ const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, o
             whileTap={{ scale: 0.95 }}
           >
             <UserCheck className={`w-4 h-4 sm:w-4 sm:h-4 md:w-5 md:h-5 lg:w-8 lg:h-8 ${patientArrivedTime ? 'text-blue-300' : patientCalledTime ? 'text-blue-300' : 'text-white/70'}`} strokeWidth={2} />
-            <span className={`text-[6px] sm:text-[8px] md:text-[9px] lg:text-[10px] font-bold uppercase tracking-widest ${patientArrivedTime ? 'text-blue-300' : patientCalledTime ? 'text-blue-300' : 'text-white/70'}`}>Příjezd</span>
+            <span className={`text-[6px] sm:text-[8px] md:text-[9px] lg:text-[10px] font-bold uppercase tracking-widest ${patientArrivedTime ? 'text-blue-300' : patientCalledTime ? 'text-blue-300' : 'text-white/70'}`}>{tr("Příjezd")}</span>
           </motion.button>
         </div>
 
@@ -1320,7 +1298,7 @@ const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, o
                 step_name: currentStep.title,
               });
             }}
-            aria-label={room.isEnhancedHygiene ? 'Vypnout hygienický režim' : 'Zapnout hygienický režim'}
+            aria-label={tr(room.isEnhancedHygiene ? 'Vypnout hygienický režim' : 'Zapnout hygienický režim')}
             aria-pressed={room.isEnhancedHygiene}
             data-tour="hygiene"
             className={`flex flex-col items-center justify-center gap-2 rounded-2xl border backdrop-blur-md transition-all focus:outline-none focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-[#FBBF24]/60 focus-visible:ring-offset-2 focus-visible:ring-offset-black ${
@@ -1334,12 +1312,11 @@ const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, o
           >
             <ShieldAlert className={`w-4 h-4 sm:w-4 sm:h-4 md:w-5 md:h-5 lg:w-8 lg:h-8 ${room.isEnhancedHygiene ? 'text-orange-300' : 'text-white/70'}`} strokeWidth={2} />
             <span className={`text-[5px] sm:text-[6px] md:text-[7px] lg:text-[10px] font-bold uppercase tracking-wider text-center leading-tight ${room.isEnhancedHygiene ? 'text-orange-300' : 'text-white/70'}`}>
-              Hygienický<br />režim
-            </span>
+              {tr("Hygienický")}<br />{tr("režim")}</span>
           </motion.button>
 
           {/* Pause Button */}
-          {!(room.isLocked && isFinalStep) && (
+          {tr(!(room.isLocked && isFinalStep) && (
             <motion.button
               onClick={async () => {
                 const newPaused = !isPaused;
@@ -1355,7 +1332,7 @@ const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, o
                   step_name: currentStep.title,
                 });
               }}
-              aria-label={isPaused ? 'Pokračovat ve fázi' : 'Pozastavit fázi'}
+              aria-label={tr(isPaused ? 'Pokračovat ve fázi' : 'Pozastavit fázi')}
               aria-pressed={isPaused}
               data-tour="pause"
               className={`flex flex-col items-center justify-center gap-2 rounded-2xl border backdrop-blur-md transition-all focus:outline-none focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-[#FBBF24]/60 focus-visible:ring-offset-2 focus-visible:ring-offset-black ${
@@ -1367,14 +1344,14 @@ const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, o
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
             >
-              {isPaused ? (
+              {tr(isPaused ? (
                 <Play className={`w-4 h-4 sm:w-4 sm:h-4 md:w-5 md:h-5 lg:w-8 lg:h-8 text-cyan-300`} strokeWidth={2} />
               ) : (
                 <Pause className={`w-4 h-4 sm:w-4 sm:h-4 md:w-5 md:h-5 lg:w-8 lg:h-8 text-white/70`} strokeWidth={2} />
-              )}
-                <span className={`text-[6px] sm:text-[8px] md:text-[9px] lg:text-[10px] font-bold uppercase tracking-widest ${isPaused ? 'text-cyan-300' : 'text-white/70'}`}>{isPaused ? 'Pokračovat' : 'Pauza'}</span>
+              ))}
+                <span className={`text-[6px] sm:text-[8px] md:text-[9px] lg:text-[10px] font-bold uppercase tracking-widest ${isPaused ? 'text-cyan-300' : 'text-white/70'}`}>{tr(isPaused ? 'Pokračovat' : 'Pauza')}</span>
             </motion.button>
-          )}
+          ))}
         </div>
       </div>
 
@@ -1395,7 +1372,7 @@ const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, o
           style={{ gap: 'clamp(0.25rem, min(4vw, 4vh), 9rem)' }}
         >
           {/* Previous Step - Left Circle (smaller) */}
-          {(() => {
+          {tr((() => {
 const prevStepIdx = currentStepIndex === 0 ? validStepCount - 1 : currentStepIndex - 1;
 const prevStep = activeDbStatuses.length > 0 
   ? activeDbStatuses[Math.min(prevStepIdx, activeDbStatuses.length - 1)]
@@ -1408,13 +1385,7 @@ const prevStep = activeDbStatuses.length > 0
                 className="room-detail-circle-side relative flex items-center justify-center shrink-0"
                 style={{ width: 'clamp(90px, min(16vw, 28vh), 280px)', height: 'clamp(90px, min(16vw, 28vh), 280px)' }}
               >
-                {/* Gradient Glow - transparent from center */}
-                <div 
-                  className="absolute inset-0 rounded-full blur-[60px] transition-colors duration-700"
-                  style={{
-                    background: `radial-gradient(circle at center, ${activeColor}00 0%, ${activeColor}1a 100%)`
-                  }}
-                />
+                <div aria-hidden="true" className="room-detail-side-glow" />
                 
                 {/* Ring */}
                 <div 
@@ -1425,15 +1396,14 @@ const prevStep = activeDbStatuses.length > 0
                 {/* Inner content */}
                 <div className="room-detail-circle-side-content relative z-10 text-center px-4">
                   <p className="text-[5px] sm:text-[7px] md:text-[8px] lg:text-[9px] font-medium tracking-[0.24em] uppercase text-white/35 mb-1 sm:mb-2 md:mb-3 lg:mb-4">
-                    DOKONČENÁ FÁZE
-                  </p>
+                    {tr("DOKONČENÁ FÁZE")}</p>
                   <h3 className="text-[clamp(0.875rem,min(2.4vw,4vh),1.875rem)] font-normal leading-tight tracking-[-0.01em] text-white/85">
-                    {renderPhaseTitle(prevStep.title)}
+                    {tr(renderPhaseTitle(prevStep.title))}
                   </h3>
                 </div>
               </motion.div>
             );
-          })()}
+          })())}
 
           {/* Current Step - Center Circle (large, interactive) */}
           <motion.button
@@ -1449,20 +1419,7 @@ const prevStep = activeDbStatuses.length > 0
             style={{ width: 'clamp(180px, min(30vw, 58vh), 500px)', height: 'clamp(180px, min(30vw, 58vh), 500px)' }}
             whileTap={isInteractionBlocked ? {} : { scale: 0.96 }}
           >
-            {/* Primary Background Glow - subtle */}
-            <div 
-              className="absolute inset-0 rounded-full blur-[100px] transition-colors duration-700"
-              style={{ 
-                backgroundColor: activeColor,
-                opacity: (room.isEmergency || room.isLocked) ? 0.45 : 0.25,
-              }}
-            />
-
-            {/* Inner Glow Core - subtle */}
-            <div 
-              className="absolute inset-10 rounded-full blur-[80px] opacity-20 transition-colors duration-500"
-              style={{ backgroundColor: activeColor }}
-            />
+            <div aria-hidden="true" className="room-detail-center-glow" />
 
             {/* Animated Ring */}
             <svg className="absolute inset-0 w-full h-full -rotate-90 scale-[1.0]" viewBox="0 0 500 500" preserveAspectRatio="xMidYMid meet">
@@ -1475,7 +1432,6 @@ const prevStep = activeDbStatuses.length > 0
                 initial={{ strokeDashoffset: 1447 }}
                 animate={{ strokeDashoffset: 0 }}
                 transition={{ duration: 1.5, ease: [0.22, 1, 0.36, 1] }}
-                style={{ filter: `drop-shadow(0 0 15px ${activeColor}88)` }}
                 className="opacity-80"
               />
             </svg>
@@ -1497,20 +1453,20 @@ const prevStep = activeDbStatuses.length > 0
 
             {/* Enhanced Hygiene subtle indicator */}
             <AnimatePresence>
-              {room.isEnhancedHygiene && (
+              {tr(room.isEnhancedHygiene && (
                 <div
                   className="absolute inset-0 pointer-events-none rounded-full"
                   style={{
                     background: 'radial-gradient(circle at center, transparent 40%, rgba(16, 185, 129, 0.04) 50%, rgba(16, 185, 129, 0.02) 65%, transparent 75%)',
                   }}
                 />
-              )}
+              ))}
             </AnimatePresence>
 
             {/* Center Content */}
             <div className="room-detail-circle-content pointer-events-none relative z-20 px-[clamp(1rem,3vw,2rem)] text-center">
               <AnimatePresence mode="wait">
-                {showCleaningWarning ? (
+                {tr(showCleaningWarning ? (
                   <motion.div
                     key="cleaning-warning"
                     initial={{ opacity: 0, scale: 0.85 }}
@@ -1520,8 +1476,7 @@ const prevStep = activeDbStatuses.length > 0
                     className="flex flex-col items-center text-center gap-[clamp(0.5rem,3.5cqw,1.5rem)] px-4"
                   >
                     <p className="text-[clamp(9px,2.3cqw,10px)] font-semibold tracking-[0.3em] uppercase text-white/30">
-                      Upozornění
-                    </p>
+                      {tr("Upozornění")}</p>
                     <motion.div
                       animate={{ scale: [1, 1.12, 1] }}
                       transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut' }}
@@ -1536,11 +1491,9 @@ const prevStep = activeDbStatuses.length > 0
                       transition={{ delay: 0.1 }}
                       className="text-[clamp(1rem,8.5cqw,3rem)] font-bold tracking-tight leading-tight text-center text-white"
                     >
-                      Úklid sálu<br />přesahuje<br />{thresholds.cleaningWarningMinutes} minut
-                    </motion.h2>
+                      {tr("Úklid sálu")}<br />{tr("přesahuje")}<br />{tr(thresholds.cleaningWarningMinutes)}{tr(" minut")}</motion.h2>
                     <p className="room-detail-circle-note text-[clamp(0.75rem,3.6cqw,1.125rem)] text-white/60 leading-snug max-w-[62cqw] text-center">
-                      Tento krok bude automaticky ukončen.
-                    </p>
+                      {tr("Tento krok bude automaticky ukončen.")}</p>
                   </motion.div>
                 ) : room.isLocked && isFinalStep ? (
                   <motion.div
@@ -1552,8 +1505,7 @@ const prevStep = activeDbStatuses.length > 0
                   >
                     <Lock className="text-white mb-[clamp(0.5rem,1.5vw,1rem)]" style={{ width: 'clamp(2.5rem,4vw,5rem)', height: 'clamp(2.5rem,4vw,5rem)' }} />
                     <h2 className="text-[clamp(1.5rem,4vw,3rem)] font-black tracking-tighter text-white uppercase">
-                      UZAMČENO
-                    </h2>
+                      {tr("UZAMČENO")}</h2>
                   </motion.div>
                 ) : showEndTime && estimatedEndTime && shouldShowTime ? (
                   <motion.div
@@ -1563,7 +1515,7 @@ const prevStep = activeDbStatuses.length > 0
                     exit={{ opacity: 0, scale: 0.8 }}
                   >
                     <h2 className="text-[clamp(2rem,6vw,4.5rem)] font-black tracking-tighter text-white font-mono">
-                      {estimatedEndTime.toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' })}
+                      {tr(estimatedEndTime.toLocaleTimeString(getAppLocale(), { hour: '2-digit', minute: '2-digit' }))}
                     </h2>
                   </motion.div>
                 ) : showPatientCalledText ? (
@@ -1576,8 +1528,7 @@ const prevStep = activeDbStatuses.length > 0
                     className="flex flex-col items-center gap-[clamp(0.75rem,2vw,1.5rem)]"
                   >
                     <p className="text-[clamp(8px,0.8vw,10px)] font-semibold tracking-[0.3em] uppercase text-white/30">
-                      SPECIÁLNÍ STAV
-                    </p>
+                      {tr("SPECIÁLNÍ STAV")}</p>
                     {/* Animované sluchátko */}
                     <motion.div
                       animate={{ rotate: [0, -15, 15, -15, 15, 0], scale: [1, 1.1, 1.1, 1.1, 1.1, 1] }}
@@ -1592,8 +1543,7 @@ const prevStep = activeDbStatuses.length > 0
                       transition={{ delay: 0.1 }}
                       className="text-[clamp(1.5rem,4vw,3rem)] font-bold tracking-tight leading-tight text-center text-white"
                     >
-                      Volání<br/>pacienta
-                    </motion.h2>
+                      {tr("Volání")}<br/>{tr("pacienta")}</motion.h2>
                   </motion.div>
                 ) : showPatientArrivedText ? (
                   <motion.div
@@ -1605,8 +1555,7 @@ const prevStep = activeDbStatuses.length > 0
                     className="flex flex-col items-center gap-[clamp(0.75rem,2vw,1.5rem)]"
                   >
                     <p className="text-[clamp(8px,0.8vw,10px)] font-black tracking-[0.2em] uppercase text-white/25">
-                      SPECIÁLNÍ STAV
-                    </p>
+                      {tr("SPECIÁLNÍ STAV")}</p>
                     {/* Animovaná postel s pojezdem */}
                     <motion.div
                       animate={{ x: [0, 14, 0] }}
@@ -1621,8 +1570,7 @@ const prevStep = activeDbStatuses.length > 0
                       transition={{ delay: 0.1 }}
                       className="text-[clamp(1.5rem,4vw,3rem)] font-bold tracking-tight leading-tight text-center text-white"
                     >
-                      Příjezd<br/>pacienta
-                    </motion.h2>
+                      {tr("Příjezd")}<br/>{tr("pacienta")}</motion.h2>
                   </motion.div>
                 ) : isPaused ? (
                   <motion.div
@@ -1632,8 +1580,7 @@ const prevStep = activeDbStatuses.length > 0
                     exit={{ opacity: 0, scale: 0.8 }}
                   >
                     <h2 className="text-[clamp(2rem,6vw,4.5rem)] font-black tracking-tighter text-white uppercase">
-                      PAUZA
-                    </h2>
+                      {tr("PAUZA")}</h2>
                   </motion.div>
                 ) : (
                   <motion.div
@@ -1646,8 +1593,7 @@ const prevStep = activeDbStatuses.length > 0
                       className="text-[clamp(8px,0.8vw,10px)] font-medium tracking-[0.24em] mb-[clamp(0.75rem,2vw,1.5rem)] uppercase transition-colors duration-500"
                       style={{ color: `${activeColor}b3` }}
                     >
-                      PROBÍHAJÍCÍ FÁZE
-                    </p>
+                      {tr("PROBÍHAJÍCÍ FÁZE")}</p>
                     
                     <motion.h2
                       key={currentStep.title}
@@ -1657,12 +1603,12 @@ const prevStep = activeDbStatuses.length > 0
                         room.isEmergency ? 'text-red-400' : 'text-white'
                       }`}
                     >
-                      {renderPhaseTitle(currentStep.title)}
+                      {tr(renderPhaseTitle(currentStep.title))}
                     </motion.h2>
 
 
                   </motion.div>
-                )}
+                ))}
               </AnimatePresence>
             </div>
           </motion.button>
@@ -1676,14 +1622,8 @@ const prevStep = activeDbStatuses.length > 0
             className="room-detail-circle-side relative flex items-center justify-center cursor-pointer shrink-0"
             style={{ width: 'clamp(90px, min(16vw, 28vh), 280px)', height: 'clamp(90px, min(16vw, 28vh), 280px)' }}
           >
-            {/* Glow - gradient transparent from center */}
-            <div 
-              className="absolute inset-0 rounded-full blur-[60px] transition-colors duration-700"
-              style={{
-                background: `radial-gradient(circle at center, ${activeColor}00 0%, ${activeColor}1a 100%)`
-              }}
-            />
-            
+            <div aria-hidden="true" className="room-detail-side-glow" />
+
             {/* Ring */}
             <div 
               className="absolute inset-0 rounded-full border transition-colors duration-500"
@@ -1693,17 +1633,17 @@ const prevStep = activeDbStatuses.length > 0
             {/* Inner content */}
             <div className="room-detail-circle-side-content relative z-10 text-center px-4">
               <p className="text-[5px] sm:text-[7px] md:text-[8px] lg:text-[9px] font-medium tracking-[0.24em] uppercase text-white/35 mb-1 sm:mb-2 md:mb-3 lg:mb-4">
-                {isFinalStep ? 'NOVÝ CYKLUS' : 'NÁSLEDUJÍCÍ FÁZE'}
+                {tr(isFinalStep ? 'NOVÝ CYKLUS' : 'NÁSLEDUJÍCÍ FÁZE')}
               </p>
               <h3 className="text-[clamp(0.875rem,min(2.4vw,4vh),1.875rem)] font-normal leading-tight tracking-[-0.01em] text-white/85">
-                {renderPhaseTitle(nextStep.title)}
+                {tr(renderPhaseTitle(nextStep.title))}
               </h3>
             </div>
           </motion.div>
         </div>
         
         {/* Time adjustment buttons - positioned below center circle, responsive to circle size */}
-        {!isInteractionBlocked && (
+        {tr(!isInteractionBlocked && (
           <div
             className="room-detail-time-controls pointer-events-none absolute inset-x-0 z-50 flex justify-center px-2 pr-[clamp(9rem,19vw,15rem)] sm:px-4 sm:pr-[clamp(9rem,19vw,15rem)]"
             style={{
@@ -1726,7 +1666,7 @@ const prevStep = activeDbStatuses.length > 0
                 width: 'clamp(4rem, min(7vw, 12vh), 7rem)',
                 height: 'clamp(4rem, min(7vw, 12vh), 7rem)',
               }}
-              aria-label="Zkrátit odhadovaný čas"
+              aria-label={tr("Zkrátit odhadovaný čas")}
               data-tour="time-minus"
             >
               <Minus className="room-detail-time-control-icon w-8 h-8 sm:w-10 sm:h-10 md:w-14 md:h-14 lg:w-20 lg:h-20 text-white" strokeWidth={2} />
@@ -1742,14 +1682,14 @@ const prevStep = activeDbStatuses.length > 0
                 width: 'clamp(4rem, min(7vw, 12vh), 7rem)',
                 height: 'clamp(4rem, min(7vw, 12vh), 7rem)',
               }}
-              aria-label="Prodloužit odhadovaný čas"
+              aria-label={tr("Prodloužit odhadovaný čas")}
               data-tour="time-plus"
             >
               <Plus className="room-detail-time-control-icon w-8 h-8 sm:w-10 sm:h-10 md:w-14 md:h-14 lg:w-20 lg:h-20 text-white" strokeWidth={2} />
             </button>
             </div>
           </div>
-        )}
+        ))}
       </main>
 
       {/* Bottom Center - Phase Duration & Navigation */}
@@ -1762,7 +1702,7 @@ const prevStep = activeDbStatuses.length > 0
             Aktivní úsek svítí barvou fáze, ostatní zůstávají tlumené — obsluha
             tak na jeden pohled vidí, kde v cyklu je. */}
         <div className="flex items-start gap-[clamp(0.5rem,1.4vw,1.25rem)]">
-        {activeDbStatuses.map((status, index) => {
+        {tr(activeDbStatuses.map((status, index) => {
           const activeIndex = Math.min(currentStepIndex, activeDbStatuses.length - 1);
           const isCurrent = index === activeIndex;
           return (
@@ -1779,11 +1719,11 @@ const prevStep = activeDbStatuses.length > 0
                 className="room-detail-phase-label whitespace-nowrap text-[clamp(7px,0.62vw,9px)] font-medium uppercase tracking-[0.18em] transition-colors duration-500"
                 style={{ color: isCurrent ? 'rgba(255,255,255,0.92)' : 'rgba(255,255,255,0.28)' }}
               >
-                {status.name}
+                {tr(status.name)}
               </span>
             </div>
           );
-        })}
+        }))}
         </div>
       </div>
       </div>{/* end content-safe wrapper */}
@@ -1818,7 +1758,7 @@ const prevStep = activeDbStatuses.length > 0
         currentStaffId={staffPickerRole === 'doctor' ? room?.staff?.doctor?.id : room?.staff?.nurse?.id}
         currentStaffName={staffPickerRole === 'doctor' ? room?.staff?.doctor?.name : room?.staff?.nurse?.name}
         filterRole={staffPickerRole === 'doctor' ? 'DOCTOR' : 'NURSE'}
-        title={staffPickerRole === 'doctor' ? 'Lékař — výběr a správa' : 'Sestra — výběr a správa'}
+        title={tr(staffPickerRole === 'doctor' ? 'Lékař — výběr a správa' : 'Sestra — výběr a správa')}
         allRooms={allRooms}
         currentRoomId={room.id}
       />
@@ -1826,6 +1766,7 @@ const prevStep = activeDbStatuses.length > 0
       {/* Notification Overlay */}
       <NotificationOverlay
         isOpen={notificationOverlayOpen}
+        enhancedHygiene={room.isEnhancedHygiene}
         onClose={() => setNotificationOverlayOpen(false)}
         onSendNotification={async (type, customReason) => {
           // V nápovědě se notifikace neodesílá; jen se počká, aby uživatel

@@ -1,0 +1,133 @@
+/* Desktop Cards composition. Clinical detail and the mobile room overview
+   retain their own presentation and interactions. */
+.ios-room-card { display: none; }
+.dashboard-ios-footer__row { display: flex; align-items: center; justify-content: center; gap: clamp(12px, 2vw, 28px); width: 100%; }
+@media (max-width: 767px) {
+  .dashboard-ios-footer { display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 24px; color: var(--m-text, #aabbd5); }
+  .dashboard-ios-footer__row { gap: 8px; }
+  .dashboard-ios-footer .dashboard-ios-brand { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: clamp(16px, 4.5vw, 21px); font-weight: 500; line-height: 1; letter-spacing: -.055em; white-space: nowrap; }
+  .dashboard-ios-footer .dashboard-ios-brand > span > span { font-weight: 300; opacity: .75; }
+  .dashboard-ios-footer .dashboard-ios-brand__mark { display: block; flex: none; width: 22px; height: 22px; overflow: hidden; }
+  .dashboard-ios-footer .dashboard-ios-brand__mark img { display: block; width: 22px; max-width: none; height: auto; }
+  .dashboard-ios-footer > p { max-width: 100%; margin: 0; text-align: center; font-size: 8px; line-height: 1.5; opacity: .65; }
+}
+@media (min-width: 768px) {
+  .dashboard-ios-cards-screen { overflow: hidden; }
+  .dashboard-ios-cards-screen > .app-module-content {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+  }
+  .dashboard-ios-cards-screen .dashboard-card-content {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    flex: 1 1 0;
+    min-height: 0;
+    padding-bottom: 0;
+  }
+  .dashboard-ios-brand { display: flex; align-items: center; gap: 16px; font-size: 24px; font-weight: 500; line-height: 1; letter-spacing: -.055em; white-space: nowrap; }
+  .dashboard-ios-brand > span > span { font-weight: 300; color: #c2cee5; }
+  .dashboard-ios-brand__mark { display: block; width: 28px; height: 28px; overflow: hidden; }
+  .dashboard-ios-brand__mark img { display: block; width: 28px; max-width: none; height: auto; }
+  .dashboard-ios-cards-screen .dashboard-ios-footer { color: rgba(189,206,235,.42); text-align: center; font-size: 10px; font-weight: 400; letter-spacing: .015em; }
+  .dashboard-ios-footer { position: static; display: flex; flex: none; flex-direction: column; align-items: center; gap: clamp(8px, 1.3dvh, 14px); margin-top: auto; padding-top: clamp(12px, 2.5dvh, 32px); }
+  .dashboard-ios-footer .dashboard-ios-brand { color: #f0f4ff; }
+  .dashboard-ios-footer p { margin: 0; }
+  .ios-room-card--locked .ios-room-card__progress, .ios-room-card--emergency .ios-room-card__progress { visibility: hidden; }
+  .dashboard-ios-cards-screen .dashboard-cards-layout .dashboard-ios-grid {
+    display: grid;
+    grid-template-columns: repeat(var(--dashboard-columns, 1), minmax(0, 1fr));
+    grid-auto-rows: var(--dashboard-card-height, auto);
+    gap: var(--dashboard-grid-gap, 16px);
+    width: 100%;
+    max-width: min(100%, var(--dashboard-grid-width, 100%));
+    margin: 0 auto;
+    flex: none;
+  }
+  .ios-room-card {
+    --ios-card-circle-size: 16cqw;
+    container-type: inline-size;
+    display: block;
+    position: relative;
+    min-width: 0;
+    width: 100%;
+    height: auto;
+    align-self: start;
+    aspect-ratio: 1.25;
+    cursor: pointer;
+    outline: none;
+  }
+  .ios-room-card:focus-visible { outline: 2px solid #d9e6ff; outline-offset: 3px; border-radius: 13.8cqw; }
+  .ios-room-card__outline { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+  .ios-room-card__outline path { fill: rgba(148,174,223,.025); stroke: rgba(187,207,244,.16); stroke-width: 1; }
+  .ios-room-card:hover .ios-room-card__outline path { stroke: rgba(210,225,255,.35); }
+  .ios-room-card--emergency .ios-room-card__outline path { fill: rgba(211,60,96,.22); stroke: rgba(244,138,163,.42); }
+  .ios-room-card--locked .ios-room-card__outline path { fill: rgba(245,154,69,.12); stroke: rgba(255,185,113,.55); }
+  .ios-room-card__team { position: absolute; left: 5%; top: 6%; width: 57%; display: flex; align-items: center; gap: 3.5cqw; }
+  .ios-room-card__efficiency,
+  .ios-room-card__cycle { box-sizing: border-box; flex: none; width: var(--ios-card-circle-size); height: var(--ios-card-circle-size); border-radius: 50%; }
+  .ios-room-card__efficiency { display: grid; place-items: center; border: 1px solid rgba(205,222,255,.15); background: rgba(192,209,244,.12); color: #dce6fc; font-size: 3.8cqw; font-weight: 500; }
+  .ios-room-card__status-circles { display: flex; flex: none; align-items: center; gap: 1.2cqw; }
+  .ios-room-card__status-extra { display: grid; gap: 1cqw; }
+  .ios-room-card__status-extra > .ios-room-card__efficiency { width: calc((var(--ios-card-circle-size) - 1cqw) / 2); height: calc((var(--ios-card-circle-size) - 1cqw) / 2); }
+  .ios-room-card__efficiency[data-room-signal] { color: #fff; border-color: transparent; }
+  .ios-room-card__efficiency[data-room-signal='calling'] { background: #13885d; }
+  .ios-room-card__efficiency[data-room-signal='arrived'] { background: #2472d4; }
+  .ios-room-card__efficiency[data-room-signal='hygiene'] { background: #c24e08; }
+  .ios-room-card__efficiency[data-room-signal='notice'] { background: #c62942; }
+  .ios-room-card__efficiency > svg { width: 46%; height: 46%; stroke-width: 1.8; }
+  .ios-room-card__status-extra > .ios-room-card__efficiency > svg { width: 66%; height: 66%; }
+  .ios-room-card__people { display: flex; flex-direction: column; gap: .8cqw; min-width: 0; line-height: 1.15; }
+  .ios-room-card__people > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 3.8cqw; font-weight: 400; }
+  .ios-room-card__people small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 3cqw; color: #899cbd; }
+  .ios-room-card__action { position: absolute; top: 0; width: 16%; aspect-ratio: 1; display: grid; place-items: center; border: 1px solid rgba(198,216,250,.13); border-radius: 50%; background: rgba(157,183,229,.06); color: #b2c2dd; z-index: 2; }
+  .ios-room-card__action svg { width: 30%; height: 30%; stroke-width: 1.5; }
+  .ios-room-card__emergency { right: 18.5%; }
+  .ios-room-card__lock { right: 0; }
+  .ios-room-card__action:hover { background: rgba(195,215,255,.14); }
+  .ios-room-card__action:focus-visible { outline: 2px solid #d9e6ff; outline-offset: 3px; }
+  .ios-room-card__emergency[aria-pressed='true'] { background: #ff0018; border-color: #ffb1bc; color: white; box-shadow: 0 0 20px rgba(255,0,24,.45); }
+  .ios-room-card--locked .ios-room-card__lock[aria-pressed='true'] { background: rgba(245,154,69,.35); border-color: rgba(255,203,148,.8); color: white; box-shadow: 0 0 3.2cqw rgba(245,154,69,.24); }
+  .ios-room-card__identity { position: absolute; left: 5%; right: 4%; top: 37%; display: flex; align-items: center; gap: 4cqw; min-width: 0; }
+  .ios-room-card__cycle { position: relative; display: grid; place-items: center; border: 1px solid rgba(190,211,248,.13); background: rgba(163,187,230,.035); font-size: 4.6cqw; color: #e9effe; }
+  .ios-room-card__cycle > svg:first-child { position: absolute; inset: -1px; width: calc(100% + 2px); height: calc(100% + 2px); transform: rotate(-90deg); overflow: visible; }
+  .ios-room-card__cycle circle.ios-room-card__progress { fill: none; stroke: var(--ios-phase); stroke-width: 3; stroke-linecap: round; }
+  .ios-room-card__cycle > svg:not(:first-child) { width: 4.8cqw; height: 4.8cqw; }
+  .ios-room-card--emergency .ios-room-card__cycle { background: rgba(244,110,142,.13); border-radius: 50%; color: #f5a4b8; }
+  .ios-room-card--locked .ios-room-card__cycle { background: rgba(245,154,69,.2); border-color: rgba(255,185,113,.5); color: #fff; border-radius: 50%; }
+  .ios-room-card--locked .ios-room-card__cycle > svg:not(:first-child) { width: 7cqw; height: 7cqw; }
+  .ios-room-card__name { display: flex; flex-direction: column; min-width: 0; gap: 1.07cqw; }
+  .ios-room-card__name strong { color: #f2f5ff; font-size: 5.7cqw; font-weight: 400; line-height: 1.15; letter-spacing: -.025em; overflow-wrap: anywhere; }
+  .ios-room-card__name small { font-size: 2.9cqw; font-weight: 400; line-height: 1.2; color: #8294b5; text-transform: uppercase; }
+  .ios-room-card--emergency .ios-room-card__name small, .ios-room-card--locked .ios-room-card__name small { letter-spacing: .22em; color: #c2bfd5; font-weight: 600; }
+  .ios-room-card--locked .ios-room-card__name small { color: #ffd3aa; }
+  .ios-room-card__schedule { position: absolute; left: 5%; right: 5%; bottom: 6%; height: 26%; display: flex; flex-direction: column; align-items: stretch; gap: 1.33cqw; }
+  .ios-room-card__schedule > span { text-align: center; font-size: 2.91cqw; color: #8294b5; letter-spacing: .03em; }
+  .ios-room-card__schedule > div { display: flex; align-items: center; flex: 1; min-height: 0; border-radius: 99px; border: 1px solid rgba(184,206,241,.12); background: rgba(192,209,242,.035); }
+  /* Keep the classic compact-density rules out of this proportional design. */
+  .dashboard-ios-cards-screen .dashboard-ios-grid .ios-room-card__schedule .dashboard-specialty-slot { padding: 1.87cqw; gap: 1.07cqw; background: none; text-align: center; }
+  .ios-room-card__schedule .dashboard-specialty-period { display: none; }
+  .dashboard-ios-cards-screen .dashboard-ios-grid .ios-room-card__schedule .dashboard-specialty-name { font-size: 3.4cqw; font-weight: 400; color: #e1e8f6; line-height: 1.2; }
+  .dashboard-ios-cards-screen .dashboard-ios-grid .ios-room-card__schedule .dashboard-specialty-slot:last-child .dashboard-specialty-name { color: #a5b4ce; }
+  .ios-room-card__schedule i { width: 1px; height: 3.73cqw; background: rgba(195,213,245,.13); flex: none; }
+  .ios-room-card:has(.ios-room-card__acute) .ios-room-card__identity { top: 32%; }
+  .ios-room-card__acute { position: absolute; left: 7%; right: 7%; bottom: calc(32% + 1.07cqw); font-size: 2.67cqw; }
+  .ios-room-card__acute [data-acute-dashboard-badge] { gap: .8cqw; padding: 1.6cqw 2.4cqw; border-radius: 2.13cqw; font-size: 2.93cqw; }
+  .ios-room-card__acute [data-acute-dashboard-badge] > span { gap: 1.6cqw; }
+  .ios-room-card__acute [data-acute-dashboard-badge] > span:first-child,
+  .ios-room-card__acute [data-acute-dashboard-badge] > span:last-child > span:last-child { font-size: 2.67cqw; }
+  .ios-room-card__acute [data-acute-dashboard-badge] i { width: 1.6cqw; height: 1.6cqw; }
+}
+@media (min-width: 768px) and (max-width: 1690px) {
+  .dashboard-ios-brand { font-size: 21px; gap: 10px; }
+}
+
+@media (min-width: 768px) {
+  .ios-room-card--paused .ios-room-card__outline path { stroke: rgba(147,197,253,.55); }
+  .ios-room-card--paused .ios-room-card__progress { visibility: hidden; }
+  .ios-room-card--paused .ios-room-card__cycle { background: rgba(59,130,246,.2); border-color: rgba(147,197,253,.5); color: #fff; }
+  .ios-room-card--paused .ios-room-card__cycle > svg:not(:first-child) { width: 7cqw; height: 7cqw; }
+  .ios-room-card--paused .ios-room-card__name small { letter-spacing: .22em; color: #bfdbfe; font-weight: 600; }
+}

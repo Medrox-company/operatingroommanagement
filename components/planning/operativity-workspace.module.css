@@ -55,6 +55,11 @@
 .loading { display: flex; gap: 12px; align-items: center; justify-content: center; min-height: 360px; color: var(--or-ink-2); }
 .error { border: 1px solid var(--or-bad); border-radius: 12px; padding: 16px; margin: 12px 0; color: var(--or-ink); }
 .frame { display: block; width: 100%; min-height: 240px; border: 0; border-radius: 0; box-shadow: none; background: transparent; overflow: hidden; scroll-margin-top: 110px; }
+.frameStage { width: 100%; min-width: 0; }
+.fullscreenStage, .fullscreenStage:popover-open, .fullscreenStage:fullscreen { position: fixed; inset: 0; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; overflow: hidden; z-index: 2147483000; background: var(--or-bg); color: var(--or-ink); }
+.fullscreenStage::backdrop { background: var(--or-bg); }
+.exitFullscreen { position: absolute; bottom: 14px; right: 14px; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--or-line-2); border-radius: 50%; background: var(--or-surface); color: var(--or-ink); cursor: pointer; }
+.exitFullscreen:focus-visible { outline: 2px solid var(--or-accent); outline-offset: 2px; }
 :global(html[data-operativity-design='light']) .frame { color-scheme: light !important; }
 :global(html[data-operativity-design='dark']) .frame { color-scheme: dark !important; }
 @media (max-width: 767px) { .tabs { width: 100%; } .tabs button { flex: 1; } .toolbar { gap: 6px; } .toolbar button { flex: 1 1 140px; justify-content: center; } .sections button, .groups button { padding-inline: 10px; } }
@@ -77,3 +82,164 @@
 .morePanel button { width: 100%; justify-content: flex-start; }
 @media (max-width: 767px) { .toolbar .tabs { width: 100%; flex-basis: 100%; } .toolbar > button { flex: 1; } .toolbar .morePanel button { flex: none; } .contextLine { gap: 4px 10px; } }
 @media print { .toolbar, .tabs, .status, .navigation { display: none; } }
+
+/* Shared Statistics commandbar geometry, with the planner's source palette. */
+.navigation { position: relative; padding: 0; background: transparent; backdrop-filter: none; border: 0; }
+.commandbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border: 1px solid var(--or-line); border-radius: 12px; background: var(--or-surface); }
+.commandbar .toolbar { margin: 0; flex: none; }
+.groups { min-width: 0; margin: 0; padding: 2px; gap: 2px; }
+.groups button, .sections button { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 12px; border: 1px solid transparent; border-radius: 6px; font-size: 11px; font-weight: 500; }
+.groups button[aria-pressed='true'], .sections button[aria-current='page'] { color: var(--or-accent); background: var(--or-raised); border-color: transparent; }
+.sections { padding: 8px 0; gap: 2px; }
+.badge { padding: 1px 6px; border-radius: 12px; background: var(--or-raised); color: var(--or-ink); font-size: 10px; }
+.quickActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.quickActions button { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 12px; color: var(--or-ink-2); font-size: 11px; border-radius: 8px; }
+.quickActions button:hover { background: var(--or-raised); }
+@media (max-width: 1100px) { .commandbar { flex-wrap: wrap; } .groups { width: 100%; } .commandbar .toolbar { margin-left: auto; } }
+@media print { .navigation { display: none; } }
+
+.workspace > header .tabs { margin-bottom: 0; border-radius: 8px; }
+@media (max-width: 767px) { .workspace > header :global(.module-page-heading > div) { flex-wrap: wrap; } }
+
+/* Transparent horizontal counterpart of the application's left icon rail. */
+.iconCommandbar { display: flex; align-items: center; justify-content: space-between; gap: 24px; background: transparent; }
+.iconGroups { position: relative; display: flex; align-items: flex-start; gap: 18px; min-width: 0; }
+.sectionMenu { position: relative; }
+.sectionTrigger { display: grid; grid-template-columns: 1fr auto; align-items: center; justify-items: center; gap: 8px 4px; min-width: 88px; padding: 6px; color: var(--or-ink-3); cursor: pointer; font-size: 12px; font-weight: 500; list-style: none; }
+.sectionTrigger::-webkit-details-marker { display: none; }
+.sectionIcon { grid-column: 1 / -1; display: grid; place-items: center; width: 56px; height: 56px; border: 1px solid transparent; border-radius: 17px; transition: background .18s, color .18s, border-color .18s; }
+.sectionTrigger:hover .sectionIcon { background: color-mix(in srgb, var(--or-raised) 65%, transparent); color: var(--or-ink); }
+.sectionTrigger[data-active='true'] { color: var(--or-ink); }
+.sectionTrigger[data-active='true'] .sectionIcon { background: var(--or-raised); color: var(--or-accent); }
+.sectionMenu[open] .sectionIcon { background: var(--or-raised); border-color: var(--or-line-2); color: var(--or-accent); }
+.chevron { opacity: .6; transition: transform .18s; }
+.sectionMenu[open] .chevron { transform: rotate(180deg); }
+.sectionTrigger:focus-visible { outline: 2px solid var(--or-accent); outline-offset: 3px; border-radius: 18px; }
+.sectionPanel { position: absolute; top: calc(100% + 12px); left: 0; z-index: 50; width: 330px; max-width: calc(100vw - 48px); padding: 14px; border: 1px solid color-mix(in srgb, var(--or-line-2) 75%, transparent); border-radius: 22px; background: color-mix(in srgb, var(--or-surface) 94%, transparent); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); box-shadow: 0 24px 64px #0003, inset 0 1px 0 #ffffff08; }
+.panelHeading { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px 14px; font-size: 14px; color: var(--or-ink); }
+.panelHeading > :last-child { font-size: 11px; color: var(--or-ink-3); }
+.panelItems { display: grid; gap: 4px; }
+.panelItems button { display: flex; align-items: center; gap: 12px; min-height: 52px; width: 100%; padding: 8px 10px; border: 1px solid transparent; border-radius: 12px; color: var(--or-ink-2); font-size: 13px; text-align: left; background: transparent; }
+.panelItems button:hover, .panelItems button[aria-current='page'] { background: var(--or-raised); color: var(--or-ink); }
+.panelItems button[aria-current='page'] .itemIcon, .panelItems button[aria-current='page'] .itemArrow { color: var(--or-accent); }
+.itemIcon { display: grid; place-items: center; flex: none; width: 30px; height: 30px; }
+.itemArrow { margin-left: auto; flex: none; opacity: .6; }
+@media (max-width: 900px) { .iconCommandbar { flex-wrap: wrap; gap: 12px; } .iconCommandbar > .toolbar { margin-left: auto; } .sectionMenu:nth-last-child(-n+2) .sectionPanel { left: auto; right: 0; } }
+@media (max-width: 767px) { .iconGroups { justify-content: space-between; width: 100%; gap: 0; } .sectionMenu { position: static; } .sectionTrigger { min-width: 0; font-size: 11px; } .sectionIcon { width: 48px; height: 48px; border-radius: 14px; } .sectionPanel, .sectionMenu:nth-last-child(-n+2) .sectionPanel { top: calc(100% + 8px); left: 0; right: 0; width: 100%; max-width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .sectionIcon, .chevron { transition: none; } }
+@media (prefers-reduced-transparency: reduce) { .sectionPanel { background: var(--or-surface); backdrop-filter: none; } }
+
+.iconCommandbar { justify-content: flex-start; gap: clamp(20px, 3vw, 48px); margin-bottom: 20px; }
+.inlineHeading { flex: 0 0 auto; }
+.headerUtilities { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.headerUtilities button { position: relative; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; color: var(--or-ink-2); background: transparent; }
+.headerUtilities button:hover { background: var(--or-raised); color: var(--or-ink); }
+.headerUtilities button:disabled { opacity: .4; }
+.utilityBadge { position: absolute; top: 0; right: 0; border-radius: 12px; min-width: 17px; padding: 2px 4px; font-size: 10px; background: var(--or-bad); color: white; }
+.secondaryToolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 1200px) { .iconCommandbar { flex-wrap: wrap; gap: 16px; } .iconGroups { gap: 8px; } }
+@media (max-width: 767px) { .inlineHeading { flex-basis: 100%; } .headerUtilities { margin-left: 0; } }
+
+/* The planning appearance is independent of the application's global theme. */
+@media (min-width: 768px) {
+  .iconCommandbar { --module-tool-muted: var(--or-ink-3); --module-tool-active: #fff; --module-tool-width: clamp(40px, 4.5vw, 88px); display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: end; gap: clamp(8px, 1vw, 20px); padding-right: 8px; }
+  .inlineHeading { min-width: 0; align-self: start; }
+  .iconGroups { flex-wrap: nowrap; gap: var(--module-tool-gap); }
+  .sectionTrigger {
+    position: relative; display: flex; flex: none; align-items: center; justify-content: center;
+    width: var(--module-tool-width); min-width: 0; height: var(--module-tool-height);
+    padding: 0 0 var(--module-tool-padding); border: 0; background: transparent;
+    color: var(--or-ink-3); font-size: var(--module-tool-font);
+  }
+  .sectionIcon { width: auto; height: auto; border: 0; border-radius: 0; }
+  .sectionIcon svg { width: var(--module-tool-icon); height: var(--module-tool-icon); stroke-width: 1.65; }
+  .sectionTrigger > span:nth-child(2) { position: absolute; bottom: var(--module-tool-label-bottom); left: 0; width: 100%; line-height: 16px; text-align: center; white-space: nowrap; }
+  .sectionTrigger .chevron { display: none; }
+  .sectionTrigger:hover .sectionIcon,
+  .sectionTrigger[data-active='true'] .sectionIcon,
+  .sectionMenu[open] .sectionIcon { background: transparent; border-color: transparent; color: inherit; }
+  .sectionTrigger:is(:hover, [data-active='true']), .sectionMenu[open] .sectionTrigger { color: var(--module-tool-active); }
+  .headerUtilities { flex-wrap: nowrap; gap: var(--module-tool-gap); }
+  .headerUtilities button { width: var(--module-tool-width); height: var(--module-tool-height); color: var(--or-ink-3); }
+  .headerUtilities button:hover { background: transparent; color: var(--or-ink); }
+  .inlineHeading :global(.app-module-kicker) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .iconGroups { gap: 3px; }
+  .sectionTrigger { width: 40px; }
+  .headerUtilities { --module-tool-width: 40px; gap: 3px; }
+}
+
+:global(html[data-operativity-design='light']) .iconCommandbar { --module-tool-active: var(--or-ink); }
+:global(html[data-operativity-design='light']) .workspace :global(.app-module-title) {
+  color: var(--or-ink);
+}
+:global(html[data-operativity-design='light']) .workspace :global(.app-module-kicker-row) {
+  opacity: 1;
+}
+:global(html[data-operativity-design='light']) .workspace :global(.app-module-kicker),
+:global(html[data-operativity-design='light']) .workspace :global(.app-module-kicker-row svg) {
+  color: var(--or-ink-2);
+}
+
+.publication { margin: 0 0 12px; color: var(--or-ink-2); font-size: 12px; }
+.publication summary { display: flex; align-items: center; gap: 8px; width: fit-content; cursor: pointer; padding: 8px 0; color: var(--or-accent); }
+.publication summary:focus-visible, .publication input:focus-visible { outline: 2px solid var(--or-accent); outline-offset: 3px; }
+.publication p { margin: 8px 0; max-width: 80ch; line-height: 1.5; }
+.publicationFields { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; }
+.publicationFields label { display: grid; gap: 4px; }
+.publicationFields input, .publicationFields button { min-height: 40px; border: 1px solid var(--or-line-2); border-radius: 10px; padding: 8px 12px; background: var(--or-surface); color: var(--or-ink); font: inherit; }
+.publicationFields button { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.publicationFields button:disabled { opacity: .55; cursor: wait; }
+@media print { .publication { display: none; } }
+
+/* ── Vzhled Statistik (2026-11) ──────────────────────────────────────────────
+   Hlavička a ovládací řádek rozpisu jsou stejné jako ve Statistikách a Nastavení:
+   průsvitný panel, skupiny jako záložky s ikonou, drobečková navigace s názvem sekce
+   a vpravo akce. Panel je světlý či tmavý podle vzhledu rozpisu (data-astra-tone). */
+.astraHost { position: relative; z-index: 30; margin-bottom: 16px; }
+.astraHost .navigation { position: relative; grid-area: 1 / 1; margin: 0; }
+.astraHost .iconCommandbar { position: relative; margin-bottom: 0; padding-bottom: 16px; }
+.astraHost .sectionTrigger { color: var(--astra-on-background); }
+.astraHost .sectionTrigger:is(:hover, [data-active='true']), .astraHost .sectionMenu[open] .sectionTrigger { color: var(--stats-text-strong); }
+.astraHost .sectionTrigger[data-active='true'] { font-weight: 600; }
+.astraHost .sectionTrigger:is(:hover, [data-active='true']) .sectionIcon, .astraHost .sectionMenu[open] .sectionIcon { color: var(--astra-brand, #3f51b5); }
+.astraHost .headerUtilities button { color: var(--astra-on-background); }
+.astraHost .headerUtilities button:hover { color: var(--stats-text-strong); }
+.astraHost :global(.app-module-title) { color: var(--stats-text-strong); }
+.astraHost :global(.app-module-kicker), .astraHost :global(.app-module-kicker-row svg) { color: var(--stats-muted); }
+/* Rozbalená nabídka skupiny jako skleněná karta Statistik. */
+.astraHost .sectionPanel { border: 0; border-radius: 14px; background: var(--stats-modal-bg, var(--astra-card)); box-shadow: var(--astra-edge), 0 18px 44px -18px rgb(21 52 79 / 45%); color: var(--stats-text); }
+.astraHost .panelHeading { color: var(--stats-text-strong); font-weight: 600; }
+.astraHost .panelHeading > :last-child { color: var(--stats-muted); font-weight: 400; }
+.astraHost .panelItems button { border-radius: 8px; color: var(--stats-text); }
+.astraHost .panelItems button:hover, .astraHost .panelItems button[aria-current='page'] { background: var(--stats-surface-active); color: var(--stats-text-strong); }
+.astraHost .panelItems button[aria-current='page'] :is(.itemIcon, .itemArrow) { color: var(--astra-brand, #3f51b5); }
+.astraHost .badge { background: var(--astra-brand, #3f51b5); color: #fff; }
+/* Ovládací řádek: název sekce vlevo, uložení do databáze vpravo. */
+.commandRow { position: relative; }
+.commandActions { position: relative; }
+.astraHost .publication { position: relative; margin: 0; color: var(--stats-text); }
+.astraHost .publication summary {
+  display: inline-flex; align-items: center; gap: 8px; min-height: var(--astra-control, 34px); padding: 0 12px;
+  border-radius: 6px; background: var(--astra-brand, #3f51b5); color: #fff; font-size: 13px; font-weight: 500; list-style: none; white-space: nowrap;
+}
+.astraHost .publication summary::-webkit-details-marker { display: none; }
+.astraHost .publication summary:hover { background: var(--astra-brand-hover, #303f9f); }
+.publicationPanel {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 60; width: min(440px, calc(100vw - 48px)); padding: 14px 16px;
+  border-radius: 14px; background: var(--stats-modal-bg, #eef2f4); box-shadow: var(--astra-edge), 0 18px 44px -18px rgb(21 52 79 / 45%);
+}
+.astraHost .publicationFields label { color: var(--stats-muted); font-size: 12px; }
+.astraHost .publicationFields :is(input, button) { min-height: var(--astra-control, 34px); border: 1px solid var(--stats-border); border-radius: 6px; background: var(--stats-surface-2); color: var(--stats-text-strong); font-size: 13px; }
+.astraHost .publicationFields button { background: var(--astra-brand, #3f51b5); border-color: transparent; color: #fff; }
+.astraHost .publication p { color: var(--stats-muted); }
+@media (pointer: coarse) { .astraHost .publication summary, .astraHost .publicationFields :is(input, button) { min-height: 44px; } }
+/* Skupiny a nástroje v jednom bloku jako sekce a přepínač vzhledu ve Statistikách. */
+.headerNav { display: flex; align-items: flex-end; gap: var(--module-tool-gap, 12px); min-width: 0; }
+.headerNav .headerUtilities { margin-left: 0; }
+
+/* Rám rozpisu je stejně široký jako panel hlavičky Statistik (ten přesahuje obsah o 18 px na každé straně). */
+@media (min-width: 768px) {
+  .frameStage:not(.fullscreenStage) { width: calc(100% + 36px); margin-inline: -18px; }
+}

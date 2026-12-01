@@ -1,3 +1,7 @@
+import { localizePrintHtml } from './i18n/html';
+import { getAppLocale } from './i18n/language';
+import { t } from './i18n/translate';
+import type { StatisticsReportTimeline } from './statistics-day-report';
 /** Supplied black 1.png logo, optimized to 256px with transparency preserved.
  * Embedded for offline printing; only trusted static brand data is used.
  * SHA-256: 19b08f83e2738212c3b965248333b19c03413335e34d47542056e81657b8a6e3. */
@@ -15,29 +19,48 @@ export interface StatisticsReportChartPoint {
   value: number | null;
   color?: string;
   detail?: string;
+  /** Measured share of the original total, even on continued charts. */
+  sharePercent?: number;
+  median?: number | null;
+  p90?: number | null;
+  sampleCount?: number;
+  partial?: boolean;
 }
 
 export interface StatisticsReportChart {
-  kind: 'bars' | 'line' | 'donut' | 'columns';
-  unit: '%' | 'h' | '';
+  kind: 'bars' | 'line' | 'donut' | 'columns' | 'stacked';
+  unit: '%' | 'h' | 'min' | 'Kč' | '';
   points: StatisticsReportChartPoint[];
   maxValue?: number;
+  /** Monthly performance uses the same statistical marks as the app. */
+  columnTrend?: { scale: { top: number; ticks: readonly number[] } | null };
   description?: string;
+}
+
+export interface StatisticsReportRoomPhases {
+  name: string;
+  operations: number | null;
+  phases: readonly { label: string; color: string; milliseconds: number }[];
 }
 
 export interface StatisticsReportSection {
   title: string;
   description?: string;
-  columns: Array<{ label: string; align?: 'left' | 'right'; width?: string }>;
+  view?: string;
+  /** `wrap`: slova se v buňce nedělí (words), nebo se text nezalamuje vůbec (none). */
+  columns: Array<{ label: string; align?: 'left' | 'right'; width?: string; wrap?: 'words' | 'none' }>;
   rows: Array<Array<string | number>>;
   emptyMessage?: string;
   /** Empty columns and rows intentionally make this a chart-only section. */
   chart?: StatisticsReportChart;
+  roomPhaseCharts?: readonly StatisticsReportRoomPhases[];
   /** Start a deliberately separated overview on fresh paper, not in preview. */
   startNewPage?: boolean;
 }
 
 export interface StatisticsReport {
+  /** Committed view of a tab with selectable sections. */
+  view?: string;
   /** Explicit graphic summary; original sections remain the complete appendix. */
   layout?: 'dashboard';
   dashboard?: StatisticsReportSection[];
@@ -50,6 +73,9 @@ export interface StatisticsReport {
   presentation?: 'compact';
   metrics: StatisticsReportMetric[];
   sections: StatisticsReportSection[];
+  /** Optional complete list of CSV sections, in place of the print tables. */
+  csvSections?: StatisticsReportSection[];
+  timeline?: StatisticsReportTimeline;
 }
 
 export interface StatisticsReportMetadata {
@@ -70,32 +96,207 @@ function chartValue(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
 }
 
-function chartColor(value: unknown): string {
-  return typeof value === 'string' && /^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(value) ? value : '#0e7490';
+const CHART_INDIGO = '#3f51b5';
+
+function chartColor(value: unknown, fallback = '#0e7490'): string {
+  return typeof value === 'string' && /^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(value) ? value : fallback;
 }
 
 function chartNumber(value: number, unit: StatisticsReportChart['unit']): string {
-  if (value > 0 && unit === '%' && value < .05) return '<0,1 %';
+  if (value > 0 && unit === '%' && value < .05) return `<${(0.1).toLocaleString(getAppLocale())} %`;
   if (value > 0 && unit === 'h' && value < .005) return '<0,01 h';
-  const number = value.toLocaleString('cs-CZ', { maximumFractionDigits: unit === 'h' ? 2 : 1 });
+  const number = value.toLocaleString(getAppLocale(), { maximumFractionDigits: unit === 'h' ? 2 : unit === 'Kč' ? 0 : 1 });
   return unit ? `${number} ${unit}` : number;
 }
 
-/** Every plotted point has a visible, escaped label and value. SVG geometry and
- * colors are constrained locally; no source text is treated as markup or CSS. */
-function renderReportChart(chart: StatisticsReportChart, title: string, paired = false): string {
+function chartShareLabel(point: StatisticsReportChartPoint): string {
+  const share = chartValue(point.sharePercent);
+  return share === null || share > 100 ? '' : chartNumber(share, '%');
+}
+
+function chartMaximum(chart: StatisticsReportChart): number {
+  return chart.points.reduce((maximum, point) => Math.max(maximum, chartValue(point.value) ?? 0),
+    Math.max(chart.unit === '%' ? 100 : 1, chartValue(chart.maxValue) ?? 0));
+}
+
+function renderReportColumns(chart: StatisticsReportChart, title: string, caption: string): string {
+  const text = escapeHtml;
+  const trend = chart.columnTrend;
+  const points = chart.points.map(point => ({
+    ...point, value: chartValue(point.value), median: chartValue(point.median),
+    p90: chartValue(point.p90), count: chartValue(point.sampleCount) ?? 0,
+  }));
+  const weighted = points.reduce((total, point) => point.value === null ? total : {
+    count: total.count + point.count, minutes: total.minutes + point.value * point.count,
+  }, { count: 0, minutes: 0 });
+  const reference = weighted.count > 0 ? chartValue(weighted.minutes / weighted.count) : null;
+  const maximum = chartMaximum(chart);
+  const scale = trend?.scale?.top ?? maximum;
+  const getHeight = (value: number) => `${(Math.max(0, Math.min(value / scale, 1)) * 100).toFixed(3)}%`;
+  const ticks = trend?.scale?.ticks ?? [...new Set([0, chart.unit === '' ? Math.ceil(maximum / 2) : maximum / 2, maximum])];
+  const peakSamples = Math.max(1, ...points.map(point => point.count));
+  const printableValue = (value: number | null) => value === null
+    ? chart.unit === '%' ? 'Bez rozpisu' : 'Není údaj'
+    : chartNumber(value, chart.unit);
+  const span = (className: string, at: number) => `<i class="${className}" style="bottom:${getHeight(at)}"></i>`;
+  const sampleText = (count: number) => count.toLocaleString(getAppLocale());
+  const legend = trend ? `<ul class="chart-column-trend-legend">
+    <li><i data-mark="average"></i>${t('Průměr')}</li><li><i data-mark="median"></i>${t('Medián')}</li>
+    <li><i data-mark="p90"></i>${t('90. percentil')}</li>
+    ${reference !== null ? `<li><i data-mark="mean"></i>${t('Průměr 12 měsíců')} <b>${text(printableValue(reference))}</b></li>` : ''}
+    ${weighted.count > 0 ? `<li><i data-mark="samples"></i>${t('Měření')}</li>` : ''}
+  </ul>` : '';
+  const marks = points.map((point, index) => {
+    const { value, median, p90, partial } = point;
+    const fill = chartColor(point.color, CHART_INDIGO);
+    const stem = value !== null && p90 !== null && p90 > value
+      ? `<i class="chart-column-stem" style="bottom:${getHeight(value)};height:${getHeight(Math.min(p90, scale) - value)}"></i>` : '';
+    const percentile = p90 === null ? '' : p90 > scale
+      ? `<small class="chart-column-over">▲ ${text(chartNumber(p90, ''))}</small>`
+      : span('chart-column-p90', p90);
+    return `<li class="chart-column-slot">
+      <span class="chart-column-plot" aria-hidden="true">${stem}
+        ${value === null ? '<i class="chart-column-empty">—</i>' : `<i class="chart-column-bar${value === 0 ? ' is-zero' : ''}"${partial ? ' data-partial' : ''} style="height:${getHeight(value)};--bar-color:${fill}"></i>`}
+        ${median !== null ? span('chart-column-median', median) : ''}${percentile}
+      </span>
+      <span class="chart-column-tick">${trend ? `<strong>${value === null ? '—' : text(chartNumber(value, ''))}</strong><small>${text(point.label)}</small>` : index + 1}</span>
+      ${trend && point.count > 0 ? `<span class="chart-column-samples"><small>${text(sampleText(point.count))}</small><i aria-hidden="true" style="height:${(point.count / peakSamples * 3).toFixed(3)}mm"></i></span>` : ''}
+    </li>`;
+  }).join('');
+  const labels = trend ? '' : `<ol class="chart-column-labels">${points.map((point, index) =>
+    `<li><span class="chart-column-index">${index + 1}</span><span>${text(point.label)}</span><strong>${text(printableValue(point.value))}</strong>${point.detail ? `<small>${text(point.detail)}</small>` : ''}</li>`).join('')}</ol>`;
+  return `<figure class="report-chart report-columns-chart${trend ? ' report-columns-trend' : ''}" aria-label="${text(title)}">${caption}${legend}
+    <div class="chart-column-layout">
+      <div class="chart-column-axis" aria-hidden="true">${ticks.map(value =>
+        `<span style="bottom:${getHeight(value)}">${text(chartNumber(value, value === scale || !trend ? chart.unit : ''))}</span>`).join('')}</div>
+      <div class="chart-column-body">
+        <div class="chart-column-grid" aria-hidden="true">${ticks.map(value => span('chart-column-rule', value)).join('')}</div>
+        <ol class="chart-column-slots" style="--column-count:${points.length}">${marks}</ol>
+        ${trend && reference !== null ? `<div class="chart-column-grid chart-column-reference" aria-hidden="true">${span('chart-column-mean', reference)}</div>` : ''}
+      </div>
+    </div>
+    ${trend && points.some(point => point.p90 !== null && point.p90 > scale) ? `<p class="chart-caption chart-column-note">${t('▲ 90. percentil nad měřítkem grafu.')}</p>` : ''}
+    ${labels}
+  </figure>`;
+}
+
+function renderStackSegment(fraction: number, color: string, label: string): string {
+  return `<span class="chart-stack-segment" title="${escapeHtml(label)}" style="width:${(fraction * 100).toFixed(3)}%;--bar-color:${color}"></span>`;
+}
+
+function roomPhaseDuration(milliseconds: number): string {
+  if (milliseconds < 60_000) return t('Méně než 1 min');
+  const minutes = Math.round(milliseconds / 60_000);
+  const hours = Math.floor(minutes / 60);
+  if (!hours) return t('{0} min', minutes);
+  const remainder = minutes % 60;
+  return remainder ? t('{0} h {1} min', hours, remainder) : t('{0} h', hours);
+}
+
+function roomPhaseScale(longestMilliseconds: number) {
+  if (!longestMilliseconds) return { maximum: 0, ticks: [] };
+  const targetStep = longestMilliseconds / 5_000;
+  const steps = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1_800, 3_600, 7_200, 10_800, 14_400, 21_600, 43_200, 86_400];
+  const step = steps.find(seconds => seconds >= targetStep) ?? Math.ceil(targetStep / 86_400) * 86_400;
+  const intervals = Math.ceil(longestMilliseconds / (step * 1_000));
+  const ticks = Array.from({ length: intervals + 1 }, (_, index) => {
+    const seconds = index * step;
+    const label = step % 3_600 === 0 ? t('{0} h', seconds / 3_600)
+      : step % 60 === 0 ? t('{0} min', seconds / 60) : t('{0} s', seconds);
+    return { label, fraction: index / intervals };
+  });
+  return { maximum: intervals * step * 1_000, ticks };
+}
+
+/** Use one absolute time scale and phase order across the printed room charts. */
+function renderRoomPhaseCharts(section: StatisticsReportSection, index: number, periodLabel: string): string {
+  const text = escapeHtml;
+  const rooms = (section.roomPhaseCharts ?? []).map(room => {
+    const phases = room.phases.filter(phase => Number.isFinite(phase.milliseconds) && phase.milliseconds > 0);
+    return { ...room, phases, total: phases.reduce((sum, phase) => sum + phase.milliseconds, 0) };
+  });
+  const colors = new Map<string, string>();
+  for (const room of rooms) {
+    for (const phase of room.phases) if (!colors.has(phase.label)) colors.set(phase.label, chartColor(phase.color, CHART_INDIGO));
+  }
+  const labels = [...colors.keys()];
+  const scale = roomPhaseScale(rooms.reduce((longest, room) => Math.max(longest, room.total), 0));
+  const tickLabels = scale.ticks.map(({ label, fraction }) =>
+    `<span class="room-phase-tick" style="left:${(fraction * 100).toFixed(3)}%">${text(label)}</span>`).join('');
+  const guides = scale.ticks.map(({ fraction }) =>
+    `<i class="chart-bar-guide" style="left:${(fraction * 100).toFixed(3)}%"></i>`).join('');
+  const renderRoom = (room: (typeof rooms)[number]) => {
+    const phases = room.phases.sort((a, b) => labels.indexOf(a.label) - labels.indexOf(b.label));
+    const phaseLabel = (phase: (typeof phases)[number]) => `${phase.label} · ${roomPhaseDuration(phase.milliseconds)}`;
+    const segments = phases.map(phase => renderStackSegment(phase.milliseconds / scale.maximum, colors.get(phase.label)!, phaseLabel(phase))).join('');
+    return `<li class="room-phase-row">
+      <strong class="room-phase-name">${text(room.name)}</strong>
+      <div class="room-phase-mark" role="img" aria-label="${text(phases.map(phaseLabel).join(', ') || 'Bez naměřených fází')}">
+        <span aria-hidden="true">${guides}</span><span class="chart-stack-fill" aria-hidden="true">${segments}</span>
+      </div>
+      <strong class="room-phase-total"><span class="room-phase-sr">Celkový čas fází </span>${room.total > 0 ? text(roomPhaseDuration(room.total)) : '<span class="room-phase-missing" title="Bez naměřených fází">—</span>'}</strong>
+      <strong class="room-phase-count"><span class="room-phase-sr">Zahájené výkony </span>${text(chartValue(room.operations)?.toLocaleString(getAppLocale()) ?? '—')}</strong>
+    </li>`;
+  };
+  const pageSize = 18;
+  const pageCount = Math.max(1, Math.ceil(rooms.length / pageSize));
+  const pages: string[] = [];
+  for (let page = 0; page < pageCount; page++) {
+    const start = page * pageSize;
+    const pageRooms = rooms.slice(start, start + pageSize);
+    const phasesOnPage = new Set(pageRooms.flatMap(room => room.phases.map(phase => phase.label)));
+    const legend = labels.filter(label => phasesOnPage.has(label)).map(label =>
+      `<li><i aria-hidden="true" style="background:${colors.get(label)}"></i>${text(label)}</li>`).join('');
+    pages.push(`<section class="report-section room-phase-sheet${pageRooms.length ? ' report-new-page' : ''}">
+      <header class="room-phase-header">
+        <div class="room-phase-heading">
+          <h2><span class="section-number">${String(index + 1).padStart(2, '0')}</span>${text(section.title)}</h2>
+          <span>${text(periodLabel)}${pageCount > 1 ? ` · ${start + 1}–${start + pageRooms.length} / ${rooms.length}` : ''}</span>
+        </div>
+        ${pageRooms.length && section.description ? `<p class="section-note">${text(section.description)}</p>` : ''}
+        ${legend ? `<ul class="room-phase-legend" aria-label="Fáze">${legend}</ul>` : ''}
+      </header>
+      ${pageRooms.length ? `<figure class="room-phase-comparison">
+        <figcaption class="room-phase-axis">
+          <span>Operační sál</span>
+          ${tickLabels ? `<span class="room-phase-scale">${tickLabels}</span>` : '<span class="room-phase-scale room-phase-missing">Bez naměřených fází</span>'}
+          <span class="room-phase-total">Celkový čas fází</span>
+          <span class="room-phase-count">Zahájené výkony</span>
+        </figcaption>
+        <ul class="room-phase-list">${pageRooms.map(renderRoom).join('')}</ul>
+      </figure>` : '<p class="empty">Žádné sály k zobrazení.</p>'}
+    </section>`);
+  }
+  return pages.join('');
+}
+
+/** Every plotted point has an escaped label and value. Geometry and colors are
+ * constrained locally; no source text is treated as markup or CSS. */
+function renderReportChart(chart: StatisticsReportChart, title: string,
+  { paired = false, showPointValues = true, fillTrend = false } = {}): string {
   const text = escapeHtml;
   const values = chart.points.map(point => chartValue(point.value));
-  const unit = chart.unit === '%' || chart.unit === 'h' ? chart.unit : '';
+  const unit = chart.unit;
   const missing = unit === '%' ? 'Bez rozpisu' : 'Není údaj';
-  const requestedMax = chartValue(chart.maxValue);
-  const maximum = values.reduce<number>((max, value) => Math.max(max, value ?? 0), Math.max(unit === '%' ? 100 : 1, requestedMax ?? 0));
+  const maximum = chartMaximum(chart);
   const label = (value: number | null) => value === null ? missing : chartNumber(value, unit);
   const caption = chart.description ? `<figcaption class="chart-caption">${text(chart.description)}</figcaption>` : '';
-  if (!chart.points.length) return `<figure class="report-chart" aria-label="${text(title)}">${caption}<p class="chart-empty">Pro vybrané období nejsou k dispozici údaje pro graf.</p></figure>`;
+  const keepTogether = chart.points.length <= 18 ? ' report-chart--keep' : '';
+  const hasDataTable = chart.kind === 'line' && !showPointValues;
+  if (!chart.points.length || ((hasDataTable || chart.columnTrend) && values.every(value => value === null))) {
+    return `<figure class="report-chart" aria-label="${text(title)}">${caption}<p class="chart-empty">Pro vybrané období nejsou k dispozici údaje pro graf.</p></figure>`;
+  }
+  if (chart.kind === 'stacked') {
+    const total = values.reduce<number>((sum, value) => sum + (value ?? 0), 0);
+    const marks = total > 0 && Number.isFinite(total) ? chart.points.map((point, index) => {
+      const value = values[index];
+      return value ? renderStackSegment(value / total, chartColor(point.color, CHART_INDIGO), `${point.label} · ${label(value)}`) : '';
+    }).join('') : '';
+    return `<figure class="report-chart" aria-label="${text(title)}">${caption}<div class="chart-stacked-mark" aria-hidden="true"><span class="chart-stack-fill">${marks}</span></div></figure>`;
+  }
   // A busy composition is more legible as directly labelled bars than a pie
   // with many indistinguishable slices; never group away recorded categories.
-  if (chart.kind === 'donut' && chart.points.length > 7) return renderReportChart({ ...chart, kind: 'bars' }, title, paired);
+  if (chart.kind === 'donut' && chart.points.length > 7) return renderReportChart({ ...chart, kind: 'bars' }, title, { paired, showPointValues });
 
   if (chart.kind === 'donut') {
     const sum = values.reduce<number>((total, value) => total + (value ?? 0), 0);
@@ -104,6 +305,10 @@ function renderReportChart(chart: StatisticsReportChart, title: string, paired =
     const colors = ['#0e7490', '#2563eb', '#d97706', '#9d174d', '#64748b'];
     const radius = 62;
     const circumference = 2 * Math.PI * radius;
+    const centerValue = total > 0 ? chartNumber(total, unit) : '—';
+    const centerCaption = t(total > 0 ? complete ? 'CELKEM' : 'ZNÁMÉ HODNOTY' : 'BEZ NAMĚŘENÝCH DAT');
+    const centerSize = Math.min(21, Math.round(150 / centerValue.length));
+    const captionSize = Math.min(10, Math.round(147 / centerCaption.length));
     let offset = 0;
     const marks = total > 0 ? chart.points.map((point, index) => {
       const value = values[index] ?? 0;
@@ -113,37 +318,31 @@ function renderReportChart(chart: StatisticsReportChart, title: string, paired =
       offset += length;
       return mark;
     }).join('') : '';
-    const legend = chart.points.map((point, index) => `<li><span class="chart-key" style="background:${point.color ? chartColor(point.color) : colors[index % colors.length]}" aria-hidden="true"></span><span class="chart-legend-label">${text(point.label)}</span><strong>${text(label(values[index]))}</strong>${point.detail ? `<small>${text(point.detail)}</small>` : ''}</li>`).join('');
-    return `<figure class="report-chart report-donut-chart" aria-label="${text(title)}">${caption}<svg class="chart-donut-mark" viewBox="0 0 180 180" role="img" aria-label="${text(title)}"><title>${text(title)}</title><circle cx="90" cy="90" r="${radius}" fill="none" stroke="#e8edf3" stroke-width="23"/>${marks}<text x="90" y="90" text-anchor="middle" fill="#17233f" font-family="Arial,sans-serif" font-size="21" font-weight="700">${text(total > 0 ? chartNumber(total, unit) : '—')}</text><text x="90" y="109" text-anchor="middle" fill="#64748b" font-family="Arial,sans-serif" font-size="10">${total > 0 ? complete ? 'CELKEM' : 'ZNÁMÉ HODNOTY' : 'BEZ NAMĚŘENÝCH DAT'}</text></svg><ul class="chart-legend">${legend}</ul></figure>`;
+    const legend = chart.points.map((point, index) => {
+      const share = chartShareLabel(point);
+      return `<li><span class="chart-key" style="background:${point.color ? chartColor(point.color) : colors[index % colors.length]}" aria-hidden="true"></span><span class="chart-legend-label">${text(point.label)}</span><strong>${text(label(values[index]))}</strong>${point.detail ? `<small${share ? ' class="chart-legend-detail"' : ''}>${text(point.detail)}</small>` : ''}${share ? `<small class="chart-share chart-legend-share">${text(share)}</small>` : ''}</li>`;
+    }).join('');
+    return `<figure class="report-chart report-donut-chart" aria-label="${text(title)}">${caption}<svg class="chart-donut-mark" viewBox="0 0 180 180" role="img" aria-label="${text(title)}"><title>${text(title)}</title><circle cx="90" cy="90" r="${radius}" fill="none" stroke="#e8edf3" stroke-width="23"/>${marks}<text x="90" y="90" text-anchor="middle" fill="#17233f" font-family="Arial,sans-serif" font-size="${centerSize}" font-weight="700">${text(centerValue)}</text><text x="90" y="109" text-anchor="middle" fill="#64748b" font-family="Arial,sans-serif" font-size="${captionSize}">${text(centerCaption)}</text></svg><ul class="chart-legend">${legend}</ul></figure>`;
   }
 
-  if (chart.kind === 'columns') {
-    const width = 430, height = 150, left = 31, right = 8, top = 18, bottom = 24;
-    const plotWidth = width - left - right, plotHeight = height - top - bottom;
-    const slot = plotWidth / chart.points.length;
-    const barWidth = Math.min(34, slot * .62);
-    const grid = [...new Set([0, unit === '' ? Math.ceil(maximum / 2) : maximum / 2, maximum])].map(value => {
-      const y = top + (1 - value / maximum) * plotHeight;
-      return `<line x1="${left}" y1="${y.toFixed(3)}" x2="${width - right}" y2="${y.toFixed(3)}" stroke="#dbe2ec"/><text x="${left - 6}" y="${(y + 4).toFixed(3)}" text-anchor="end" fill="#64748b" font-size="11">${text(chartNumber(value, unit))}</text>`;
-    }).join('');
-    const marks = chart.points.map((point, index) => {
-      const value = values[index], x = left + slot * (index + .5), barHeight = (value ?? 0) / maximum * plotHeight;
-      return `${value === null ? '' : `<rect x="${(x - barWidth / 2).toFixed(3)}" y="${(top + plotHeight - barHeight).toFixed(3)}" width="${barWidth.toFixed(3)}" height="${barHeight.toFixed(3)}" rx="1" fill="${chartColor(point.color)}"><title>${text(`${point.label}: ${label(value)}`)}</title></rect>`}<text x="${x.toFixed(3)}" y="${height - 7}" text-anchor="middle" fill="#475569" font-size="10">${index + 1}</text>`;
-    }).join('');
-    return `<figure class="report-chart report-columns-chart" aria-label="${text(title)}">${caption}<svg class="chart-columns-mark" viewBox="0 0 ${width} ${height}" role="img" aria-label="${text(title)}"><title>${text(title)}</title>${grid}${marks}</svg><ol class="chart-column-labels">${chart.points.map((point,index)=>`<li><span class="chart-column-index">${index + 1}</span><span>${text(point.label)}</span><strong>${text(label(values[index]))}</strong>${point.detail ? `<small>${text(point.detail)}</small>` : ''}</li>`).join('')}</ol></figure>`;
-  }
+  if (chart.kind === 'columns') return renderReportColumns(chart, title, caption);
 
-  if (chart.kind !== 'line') {
-    return `<figure class="report-chart report-bar-chart" aria-label="${text(title)}">${caption}<p class="chart-scale">Stupnice 0 - ${text(chartNumber(maximum, unit))}</p>${chart.points.map((point, index) => {
+  if (chart.kind === 'bars') {
+    const axis = `<div class="chart-bar-axis" aria-hidden="true"><span class="chart-bar-ticks"><span>0</span><span>${text(chartNumber(maximum, unit))}</span></span></div>`;
+    return `<figure class="report-chart report-bar-chart${keepTogether}" aria-label="${text(title)}">${caption}${axis}${chart.points.map((point, index) => {
       const value = values[index];
-      const width = value === null ? 0 : Math.max(0, Math.min(1000, value / maximum * 1000));
-      return `<div class="chart-bar-row"><span class="chart-bar-label">${text(point.label)}</span><svg class="chart-bar-mark" viewBox="0 0 1000 12" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect width="1000" height="12" rx="6" fill="#e8edf3"/>${value !== null ? `<rect width="${width.toFixed(3)}" height="12" rx="6" fill="${chartColor(point.color)}"/>` : ''}</svg><strong class="chart-bar-value${value === null ? ' chart-missing' : ''}">${text(label(value))}</strong>${point.detail ? `<span class="chart-bar-detail">${text(point.detail)}</span>` : ''}</div>`;
+      const width = ((value ?? 0) / maximum * 100).toFixed(3);
+      const share = chartShareLabel(point);
+      const valueMarkup = `<strong class="chart-bar-value${value === null ? ' chart-missing' : ''}">${text(label(value))}</strong>`;
+      const metrics = share ? `<span class="chart-bar-metrics">${valueMarkup}<small class="chart-share">${text(share)}</small></span>` : valueMarkup;
+      const bar = value === null ? '' : `<i class="chart-bar-fill${value === 0 ? ' is-zero' : ''}" style="width:${width}%;--bar-color:${chartColor(point.color, CHART_INDIGO)}"></i>`;
+      return `<div class="chart-bar-row"><span class="chart-bar-label">${text(point.label)}</span><span class="chart-bar-mark" aria-hidden="true"><i class="chart-bar-guide" style="left:50%"></i>${bar}</span>${metrics}${point.detail ? `<span class="chart-bar-detail">${text(point.detail)}</span>` : ''}</div>`;
     }).join('')}</figure>`;
   }
 
   const width = paired ? 430 : 700;
   const height = paired ? 185 : 145;
-  const left = 47;
+  const left = Math.max(47, chartNumber(maximum, unit).length * 7 + 12);
   const right = 16;
   const top = 12;
   const bottom = 32;
@@ -160,26 +359,82 @@ function renderReportChart(chart: StatisticsReportChart, title: string, paired =
     } else segment.push(`${x(index).toFixed(3)},${y(value).toFixed(3)}`);
   });
   if (segment.length) segments.push(segment);
-  const stride = Math.max(1, Math.ceil((chart.points.length - 1) / (paired ? 3 : 6)));
+  const intervals = Math.min(chart.points.length - 1, paired ? 3 : 6);
+  const tickIndexes = intervals > 0
+    ? new Set(Array.from({ length: intervals + 1 }, (_, index) => Math.round(index * (chart.points.length - 1) / intervals)))
+    : new Set([0]);
   const grid = [0, .5, 1].map(fraction => `<line x1="${left}" y1="${y(maximum * fraction).toFixed(3)}" x2="${width - right}" y2="${y(maximum * fraction).toFixed(3)}" stroke="#dbe2ec" stroke-width="1"/><text x="${left - 8}" y="${(y(maximum * fraction) + 4).toFixed(3)}" text-anchor="end" fill="#475569" font-size="12">${text(chartNumber(maximum * fraction, unit))}</text>`).join('');
-  const ticks = chart.points.map((point, index) => (index === 0 || index === chart.points.length - 1 || index % stride === 0)
+  const ticks = chart.points.map((point, index) => tickIndexes.has(index)
     ? `<text x="${x(index).toFixed(3)}" y="${height - 9}" text-anchor="${chart.points.length === 1 ? 'middle' : index === 0 ? 'start' : index === chart.points.length - 1 ? 'end' : 'middle'}" fill="#475569" font-size="12">${text(point.label)}</text>` : '').join('');
-  const lines = segments.filter(points => points.length > 1).map(points => `<polyline points="${points.join(' ')}" fill="none" stroke="#0e7490" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
+  const connected = segments.filter(points => points.length > 1);
+  const area = fillTrend ? connected.map(points => {
+    const baseline = y(0).toFixed(3);
+    const firstX = points[0].split(',')[0];
+    const lastX = points[points.length - 1].split(',')[0];
+    return `<polygon points="${firstX},${baseline} ${points.join(' ')} ${lastX},${baseline}" fill="#e0f0f4"/>`;
+  }).join('') : '';
+  const lines = connected.map(points => `<polyline points="${points.join(' ')}" fill="none" stroke="#0e7490" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
   const dots = chart.points.map((point, index) => values[index] === null ? '' : `<circle cx="${x(index).toFixed(3)}" cy="${y(values[index]!).toFixed(3)}" r="3" fill="${chartColor(point.color)}"><title>${text(`${point.label}: ${label(values[index])}`)}</title></circle>`).join('');
-  return `<figure class="report-chart report-line-chart" aria-label="${text(title)}">${caption}<svg class="chart-line-mark" viewBox="0 0 ${width} ${height}" role="img" aria-label="${text(title)}" focusable="false"><title>${text(title)}</title>${grid}${lines}${dots}${ticks}</svg><div class="chart-point-values">${chart.points.map((point, index) => `<span><span class="chart-point-label">${text(point.label)}</span><strong${values[index] === null ? ' class="chart-missing"' : ''}>${text(label(values[index]))}</strong>${point.detail ? `<small>${text(point.detail)}</small>` : ''}</span>`).join('')}</div></figure>`;
+  return `<figure class="report-chart report-line-chart" aria-label="${text(title)}">${caption}<svg class="chart-line-mark" viewBox="0 0 ${width} ${height}" role="img" aria-label="${text(title)}" focusable="false"><title>${text(title)}</title>${area}${grid}${lines}${dots}${ticks}</svg>${showPointValues ? `<div class="chart-point-values">${chart.points.map((point, index) => `<span><span class="chart-point-label">${text(point.label)}</span><strong${values[index] === null ? ' class="chart-missing"' : ''}>${text(label(values[index]))}</strong>${point.detail ? `<small>${text(point.detail)}</small>` : ''}</span>`).join('')}</div>` : ''}</figure>`;
+}
+
+/** A named landscape page follows the portrait report. The entire header
+ * repeats if there are more room rows than fit on one sheet. */
+function renderDayTimeline(timeline: StatisticsReportTimeline, metadata: StatisticsReportMetadata): string {
+  const text = escapeHtml;
+  const metrics = timeline.metricColumns ?? [];
+  const columnCount = 2 + metrics.length;
+  const percent = (value: number) => `${Number.isFinite(value) ? Math.max(0, Math.min(100, value)).toFixed(5) : 0}%`;
+  const look = (pattern: string | undefined) => {
+    if (pattern === 'pause') return ' is-pause';
+    if (pattern === 'clean') return ' is-clean';
+    return pattern === 'uncertain' ? ' is-uncertain' : '';
+  };
+  const place = (span: { left: number; width: number }) => `left:${percent(span.left)};width:${percent(Math.min(span.width, 100 - span.left))}`;
+  const hourLines = timeline.ticks.slice(1, -1).map(tick => `<i class="timeline-gridline${tick.midnight ? ' is-midnight' : ''}" style="left:${percent(tick.at)}" aria-hidden="true"></i>`).join('');
+  const ticks = timeline.ticks.map((tick, i, all) => `<span class="timeline-tick${i === 0 ? ' is-first' : i === all.length - 1 ? ' is-last' : tick.midnight ? ' is-midnight' : i % 2 ? ' is-minor' : ''}" style="left:${percent(tick.at)}">${text(tick.label)}</span>`).join('');
+  return `<article class="day-timeline-page" aria-label="Průběh dne">
+    <table class="day-timeline-table">
+      <colgroup><col class="timeline-room-column"><col>${metrics.map(() => '<col class="timeline-metric-column">').join('')}</colgroup>
+      <thead>
+        <tr><th colspan="${columnCount}" class="timeline-heading">
+          <p class="eyebrow">Operační sály · Statistický report</p>
+          <h2>Průběh dne</h2>
+          <p class="timeline-context">${[metadata.hospitalName, metadata.periodLabel].filter(Boolean).map(text).join(' · ')}</p>
+          <p class="timeline-context"><span>Skutečné časy výkonů, fáze a pauzy.</span>${timeline.ticks.some(tick => tick.midnight) ? ' <span>Svislá čára u 00:00 odděluje následující den.</span>' : ''}${timeline.repeatedHour ? ' <span>Při změně času označují písmena a a b první a druhý výskyt stejné hodiny.</span>' : ''}</p>
+          <ul class="timeline-legend">${timeline.legend.map(item => `<li><i class="timeline-key${look(item.pattern)}" style="--mark:${chartColor(item.color)}" aria-hidden="true"></i>${text(item.label)}</li>`).join('')}</ul>
+        </th></tr>
+        <tr class="timeline-axis"><th scope="col">Operační sál</th><th scope="col"><div class="timeline-ticks">${ticks}</div></th>${metrics.map(({ label, unit }) => `<th scope="col" class="timeline-metric-heading">${text(label)} <small>${text(unit)}</small></th>`).join('')}</tr>
+      </thead>
+      <tbody>${timeline.rooms.length ? timeline.rooms.map(room => `<tr>
+        <th scope="row" class="timeline-room"><strong>${text(room.name)}</strong><small>${text(room.schedule)}</small></th>
+        <td class="timeline-cell"><div class="timeline-track">${hourLines}
+          ${room.working ? `<i class="timeline-working" style="${place(room.working)}" aria-hidden="true"></i>` : ''}
+          ${room.cycles.length ? room.cycles.map(cycle => `<span class="timeline-cycle${look(cycle.pattern)}" style="${place(cycle)}" title="${text(cycle.label)}"></span>`).join('') : '<span class="timeline-empty">Bez výkonu</span>'}
+          ${room.phases.map(phase => `<span class="timeline-phase${look(phase.pattern)}" style="${place(phase)};--mark:${chartColor(phase.color)}" title="${text(phase.label)}"></span>`).join('')}
+        </div></td>
+        ${metrics.map(({ key }) => `<td class="timeline-metric">${text(room.metrics?.[key]?.toLocaleString(getAppLocale()) ?? '—')}</td>`).join('')}
+      </tr>`).join('') : `<tr><td colspan="${columnCount}" class="empty">Žádné sály k zobrazení.</td></tr>`}</tbody>
+    </table>
+  </article>`;
 }
 
 /** Standalone paper-first document. No app styles, hidden overflow, dark tokens,
  * interactive chart dependency, remote resources or interpolated markup. */
 export function buildStatisticsPrintHtml(report: StatisticsReport, metadata: StatisticsReportMetadata): string {
   const text = escapeHtml;
-  const compactNumber = report.presentation === 'compact' ? new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 3 }) : null;
+  const fullDay = report.view === 'all';
+  const compactNumber = report.presentation === 'compact' ? new Intl.NumberFormat(getAppLocale(), { maximumFractionDigits: 3 }) : null;
   const expandedCompactMetrics = report.presentation === 'compact' && report.metrics.length >= 5 && report.metrics.length <= 6;
   const dashboardSections = report.layout === 'dashboard' ? report.dashboard ?? [] : [];
   const dashboardCharts = new Set(dashboardSections.map(section => section.chart).filter(Boolean));
   const detailSections = dashboardSections.length
     ? report.sections.flatMap(section => {
-      if (section.columns.length > 0 || !section.chart || !dashboardCharts.has(section.chart)) return [section];
+      if (!section.chart || !dashboardCharts.has(section.chart)) return [section];
+      if (section.columns.length > 0) {
+        // A table featured with its own chart keeps the data here and plots it once.
+        return [dashboardSections.includes(section) ? { ...section, chart: undefined } : section];
+      }
       // Per-point time/count evidence belongs in exact lookup tables, not in
       // three lines under every bar in the executive graphic summary.
       if (!section.chart.points.some(point => point.detail)) return [];
@@ -193,11 +448,16 @@ export function buildStatisticsPrintHtml(report: StatisticsReport, metadata: Sta
     })
     : report.sections;
   const hasCharts = [...report.sections, ...dashboardSections].some(section => section.chart);
+  const hasRoomPhaseCharts = detailSections.some(section => section.roomPhaseCharts);
   const numericText = (value: string | number): string => text(compactNumber && typeof value === 'number' && Number.isFinite(value) ? compactNumber.format(value) : value);
-  const generated = metadata.generatedAt.toLocaleString('cs-CZ', { dateStyle: 'long', timeStyle: 'short' });
+  const generated = metadata.generatedAt.toLocaleString(getAppLocale(), { dateStyle: 'long', timeStyle: 'short' });
+  const reportSnapshot = fullDay ? 'Report zachycuje statistiky vybraného provozního dne v okamžiku vytvoření.'
+    : report.layout === 'dashboard' ? 'Report zachycuje statistiky vybraného období v okamžiku vytvoření.'
+    : 'Report zachycuje data a filtry vybrané záložky v okamžiku vytvoření.';
   // Only bounded adjacent summaries share a row. Long tables stay in normal
   // document flow, with their own repeated headers and natural page breaks.
   const canPair = (section: StatisticsReportSection): boolean => !section.startNewPage
+    && !section.roomPhaseCharts
     && section.title.length <= 100
     && (section.description?.length ?? 0) <= 220
     && section.columns.length <= 3 && section.rows.length <= 7
@@ -207,16 +467,48 @@ export function buildStatisticsPrintHtml(report: StatisticsReport, metadata: Sta
     && (!section.chart || (section.columns.length === 0 && section.rows.length === 0
       && (section.chart.description?.length ?? 0) <= 180
       && section.chart.points.every(point => point.label.length <= (section.chart!.kind === 'line' ? 12 : 70) && (point.detail?.length ?? 0) <= 110)));
-  const renderSection = (section: StatisticsReportSection, index: number, paired = false) => `
+  const columnClass = (column: StatisticsReportSection['columns'][number]): string => {
+    const names = [column.align === 'right' && 'numeric', column.wrap === 'words' && 'whole-words', column.wrap === 'none' && 'one-line'].filter(Boolean);
+    return names.length ? ` class="${names.join(' ')}"` : '';
+  };
+  const renderColumnWidths = (columns: StatisticsReportSection['columns']): string => {
+    if (columns.length < 4) return '';
+    const weights = columns.map((column, index) => index === 0 ? 1.8 : column.align === 'right' ? 1 : 1.5);
+    const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+    const explicitWidths = columns.map(column => {
+      const value = column.width?.match(/^([1-9]\d?(?:\.\d+)?)%$/)?.[1];
+      return value ? Number(value) : 0;
+    });
+    const explicitTotal = explicitWidths.reduce((sum, width) => sum + width, 0);
+    const adjustableWeight = weights.reduce((sum, weight, i) => explicitWidths[i] ? sum : sum + weight, 0);
+    return `<colgroup>${weights.map((weight, i) => {
+      const width = explicitTotal > 0 && explicitTotal < 100 && adjustableWeight > 0
+        ? explicitWidths[i] || (100 - explicitTotal) * weight / adjustableWeight
+        : 100 * weight / totalWeight;
+      return `<col style="width:${width.toFixed(3)}%">`;
+    }).join('')}</colgroup>`;
+  };
+  const renderSection = (section: StatisticsReportSection, index: number, paired = false) => {
+    if (section.roomPhaseCharts) return renderRoomPhaseCharts(section, index, metadata.periodLabel);
+    const stackedPoints = section.chart?.kind === 'stacked' ? section.chart.points : [];
+    const rows = section.rows.map((row, rowIndex) => {
+      const point = stackedPoints[rowIndex];
+      const swatch = point ? `<span class="chart-key chart-table-key" style="background:${chartColor(point.color, CHART_INDIGO)}" aria-hidden="true"></span>` : '';
+      const cells = section.columns.map((column, columnIndex) => `<td${columnClass(column)}>${columnIndex === 0 ? swatch : ''}${numericText(row[columnIndex] ?? '')}</td>`);
+      return `<tr>${cells.join('')}</tr>`;
+    }).join('');
+    return `
     <section class="report-section${section.startNewPage ? ' report-new-page' : paired ? ' report-section--half' : ''}">
       <h2><span class="section-number">${String(index + 1).padStart(2, '0')}</span>${text(section.title)}</h2>
       ${section.description ? `<p class="section-note">${text(section.description)}</p>` : ''}
-      ${section.chart ? renderReportChart(section.chart, section.title, paired) : ''}
+      ${section.chart ? renderReportChart(section.chart, section.title, { paired, showPointValues: !section.rows.length }) : ''}
       ${section.chart && !section.columns.length && !section.rows.length ? '' : `<table>
-        <thead><tr>${section.columns.map(column => `<th scope="col"${column.align === 'right' ? ' class="numeric"' : ''}>${text(column.label)}</th>`).join('')}</tr></thead>
-        <tbody>${section.rows.length ? section.rows.map(row => `<tr>${section.columns.map((column, columnIndex) => `<td${column.align === 'right' ? ' class="numeric"' : ''}>${numericText(row[columnIndex] ?? '')}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${Math.max(1, section.columns.length)}" class="empty">${text(section.emptyMessage ?? 'Pro vybraný filtr nejsou k dispozici žádné záznamy.')}</td></tr>`}</tbody>
+        ${renderColumnWidths(section.columns)}
+        <thead><tr>${section.columns.map(column => `<th scope="col"${columnClass(column)}>${text(column.label)}</th>`).join('')}</tr></thead>
+        <tbody>${rows || `<tr><td colspan="${Math.max(1, section.columns.length)}" class="empty">${text(section.emptyMessage ?? 'Pro vybraný filtr nejsou k dispozici žádné záznamy.')}</td></tr>`}</tbody>
       </table>`}
     </section>`;
+  };
   const sectionBlocks: string[] = [];
   for (let index = 0; index < detailSections.length; index++) {
     const section = detailSections[index];
@@ -227,26 +519,53 @@ export function buildStatisticsPrintHtml(report: StatisticsReport, metadata: Sta
     } else sectionBlocks.push(renderSection(section, index));
   }
   const sections = sectionBlocks.join('');
-  // Do not squeeze an arbitrarily large facility into an unbreakable A4 card.
-  // Continuation cards retain every room and keep complete names/values.
+  // Keep data order and a common scale across continuation cards.
   const dashboardBlocks = dashboardSections.flatMap(section => {
-    const chart = section.chart;
-    if (!chart) return [section];
-    const chunkSize = chart.kind === 'bars' || chart.kind === 'columns' || (chart.kind === 'donut' && chart.points.length > 7) ? 18 : Infinity;
-    if (chart.points.length <= chunkSize) return [section];
+    const source = section.chart;
+    if (!source) return [section];
+    const chart = source.kind === 'donut' && source.points.length > 7 ? { ...source, kind: 'bars' as const } : source;
+    if ((chart.kind !== 'bars' && chart.kind !== 'columns') || chart.points.length <= 18) {
+      return chart === source ? [section] : [{ ...section, chart }];
+    }
+    const chunkSize = 12;
+    const maxValue = chartMaximum(chart);
     const chunks: StatisticsReportSection[] = [];
     for (let start = 0; start < chart.points.length; start += chunkSize) chunks.push({ ...section,
       title: `${section.title} (${start + 1}–${Math.min(start + chunkSize, chart.points.length)})`,
-      chart: { ...chart, points: chart.points.slice(start, start + chunkSize) } });
+      chart: { ...chart, maxValue, points: chart.points.slice(start, start + chunkSize) } });
     return chunks;
   });
-  const renderDashboardCard = (section: StatisticsReportSection, first = false) => `<section class="dashboard-card${first ? ' dashboard-utilization' : ''}"><h2>${text(section.title)}</h2>${section.description && !first ? `<p class="section-note">${text(section.description)}</p>` : ''}${section.chart ? renderReportChart(section.chart, section.title, true) : `<p class="chart-empty">${text(section.emptyMessage ?? 'Pro vybrané období nejsou k dispozici údaje pro graf.')}</p>`}</section>`;
-  const leftBlocks = [dashboardBlocks[0], dashboardBlocks[3]].filter(Boolean);
-  const rightBlocks = [dashboardBlocks[1], dashboardBlocks[2], dashboardBlocks[4]].filter(Boolean);
-  const secondaryBlocks = dashboardBlocks.slice(5);
-  const dashboard = dashboardBlocks.length ? `<div class="report-dashboard"><div class="dashboard-primary"><div class="dashboard-left">${leftBlocks.map((section,index) => renderDashboardCard(section, index === 0)).join('')}</div><div class="dashboard-side">${rightBlocks.map(section => renderDashboardCard(section)).join('')}</div></div>${secondaryBlocks.length ? `<div class="dashboard-secondary">${secondaryBlocks.map(section => renderDashboardCard(section)).join('')}</div>` : ''}</div>` : '';
+  const lead = dashboardBlocks.find(section => section.chart?.kind === 'line');
+  const composition = dashboardBlocks.filter(section => section.chart?.kind === 'donut');
+  const pair = composition.length === 2 && composition.every(section =>
+    section.title.length <= 100 && (section.description?.length ?? 0) <= 320 &&
+    section.chart?.points.every(point => point.label.length <= 70 && (point.detail?.length ?? 0) <= 90),
+  ) ? composition : [];
+  const renderDashboardCard = (section: StatisticsReportSection, paired = false) => {
+    const chart = section.chart;
+    const keep = section.title.length <= 110 && (section.description?.length ?? 0) <= 440 &&
+      (!chart || (chart.points.length <= 18 && chart.points.every(point => point.label.length <= 110)));
+    const hasLookup = chart?.kind === 'line' && report.sections.some(candidate =>
+      candidate === section && section.columns.length > 0 && section.rows.length > 0);
+    return `<section class="dashboard-card report-section${keep ? ' dashboard-card--keep' : ''}${paired ? ' report-section--half' : ''}${section === lead ? ' dashboard-lead' : ''}">
+      <h2>${text(section.title)}</h2>
+      ${section.description ? `<p class="section-note">${text(section.description)}</p>` : ''}
+      ${chart ? renderReportChart(chart, section.title, { paired, showPointValues: !hasLookup, fillTrend: section === lead })
+        : `<p class="chart-empty">${text(section.emptyMessage ?? 'Pro vybrané období nejsou k dispozici údaje pro graf.')}</p>`}
+    </section>`;
+  };
+  const wideBlocks = dashboardBlocks.filter(section => section !== lead && !pair.includes(section));
+  const allChartsEmpty = dashboardBlocks.length > 1 && dashboardBlocks.every(section => section.chart?.points.length === 0);
+  const dashboardContent = allChartsEmpty
+    ? '<section class="dashboard-card report-section dashboard-card--keep"><h2>Grafický souhrn</h2><p class="chart-empty">Pro vybrané období nejsou k dispozici údaje pro graf.</p></section>'
+    : [
+      lead ? renderDashboardCard(lead) : '',
+      pair.length ? `<div class="report-pair dashboard-pair">${pair.map(section => renderDashboardCard(section, true)).join('')}</div>` : '',
+      ...wideBlocks.map(section => renderDashboardCard(section)),
+    ].join('');
+  const dashboard = dashboardContent ? `<div class="report-dashboard">${dashboardContent}</div>` : '';
 
-  return `<!doctype html>
+  return localizePrintHtml(`<!doctype html>
 <html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${text(metadata.filename)}</title>
 <style>
@@ -256,7 +575,7 @@ export function buildStatisticsPrintHtml(report: StatisticsReport, metadata: Sta
   .report-toolbar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 14px 24px; background: #17233f; color: #fff; font-size: 12px; }
   .report-toolbar p { margin: 0; }
   .report-toolbar small { display: block; margin-top: 3px; color: #cbd5e1; }
-  .report-actions { display: flex; gap: 8px; }
+  .report-actions { display: flex; flex-wrap: wrap; gap: 8px; }
   button { font: inherit; padding: 10px 16px; border: 1px solid #7b8aa5; border-radius: 6px; cursor: pointer; background: #fff; color: #17233f; }
   button.primary { background: #67e8f9; border-color: #67e8f9; }
   button:focus-visible { outline: 3px solid #06b6d4; outline-offset: 3px; }
@@ -270,7 +589,7 @@ export function buildStatisticsPrintHtml(report: StatisticsReport, metadata: Sta
   h1 { margin: 0; font-size: 20pt; font-weight: 700; line-height: 1.15; letter-spacing: -.025em; overflow-wrap: anywhere; }
   .metadata { display: grid; gap: 1mm; flex: 0 1 64mm; margin-top: 0; text-align: right; color: #475569; font-size: 7.5pt; line-height: 1.4; overflow-wrap: anywhere; }
   .metadata b { color: #17233f; }
-  .context { margin: 3mm 0 0; padding: 2mm 3mm; border-left: 2px solid #0e7490; background: #edf3f5; font-size: 8pt; line-height: 1.4; white-space: pre-line; }
+  .context { margin: 3mm 0 0; padding: 2mm 3mm; border-left: 2px solid #0e7490; background: #edf3f5; font-size: 8pt; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; }
   .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid #d8e0eb; margin-bottom: 4mm; border-radius: 2px; background: #fff; overflow: hidden; break-inside: avoid; }
   .metric { min-width: 0; padding: 3mm; border-right: 1px solid #d8e0eb; }
   .metric:last-child { border-right: 0; }
@@ -283,26 +602,48 @@ export function buildStatisticsPrintHtml(report: StatisticsReport, metadata: Sta
   h2 { margin: 0 0 2.5mm; padding-bottom: 2mm; border-bottom: 1px solid #e1e8ed; font-size: 9pt; font-weight: 700; letter-spacing: .035em; line-height: 1.35; text-transform: uppercase; break-after: avoid; }
   .section-number { display: inline-block; margin-right: 2mm; color: #0e7490; font-size: 8pt; }
   .section-note { margin: 0 0 2.5mm; color: #475569; font-size: 7.5pt; line-height: 1.4; break-after: avoid; }
-  table { width: 100%; border-collapse: collapse; table-layout: auto; font-size: 8pt; line-height: 1.4; }
-  thead { display: table-header-group; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 8pt; line-height: 1.4; }
+  thead { display: table-header-group; break-after: avoid; }
   tr { break-inside: avoid; page-break-inside: avoid; }
   th { padding: 2mm 1.6mm; border-top: 1px solid #cdd8df; border-bottom: 1px solid #aabac7; background: #f3f7f9; text-align: left; vertical-align: bottom; font-size: 7pt; font-weight: 600; line-height: 1.3; letter-spacing: .025em; text-transform: uppercase; overflow-wrap: anywhere; }
   td { padding: 2mm 1.6mm; border-bottom: 1px solid #e1e8ed; vertical-align: top; overflow-wrap: anywhere; white-space: pre-line; }
   tbody tr:nth-child(even) { background: #fafcfd; }
   tbody tr:last-child td { border-bottom: 0; }
   .numeric { text-align: right; }
+  .whole-words, th.one-line, td.one-line { overflow-wrap: anywhere; }
   .empty { color: #475569; padding: 5mm 2mm; }
   .report-footer { margin-top: 4mm; padding-top: 2mm; border-top: 1px solid #cdd8df; font-size: 7pt; line-height: 1.4; color: #475569; }
   .report-footer strong { color: #17233f; font-size: 7.5pt; letter-spacing: .06em; }
+  ${hasCharts || hasRoomPhaseCharts ? `
+  .chart-bar-mark, .chart-stacked-mark, .room-phase-mark, .chart-column-grid:not(.chart-column-reference) { background: linear-gradient(#edf2f6, #f7f9fb); }
+  .chart-column-bar, .chart-bar-fill, .chart-stack-segment {
+    background-color: var(--bar-color);
+    background-image: linear-gradient(180deg, color-mix(in srgb, var(--bar-color) 75%, #fff), var(--bar-color) 72%);
+  }
+  .chart-bar-mark, .chart-stacked-mark, .room-phase-mark { position: relative; display: block; min-width: 0; }
+  .chart-bar-mark, .room-phase-mark { border-inline-start: 1px solid #a1afc2; border-inline-end: 1px solid #d5dfe8; }
+  .chart-bar-guide { position: absolute; top: 0; bottom: 0; border-left: 1px solid #d5dfe8; }
+  .chart-stack-fill { position: relative; display: flex; height: 100%; align-items: center; }
+  .chart-stack-segment { flex-shrink: 0; height: 100%; }
+  .chart-stack-segment:last-child { border-radius: 0 1.3mm 1.3mm 0; }
+  ` : ''}
   ${hasCharts ? `
   .report-chart { margin: 0; }
-  .chart-caption, .chart-scale { margin: 0 0 2mm; color: #475569; font-size: 8pt; line-height: 1.35; }
-  .chart-scale { text-align: right; font-size: 7.5pt; }
+  .report-chart--keep { break-inside: avoid; }
+  .chart-caption { margin: 0 0 2mm; color: #475569; font-size: 8pt; line-height: 1.35; }
   .chart-empty { margin: 0; padding: 3mm 0; color: #475569; font-size: 8.5pt; }
-  .chart-bar-row { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) 22mm; align-items: center; gap: .7mm 3mm; padding: 1.4mm 0; border-bottom: 1px solid #e5eaf1; break-inside: avoid; page-break-inside: avoid; }
+  .report-bar-chart { --bar-columns: minmax(0, 1fr) minmax(0, 1.35fr) 22mm; --bar-gap: 3mm; }
+  .chart-bar-axis, .chart-bar-row { display: grid; grid-template-columns: var(--bar-columns); align-items: center; gap: .7mm var(--bar-gap); }
+  .chart-bar-axis { padding-bottom: 1mm; break-after: avoid; }
+  .chart-bar-ticks { display: flex; grid-column: 2; justify-content: space-between; gap: .7mm; color: #475569; font-size: 7.5pt; line-height: 1.1; overflow-wrap: anywhere; }
+  .chart-bar-ticks > :last-child { text-align: right; }
+  .chart-bar-row { padding: 1.4mm 0; border-bottom: 1px solid #e5eaf1; break-inside: avoid; page-break-inside: avoid; }
   .chart-bar-label { min-width: 0; font-size: 9pt; line-height: 1.15; font-weight: 700; overflow-wrap: anywhere; }
-  .chart-bar-mark { display: block; width: 100%; height: 2.3mm; }
-  .chart-bar-value { text-align: right; font-size: 9pt; line-height: 1.15; }
+  .chart-bar-mark { height: 3.4mm; }
+  .chart-bar-fill { position: relative; display: block; height: 100%; border-radius: 0 1.3mm 1.3mm 0; }
+  .chart-bar-fill.is-zero { min-width: .45mm; border-radius: 0 .45mm .45mm 0; }
+  .chart-bar-value { text-align: right; font-size: 9pt; line-height: 1.15; overflow-wrap: anywhere; }
+  .chart-bar-metrics { display: grid; justify-items: end; gap: .4mm; min-width: 0; }
   .chart-bar-detail { grid-column: 1 / -1; color: #475569; font-size: 8pt; line-height: 1.15; overflow-wrap: anywhere; }
   .chart-missing { color: #64748b; font-size: 8pt; font-weight: 400; }
   .chart-line-mark { display: block; width: 100%; height: auto; overflow: visible; break-inside: avoid; page-break-inside: avoid; }
@@ -312,7 +653,7 @@ export function buildStatisticsPrintHtml(report: StatisticsReport, metadata: Sta
   .chart-point-values strong { margin-left: auto; }
   .chart-point-values small { flex-basis: 100%; color: #475569; font-size: 8pt; overflow-wrap: anywhere; }
   .report-section--half .chart-point-values { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .report-section--half .chart-bar-row { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 15mm; gap: .7mm 2mm; }
+  .report-section--half .report-bar-chart { --bar-columns: minmax(0, 1.4fr) minmax(0, 1fr) 15mm; --bar-gap: 2mm; }
   .report-chart + table { margin-top: 3mm; }
   .chart-donut-mark { display: block; width: 36mm; height: 36mm; }
   .report-donut-chart { display: grid; grid-template-columns: 36mm minmax(0, 1fr); align-items: center; gap: 2mm; }
@@ -321,10 +662,52 @@ export function buildStatisticsPrintHtml(report: StatisticsReport, metadata: Sta
   .chart-legend li { display: grid; grid-template-columns: 2mm minmax(0, 1fr) auto; align-items: baseline; gap: 1mm; padding: 1.2mm 0; border-bottom: 1px solid #edf1f5; }
   .chart-legend li:last-child { border-bottom: 0; }
   .chart-key { width: 1.7mm; height: 1.7mm; display: inline-block; }
+  .chart-table-key { margin-inline-end: 1.6mm; vertical-align: .1em; }
+  .chart-stacked-mark { height: 6mm; overflow: hidden; }
   .chart-legend-label { overflow-wrap: anywhere; }
   .chart-legend strong { font-size: 7pt; white-space: nowrap; }
   .chart-legend small { grid-column: 2 / -1; color: #64748b; font-size: 6.8pt; }
-  .chart-columns-mark { display: block; width: 100%; height: auto; }
+  .chart-legend .chart-legend-detail { grid-column: 2; }
+  .chart-legend .chart-legend-share { grid-area: 2 / 3; text-align: right; }
+  .chart-bar-metrics .chart-share, .chart-legend .chart-share { color: #0d656f; font-size: 7pt; font-weight: 700; white-space: nowrap; }
+  .report-columns-chart { --column-plot: 42mm; break-inside: avoid; }
+  .report-columns-trend { --column-plot: 49mm; }
+  .chart-column-layout { display: grid; grid-template-columns: 18mm minmax(0, 1fr); gap: 2mm; margin: 5mm 0 1mm; }
+  .chart-column-axis { position: relative; height: var(--column-plot); color: #475569; font-size: 7.5pt; }
+  .chart-column-axis span { position: absolute; right: 0; transform: translateY(50%); line-height: 1; }
+  .chart-column-body { position: relative; min-width: 0; }
+  .chart-column-grid { position: absolute; inset: 0 0 auto; height: var(--column-plot); pointer-events: none; }
+  .chart-column-rule, .chart-column-mean { position: absolute; inset-inline: 0; border-top: 1px solid #d5dfe8; }
+  .chart-column-rule:first-child { border-color: #a1afc2; }
+  .chart-column-mean { border-color: #64748b; border-top-style: dashed; }
+  .chart-column-slots { position: relative; display: grid; grid-template-columns: repeat(var(--column-count), minmax(0, 1fr)); list-style: none; padding: 0; margin: 0; text-align: center; }
+  .chart-column-slot { min-width: 0; }
+  .chart-column-plot { display: block; position: relative; height: var(--column-plot); }
+  .chart-column-bar, .chart-column-p90, .chart-column-median, .chart-column-stem, .chart-column-empty, .chart-column-over { position: absolute; left: 50%; transform: translateX(-50%); }
+  .chart-column-bar { bottom: 0; width: min(56%, 9mm); border-radius: 1.3mm 1.3mm 0 0; }
+  .chart-column-bar[data-partial] { background-image: repeating-linear-gradient(135deg, var(--bar-color) 0 1mm, color-mix(in srgb, var(--bar-color) 72%, #fff) 1mm 1.8mm); }
+  .chart-column-bar.is-zero { min-height: .45mm; border-radius: .45mm .45mm 0 0; }
+  .chart-column-empty { bottom: 1mm; color: #64748b; font-size: 7.5pt; font-style: normal; }
+  .chart-column-stem { width: .45mm; background: #8796ce; }
+  .chart-column-p90, .chart-column-median { z-index: 1; background: #fff; transform: translate(-50%, 50%); }
+  .chart-column-p90 { width: 2.4mm; height: 2.4mm; border: .45mm solid ${CHART_INDIGO}; border-radius: 50%; }
+  .chart-column-median { width: min(46%, 7mm); height: 1.1mm; border: .28mm solid #17233f; border-radius: .7mm; }
+  .chart-column-over { top: -2.4mm; border-radius: 1mm; padding: .2mm .8mm; background: ${CHART_INDIGO}; color: #fff; font-size: 6.5pt; line-height: 1.2; white-space: nowrap; }
+  .chart-column-tick { display: grid; gap: .4mm; padding-top: 1.2mm; color: #475569; font-size: 7.5pt; line-height: 1.15; overflow-wrap: anywhere; }
+  .chart-column-tick strong { color: #17233f; font-size: 8pt; }
+  .chart-column-tick small { font-size: 7pt; }
+  .chart-column-samples { position: relative; display: block; height: 7mm; margin-top: .8mm; line-height: 1; color: #475569; }
+  .chart-column-samples small { font-size: 6.5pt; }
+  .chart-column-samples i { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); max-height: 3mm; min-height: .25mm; width: min(56%, 9mm); border-radius: .4mm; background: #bac4d4; }
+  .chart-column-trend-legend { display: flex; flex-wrap: wrap; gap: 1mm 4mm; padding: 0; margin: 0; list-style: none; color: #475569; font-size: 7.5pt; }
+  .chart-column-trend-legend li { display: flex; align-items: center; gap: 1mm; }
+  .chart-column-trend-legend i { display: inline-block; width: 3.6mm; height: 2.4mm; flex: none; border-radius: .5mm; }
+  .chart-column-trend-legend [data-mark='average'] { background: ${CHART_INDIGO}; }
+  .chart-column-trend-legend [data-mark='median'] { height: 1.1mm; border: .28mm solid #17233f; }
+  .chart-column-trend-legend [data-mark='p90'] { width: 2.4mm; border: .45mm solid ${CHART_INDIGO}; border-radius: 50%; }
+  .chart-column-trend-legend [data-mark='mean'] { height: 0; border-top: .35mm dashed #64748b; border-radius: 0; }
+  .chart-column-trend-legend [data-mark='samples'] { background: #bac4d4; }
+  .chart-column-note { margin-top: 2mm; }
   .chart-column-labels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1mm 3mm; margin: 1.5mm 0 0; padding: 0; list-style: none; font-size: 6.5pt; line-height: 1.25; }
   .chart-column-labels li { display: grid; grid-template-columns: 3mm minmax(0, 1fr) auto; gap: 1mm; align-items: baseline; overflow-wrap: anywhere; }
   .chart-column-index { color: #64748b; }
@@ -332,37 +715,33 @@ export function buildStatisticsPrintHtml(report: StatisticsReport, metadata: Sta
   .chart-column-labels small { grid-column: 2 / -1; color: #64748b; font-size: 6.5pt; }
   ` : ''}
   ${dashboardSections.length ? `
-  .report-dashboard { margin-bottom: 3mm; }
-  .dashboard-primary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 3mm; margin-bottom: 3mm; }
-  .dashboard-side { display: grid; gap: 3mm; min-width: 0; }
-  .dashboard-left { display: grid; gap: 3mm; min-width: 0; }
-  .dashboard-secondary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 3mm; }
-  .dashboard-card { min-width: 0; padding: 3mm; border: 1px solid #d8e0eb; background: #fff; break-inside: avoid; page-break-inside: avoid; }
-  .dashboard-card h2 { font-size: 8.5pt; margin-bottom: 2mm; }
-  .dashboard-card .section-note { font-size: 7pt; line-height: 1.3; margin-bottom: 2mm; }
-  .dashboard-card .chart-scale { font-size: 6.8pt; margin-bottom: 1mm; }
-  .dashboard-card .chart-empty { padding: 5mm 1mm; font-size: 8pt; }
-  .dashboard-card .chart-bar-row { grid-template-columns: minmax(0, 1fr) auto; gap: .7mm 2mm; padding: 1.3mm 0; }
-  .dashboard-card .report-chart .chart-bar-label { font-size: 7.5pt; font-weight: 600; line-height: 1.2; }
-  .dashboard-card .report-chart .chart-bar-value { grid-column: 2; grid-row: 1; font-size: 8pt; line-height: 1.2; }
-  .dashboard-card .chart-bar-mark { grid-column: 1 / -1; grid-row: 2; height: 1.6mm; }
-  .dashboard-card .chart-bar-detail { font-size: 6.5pt; line-height: 1.2; }
-  .report-dashboard .dashboard-card .chart-bar-row { grid-template-columns: minmax(0, 1.45fr) minmax(0, .8fr) 12mm; gap: 1mm 2mm; padding: 1mm 0; }
-  .report-dashboard .dashboard-card .chart-bar-mark { grid-column: 2; grid-row: 1; height: 1.8mm; }
-  .report-dashboard .dashboard-card .chart-bar-value { grid-column: 3; grid-row: 1; font-size: 7.5pt; }
+  .report-dashboard { margin-bottom: 4mm; }
+  .report-dashboard .dashboard-card { min-width: 0; padding: 3.5mm; }
+  .dashboard-card--keep { break-inside: avoid; page-break-inside: avoid; }
+  .dashboard-card:not(.dashboard-card--keep) .report-chart--keep { break-inside: auto; }
+  .dashboard-card h2 { color: #17233f; }
+  .dashboard-card .section-note { max-width: 88ch; overflow-wrap: anywhere; }
+  .report-dashboard .dashboard-lead { border-top: 2px solid #0e7490; }
+  .dashboard-lead .chart-line-mark { margin-top: 2mm; }
+  .dashboard-card .report-bar-chart { --bar-columns: minmax(0, 1.24fr) minmax(0, 1.35fr) 23mm; }
+  .dashboard-card .chart-bar-label, .dashboard-card .chart-bar-value { font-size: 8.5pt; }
   .report-dashboard .dashboard-card .chart-bar-detail { display: none; }
-  .report-dashboard .dashboard-card .chart-missing { font-size: 6.5pt; white-space: normal; }
-  .dashboard-card .chart-point-values { grid-template-columns: repeat(2, minmax(0, 1fr)); font-size: 7pt; }
-  .dashboard-card .chart-point-values small { font-size: 6.5pt; }
-  .report-details-heading { margin: 5mm 0 3mm; }
+  .dashboard-card .chart-legend li { grid-template-columns: 2mm minmax(0, 1fr) minmax(0, 34%); }
+  .dashboard-card .chart-legend strong { text-align: right; white-space: normal; overflow-wrap: anywhere; }
+  .dashboard-card .chart-legend small { overflow-wrap: anywhere; }
+  .dashboard-card .chart-column-labels { gap: 1.5mm 4mm; padding-top: 1.5mm; border-top: 1px solid #e1e8ed; font-size: 7.5pt; }
+  .dashboard-card .chart-column-labels li { min-width: 0; padding-block: .7mm; break-inside: avoid; }
+  .dashboard-pair .dashboard-card { margin-bottom: 0; }
+  .dashboard-pair .report-donut-chart { grid-template-columns: 30mm minmax(0, 1fr); }
+  .dashboard-pair .chart-donut-mark { width: 100%; height: auto; }
+  .report-details-heading { margin: 5mm 0 3mm; break-inside: avoid; break-after: avoid; }
   .report-details-heading h2 { font-size: 12pt; border-bottom: 2px solid #0e7490; padding-bottom: 2mm; }
   .report-details-heading p { font-size: 8pt; color: #475569; }
-  article.compact-report .report-header { margin-bottom: 3mm; padding-top: 3mm; padding-bottom: 2mm; }
-  article.compact-report .metric { padding: 2mm; }
-  article.compact-report .metric-value { font-size: 15pt; }
-  article.compact-report .metric-label { font-size: 6.5pt; }
-  article.compact-report .metric-detail { margin-top: 1mm; font-size: 6.5pt; }
-  @media screen and (max-width: 600px) { .dashboard-primary, .dashboard-secondary { grid-template-columns: minmax(0, 1fr); } }
+  @media screen and (max-width: 370px) {
+    .dashboard-pair .report-donut-chart { grid-template-columns: 24mm minmax(0, 1fr); }
+    .dashboard-card .report-bar-chart { --bar-columns: minmax(0, 1.5fr) minmax(0, .8fr) 18mm; --bar-gap: 2mm; }
+    .dashboard-card .chart-column-labels { grid-template-columns: minmax(0, 1fr); }
+  }
   ` : ''}
   ${report.presentation === 'compact' ? `
   .compact-report { font-size: 9pt; line-height: 1.35; }
@@ -380,9 +759,47 @@ export function buildStatisticsPrintHtml(report: StatisticsReport, metadata: Sta
   .compact-report table { font-size: 8pt; line-height: 1.25; }
   .compact-report th { padding: 1.7mm 1.5mm; }
   .compact-report td { padding: 1.7mm 1.5mm; }
-  .compact-report .chart-bar-row { gap: .4mm 3mm; padding: 1mm 0; }
+  .compact-report .chart-bar-row { row-gap: .4mm; padding: 1mm 0; }
   .compact-report .chart-bar-label, .compact-report .chart-bar-value { font-size: 8.5pt; }
   .compact-report .report-footer { margin-top: 4mm; padding-top: 2mm; }
+  ` : ''}
+  ${fullDay ? `
+  .complete-day-report th, .complete-day-report td { padding-block: 1.25mm; }
+  .complete-day-report .report-section:not(:last-of-type) { break-inside: avoid; }
+  ` : ''}
+  ${hasRoomPhaseCharts ? `
+  .room-phase-header { break-inside: avoid; break-after: avoid; }
+  .room-phase-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 1mm 4mm; padding-bottom: 2mm; margin-bottom: 2mm; border-bottom: 1px solid #e1e8ed; }
+  .room-phase-heading h2 { margin: 0; padding: 0; border: 0; }
+  .room-phase-heading > span { color: #475569; font-size: 7.8pt; overflow-wrap: anywhere; }
+  .room-phase-legend { display: flex; flex-wrap: wrap; gap: 1mm 4mm; margin: 0 0 3mm; padding: 0; list-style: none; font-size: 8pt; color: #475569; }
+  .room-phase-legend li { display: inline-flex; align-items: baseline; gap: 1.3mm; max-width: 100%; overflow-wrap: anywhere; }
+  .room-phase-legend i { flex: 0 0 2.6mm; height: 1.8mm; border: 1px solid #64748b55; border-radius: 1px; }
+  .room-phase-comparison { margin: 0; }
+  .room-phase-list { margin: 0; padding: 0; list-style: none; }
+  .room-phase-axis, .room-phase-row { display: grid; grid-template-columns: minmax(0, 1.24fr) minmax(0, 2.45fr) minmax(17mm, .6fr) minmax(16mm, .46fr); column-gap: 3.5mm; padding-inline: 2.6mm; }
+  .room-phase-axis { align-items: end; padding-block: 1.5mm; border-block: 1px solid #d8e0eb; background: #f1f5f9; color: #435875; font-size: 8pt; font-weight: 600; line-height: 1.25; break-after: avoid; }
+  .room-phase-row { align-items: center; min-height: 9.5mm; padding-block: .9mm; border-bottom: 1px solid #e3eaf1; line-height: 1.25; break-inside: avoid; }
+  .room-phase-row:nth-child(even) { background: #fafcfe; }
+  .room-phase-name { color: #17233f; font-size: 9pt; }
+  .room-phase-mark { height: 7mm; overflow: hidden; }
+  .room-phase-mark .chart-stack-segment { height: 58%; }
+  .room-phase-name, .room-phase-total, .room-phase-count { overflow-wrap: anywhere; }
+  .room-phase-total, .room-phase-count { text-align: right; }
+  .room-phase-row .room-phase-count { font-size: 10pt; }
+  .room-phase-scale { position: relative; display: block; min-height: 3.5mm; color: #475569; font-size: 7.8pt; font-weight: 400; }
+  .room-phase-tick { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+  .room-phase-tick:first-child { transform: none; }
+  .room-phase-tick:last-child { transform: translateX(-100%); }
+  .room-phase-missing { color: #64748b; font-weight: 400; }
+  .room-phase-sr { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+  @media screen and (max-width: 600px) {
+    .room-phase-axis, .room-phase-row { grid-template-columns: minmax(0, 1fr) minmax(15mm, .44fr) minmax(14mm, .37fr); grid-template-areas: "name total count" "plot plot plot"; gap: .8mm 2.5mm; }
+    .room-phase-axis > :first-child, .room-phase-name { grid-area: name; }
+    .room-phase-scale, .room-phase-mark { grid-area: plot; }
+    .room-phase-total { grid-area: total; }
+    .room-phase-count { grid-area: count; }
+  }
   ` : ''}
   ${expandedCompactMetrics ? `
   .compact-report .metrics--three-columns { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -395,6 +812,47 @@ export function buildStatisticsPrintHtml(report: StatisticsReport, metadata: Sta
     .compact-report .metrics--three-columns .metric:nth-child(n+5) { border-bottom: 0; }
   }
   ` : ''}
+  ${report.timeline ? `
+  .day-timeline-page { max-width: 297mm; }
+  .timeline-room-column { width: 18%; }
+  .timeline-metric-column { width: 7.5%; }
+  .day-timeline-table .timeline-heading { padding: 3mm 0; border: 0; border-top: 2px solid #0e7490; background: transparent; text-transform: none; }
+  .timeline-heading h2 { margin: 0; padding: 0; border: 0; font-size: 17pt; line-height: 1.1; text-transform: none; }
+  .timeline-context { margin: 1mm 0 0; color: #475569; font-size: 8pt; font-weight: 400; }
+  .timeline-legend { display: flex; flex-wrap: wrap; gap: 1mm 3.5mm; margin: 2.5mm 0 0; padding: 0; list-style: none; font-size: 7.5pt; font-weight: 400; }
+  .timeline-legend li { display: inline-flex; align-items: baseline; gap: 1.5mm; max-width: 100%; }
+  .timeline-key { width: 4mm; height: 2mm; flex: 0 0 4mm; background: var(--mark); border: 1px solid #64748b55; border-radius: 1px; }
+  .timeline-axis th { padding: 1.3mm 2mm; font-size: 7.5pt; }
+  .timeline-axis .timeline-metric-heading, .day-timeline-table .timeline-metric { padding-inline: 1mm; border-inline-start: 1px solid #dbe2ec; text-align: center; }
+  .timeline-metric-heading small { display: block; color: #475569; font-size: 7pt; text-transform: none; }
+  .day-timeline-table .timeline-metric { vertical-align: middle; font-weight: 600; }
+  .timeline-ticks { height: 3.7mm; position: relative; white-space: nowrap; }
+  .timeline-tick { position: absolute; transform: translateX(-50%); }
+  .timeline-tick.is-first { transform: none; }
+  .timeline-tick.is-last { transform: translateX(-100%); }
+  .is-midnight { color: #06596c; font-weight: 700; }
+  .day-timeline-table .timeline-room { padding: .7mm 2mm; border: 0; border-bottom: 1px solid #dbe2ec; background: transparent; font-size: 7.8pt; line-height: 1.18; letter-spacing: 0; text-transform: none; vertical-align: middle; }
+  .timeline-room strong, .timeline-room small { display: block; }
+  .timeline-room small { font-size: 7pt; font-weight: 400; color: #475569; }
+  .day-timeline-table .timeline-cell { padding: 0 2mm; border-bottom: 1px solid #dbe2ec; vertical-align: middle; }
+  .timeline-track { position: relative; height: 7mm; border-inline: 1px solid #e2e8f0; }
+  .timeline-working, .timeline-cycle, .timeline-phase, .timeline-gridline { position: absolute; display: block; }
+  .timeline-working { top: 1mm; height: 4.8mm; background: #cbd5e1; border-radius: .6mm; }
+  .timeline-cycle { top: 1.4mm; height: 3.9mm; background: #64748b; border: 1px solid #64748b; border-radius: .5mm; }
+  .timeline-phase { top: 1.8mm; height: 3.1mm; background: var(--mark); }
+  .timeline-key.is-uncertain, .timeline-cycle.is-uncertain { border: 1px dashed #475569; background: #f8fafc; }
+  .timeline-key.is-pause, .timeline-phase.is-pause { background: repeating-linear-gradient(90deg, var(--mark) 0 2px, #f1f5f9 2px 4px); }
+  .timeline-key.is-clean, .timeline-phase.is-clean { background: repeating-linear-gradient(135deg, var(--mark) 0 3px, #f1f5f9 3px 4px); }
+  .timeline-gridline { height: 100%; border-left: 1px solid #d5dee8; }
+  .timeline-gridline.is-midnight { z-index: 1; border-left-color: #0e7490; }
+  .timeline-empty { position: absolute; left: 1mm; top: 1.5mm; padding: 0 1mm; background: #f7f9fc; color: #475569; font-size: 7.5pt; }
+  @media screen and (max-width: 700px) {
+    .day-timeline-page { overflow-x: auto; }
+    .day-timeline-table { min-width: 640px; }
+    .timeline-tick.is-minor { display: none; }
+  }
+  @page statistics-day-course { size: A4 landscape; margin: 11mm 12mm 13mm; }
+  ` : ''}
   @media (max-width: 700px) { article { margin: 0; padding: 20px 12px; } .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); } table { font-size: 8pt; } .report-heading { flex-wrap: wrap; } .metadata { flex-basis: 100%; text-align: left; } .report-pair { grid-template-columns: minmax(0, 1fr); } }
   @page { size: A4 portrait; margin: 14mm 12mm 16mm; @bottom-left { content: "Statistiky operačních sálů"; font: 8pt Arial; color: #64748b; } @bottom-right { content: counter(page) " / " counter(pages); font: 8pt Arial; color: #64748b; } }
   @media print {
@@ -406,23 +864,28 @@ export function buildStatisticsPrintHtml(report: StatisticsReport, metadata: Sta
     .report-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .report-heading { flex-wrap: nowrap; }
     .metadata { flex-basis: 64mm; text-align: right; }
-    ${dashboardSections.length ? '.dashboard-primary, .dashboard-secondary { grid-template-columns: repeat(2, minmax(0, 1fr)); }' : ''}
+    ${report.timeline ? '.day-timeline-page { page: statistics-day-course; break-before: page; margin: 0; padding: 0; }' : ''}
+    ${dashboardSections.length ? '.report-details .report-section { -webkit-box-decoration-break: clone; box-decoration-break: clone; }' : ''}
     ${expandedCompactMetrics ? '.compact-report .metrics--three-columns { grid-template-columns: repeat(3, minmax(0, 1fr)); }' : ''}
-    ${report.sections.some(section => section.startNewPage) ? '.report-new-page { break-before: page; page-break-before: always; }' : ''}
+    ${hasRoomPhaseCharts || report.sections.some(section => section.startNewPage) ? '.report-new-page { break-before: page; page-break-before: always; }' : ''}
     h1, h2, .report-header { break-after: avoid; }
     p { orphans: 3; widows: 3; }
   }
-</style></head><body>
-<div class="report-toolbar"><p><strong>Náhled reportu - ${text(metadata.tabLabel)}</strong><small id="report-help" role="status">PDF: v tiskovém dialogu vyberte „Uložit jako PDF“.</small></p><div class="report-actions"><button id="report-close" type="button">Zavřít</button><button id="report-print" class="primary" type="button">Tisk / Uložit PDF</button></div></div>
-<article aria-label="Statistický report"${report.presentation === 'compact' ? ' class="compact-report"' : ''}>
+</style>${report.timeline ? `<style id="report-only-timeline-style" media="not all">
+  @page { size: A4 landscape; margin: 11mm 12mm 13mm; }
+  article:not(.day-timeline-page) { display: none; }
+  .day-timeline-page { page: auto; break-before: auto; }
+</style>` : ''}</head><body>
+<div class="report-toolbar"><p><strong>Náhled reportu - ${text(metadata.tabLabel)}</strong><small id="report-help" role="status">PDF: v tiskovém dialogu vyberte „Uložit jako PDF“.</small></p><div class="report-actions"><button id="report-close" type="button">Zavřít</button>${report.timeline ? '<button id="report-print-timeline" type="button">Tisk časové osy</button>' : ''}<button id="report-print" class="primary" type="button">Tisk / Uložit PDF</button></div></div>
+<article aria-label="Statistický report"${report.presentation === 'compact' ? ` class="compact-report${fullDay ? ' complete-day-report' : ''}"` : ''}>
   <header class="report-header"><div class="report-heading"><div class="report-brand"><img class="report-logo" alt="Operatingroom Management System" width="40" height="36" src="${OPERATINGROOM_REPORT_LOGO}"><div class="report-identity"><p class="eyebrow">Operační sály · Statistický report</p><h1>${text(metadata.tabLabel)}</h1></div></div>
     <div class="metadata">${metadata.hospitalName ? `<span><b>Zařízení:</b> ${text(metadata.hospitalName)}</span>` : ''}<span><b>Období:</b> ${text(metadata.periodLabel)}</span><span><b>Vytvořeno:</b> ${text(generated)}</span></div></div>
     ${report.context ? `<p class="context">${text(report.context)}</p>` : ''}
   </header>
   ${report.metrics.length ? `<div class="metrics${expandedCompactMetrics ? ' metrics--three-columns' : ''}">${report.metrics.map(metric => `<div class="metric"><span class="metric-label">${text(metric.label)}</span><strong class="metric-value">${numericText(metric.value)}</strong>${metric.detail ? `<span class="metric-detail">${text(metric.detail)}</span>` : ''}</div>`).join('')}</div>` : ''}
   ${dashboard}${dashboardSections.length && sections ? `<div class="report-details"><header class="report-details-heading"><h2>Podrobné tabulky a metodika</h2><p>Úplné hodnoty a podmínky výpočtů ke grafickému souhrnu.</p></header>${sections}</div>` : sections}
-  <footer class="report-footer"><strong>OPERATINGROOM MANAGEMENT</strong> · ${text(metadata.tabLabel)} · ${text(metadata.periodLabel)}<br>Report zachycuje data a filtry vybrané záložky v okamžiku vytvoření. Prázdná hodnota není nahrazena odhadem.</footer>
-</article></body></html>`;
+  <footer class="report-footer"><strong>OPERATINGROOM MANAGEMENT</strong> · ${text(metadata.tabLabel)} · ${text(metadata.periodLabel)}<br><span>${reportSnapshot}</span> <span>Prázdná hodnota není nahrazena odhadem.</span></footer>
+</article>${report.timeline ? renderDayTimeline(report.timeline, metadata) : ''}</body></html>`);
 }
 
 /** The report owns its window and survives closing/cancelling the print dialog.
@@ -435,8 +898,10 @@ export function openStatisticsPrintReport(report: StatisticsReport, metadata: St
   preview.document.open();
   preview.document.write(html);
   preview.document.close();
-  const print = () => {
+  const onlyTimelineStyle = report.timeline ? preview.document.getElementById('report-only-timeline-style') : null;
+  const print = (onlyTimeline = false) => {
     if (preview.closed) return;
+    onlyTimelineStyle?.setAttribute('media', onlyTimeline ? 'print' : 'not all');
     try {
       preview.print();
     } catch {
@@ -444,7 +909,9 @@ export function openStatisticsPrintReport(report: StatisticsReport, metadata: St
       if (help) help.textContent = 'Automatický tisk není v tomto prohlížeči dostupný. Použijte tlačítko Tisk / Uložit PDF nebo tisk z nabídky prohlížeče.';
     }
   };
-  preview.document.getElementById('report-print')?.addEventListener('click', print);
+  preview.addEventListener?.('afterprint', () => onlyTimelineStyle?.setAttribute('media', 'not all'));
+  preview.document.getElementById('report-print')?.addEventListener('click', () => print());
+  preview.document.getElementById('report-print-timeline')?.addEventListener('click', () => print(true));
   preview.document.getElementById('report-close')?.addEventListener('click', () => preview.close());
   // Embedded brand artwork must be decoded before a native print snapshot.
   // An unavailable image must not prevent the clinical data from printing.
@@ -459,5 +926,5 @@ export function openStatisticsPrintReport(report: StatisticsReport, metadata: St
         print();
       });
     });
-  }).catch(print);
+  }).catch(() => print());
 }

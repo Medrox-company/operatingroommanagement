@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -51,7 +52,7 @@ function harness({ dbError, missing = false, hospitalStatus, submoduleStatus, cs
   const source = readFileSync(new URL('../../app/api/operational-thresholds/route.ts', import.meta.url), 'utf8');
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const routes = {};
-  new Function('require', 'exports', compiled)(name => {
+  new LocalizedFunction('require', 'exports', compiled)(name => {
     assert.ok(name in imports, `Unexpected import ${name}`);
     return imports[name];
   }, routes);

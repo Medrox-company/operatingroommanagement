@@ -2,8 +2,9 @@ export interface DashboardGridLayoutInput {
   width?: number;
   height?: number;
   count?: number;
-  /** Shared minimum height for additional clinical evidence across the grid. */
+  /** Legacy card minimum. Proportional iOS cards scale all content to fit. */
   minCardHeight?: number;
+  appearance?: 'default' | 'ios';
 }
 
 export interface DashboardGridLayout {

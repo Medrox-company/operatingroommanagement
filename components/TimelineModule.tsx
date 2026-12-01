@@ -1,7 +1,13 @@
+import { formatFixed } from '../lib/i18n/language';
+
+// i18n-presentation-enabled
+import { t, tr } from '../lib/i18n/translate';
+import { getAppLocale, getAppLanguage } from '../lib/i18n/language';
+import { useAppLanguage } from '../contexts/LanguageContext';
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, useDeferredValue } from 'react';
 import useSWR from 'swr';
 import { motion, AnimatePresence } from 'framer-motion';
-import { OperatingRoom, DEFAULT_WEEKLY_SCHEDULE, DEFAULT_DAILY_BREAK_MINUTES } from '../types';
+import { OperatingRoom, DEFAULT_WEEKLY_SCHEDULE } from '../types';
 import { useWorkflowStatusesContext } from '../contexts/WorkflowStatusesContext';
 import { useHospital } from '../contexts/HospitalContext';
 import { useAuth } from '../contexts/AuthContext';
@@ -12,7 +18,12 @@ import { AcuteProposalLane, AcuteTimelineStatusTile, acuteProposalsForWindow } f
 import MobileTimelineView from './mobile/MobileTimelineView';
 import MobileTimelineRoomDetail from './mobile/MobileTimelineRoomDetail';
 import { useMediaQuery } from '../hooks/useMediaQuery';
-import { useAppDesign } from '../hooks/useAppDesign';
+import ModulePageHeading from './ModulePageHeading';
+import LiveClock from './LiveClock';
+import { useAppTheme } from '../hooks/useAppTheme';
+import { toggleAppTheme } from '../lib/app-theme';
+import { evaluateAroOvertime } from '../lib/aro-overtime';
+import { createAroReconciler } from '../lib/aro-reconcile-client';
 import AroOvertimePopup from './AroOvertimePopup';
 import CapacityForecast from './timeline/CapacityForecast';
 import DayStatistics from './timeline/DayStatistics';
@@ -20,29 +31,55 @@ import DelaySimulator from './timeline/DelaySimulator';
 import PhaseFingerprint from './timeline/PhaseFingerprint';
 import AttentionFeed from './timeline/AttentionFeed';
 import PhaseOptimizer from './timeline/PhaseOptimizer';
-import TimelineHistory from './timeline/TimelineHistory';
+import * as Dialog from '@radix-ui/react-dialog';
 import { TimelineRoomRow, type TimelineHoveredOp } from './timeline/TimelineRoomRow';
 import { TimelineAxisHeader } from './timeline/TimelineAxisHeader';
 import { TimelineCommandBar } from './timeline/TimelineCommandBar';
+import { TimelineOperationTooltip } from './timeline/TimelineOperationTooltip';
+import { TimelineDayMenu } from './timeline/TimelineDayMenu';
+import { TimelineDatedRows } from './timeline/TimelineDatedRows';
+import { TimelineDayOverview } from './timeline/TimelineDayOverview';
+import { TimelineLevels } from './timeline/TimelineLevels';
+import { useTimelineDayData } from '../hooks/useTimelineDayData';
+import { timelineDateFromKey, timelineDayWindow, timelineRecordedDay, timelinePlannedDay, type TimelineDayRecord } from '../lib/timeline-day';
 import './timeline/timeline-refinement.css';
 import './timeline/timeline-landscape.css';
-import { AlertTriangle, X, CheckCircle, Search, Crosshair } from 'lucide-react';
+import './timeline/timeline-typography.css';
+import './timeline/timeline-room-row.css';
+import './timeline/timeline-hover-card.css';
+import './timeline/timeline-page-header.css';
+import './timeline/timeline-popup-layout.css';
+import './timeline/timeline-light-popups.css';
+import './timeline/timeline-detail-sheet.css';
+import './timeline/timeline-tv.css';
+import './timeline/timeline-calendar.css';
+import './timeline/timeline-utilization.css';
+import './timeline/timeline-pauses.css';
+import './timeline/timeline-light.css';
+import { timelinePausesByRoom, type TimelinePauseEvent } from '../lib/timeline-pauses';
+import { timelineUtilization } from '../lib/timeline-utilization';
+import { roomDailyMetrics } from '../lib/room-daily-metrics';
+import { AlertTriangle, X, CheckCircle, Search, Crosshair, Maximize2, CalendarDays, GanttChart, Moon, Sun } from 'lucide-react';
 
 // ========== DESIGN TOKENS, CONSTANTS & HELPERS (extrahováno do ./timeline) ==========
-import { C, TIMELINE_START_HOUR, TIMELINE_HOURS as TIMELINE_HOURS_FULL, ROOM_LABEL_WIDTH_CSS, roomLabelWidthPx, MIN_ROW_HEIGHT, MAX_ROW_HEIGHT } from './timeline/constants';
-import { getTimePercent as getTimePercentRaw, parseTimeToDate, getTimePercentForTimeline as getTimePercentForTimelineRaw, getOperationPosition as getOperationPositionRaw } from './timeline/utils';
+import { C, TIMELINE_START_HOUR, ROOM_LABEL_WIDTH_CSS, roomLabelWidthPx, UTILIZATION_WIDTH_CSS, utilizationWidthPx, MIN_ROW_HEIGHT, MAX_ROW_HEIGHT } from './timeline/constants';
+import { getReadableTextColor, parseTimeToDate } from './timeline/utils';
+import { includeTimelineShiftEnds, liveTimelineRange, recordedTimelineRange, timelineMarkers, timelinePercent, timelinePosition } from '../lib/timeline-visible-range';
+import { useTimelineVisibleRange } from '../hooks/useTimelineVisibleRange';
 import RoomDetailPopup from './timeline/RoomDetailPopup';
 import { useCurrentRoomSpecialties } from '../hooks/useCurrentRoomSpecialties';
-import { clearRoomAroOvertimeStart, fetchTimelineSchedules, markRoomAroOvertimeStart, type TimelineScheduleRow } from '../lib/db';
+import { fetchTimelineSchedules, type TimelineScheduleRow } from '../lib/db';
 import { deriveTimelineOperationalWarnings } from '../lib/timeline-operational-warnings';
 import { useTimelineCompletedOperations } from '../hooks/useTimelineCompletedOperations';
 import { mergeCompletedOperations } from '../lib/completed-operations';
 import { completedCycleSnapshot, dailyCycleStatistics, type CompletedTimelineCycle } from '../lib/timeline-cycle-statistics';
-import { useNowDate, useNowMsAtGranularity } from '../hooks/useSharedClock';
+import { useNowMsAtGranularity } from '../hooks/useSharedClock';
 import { useOperationalThresholds } from '../hooks/useOperationalThresholds';
+import { toast } from './ui/toast';
 
 interface TimelineModuleProps {
   rooms: OperatingRoom[];
+  onNavigate?: (view: string) => void;
   /** Volitelný callback pro ruční obnovení dat (refetch). Pokud chybí, tlačítko se neukáže. */
   onRefresh?: () => Promise<void> | void;
   /** Opens the separate intake module; no clinical room state is changed. */
@@ -53,34 +90,6 @@ interface TimelineModuleProps {
 
 const TIMELINE_OPERATIONAL_TICK_MS = 10_000;
 const localDateKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-
-const TimelineClockDisplay: React.FC = React.memo(() => {
-  // Sdílený tik aplikace. Komponenta je memoizovaná, takže se sekundovým
-  // překreslením mění jen text hodin, nikoli celá časová osa.
-  const clockTime = useNowDate();
-
-  return (
-    <div
-      className="timeline-clock-clean relative flex h-12 w-auto min-w-[108px] xl:min-w-[124px] xl:w-44 shrink-0 flex-col items-center justify-center px-1.5 xl:px-3 py-1"
-      aria-label={`Aktuální čas ${clockTime.toLocaleTimeString('cs-CZ')}`}
-    >
-      <motion.p
-        className="flex items-baseline gap-1 xl:gap-1.5 text-[22px] xl:text-[30px] font-medium leading-none tracking-[-0.04em] tabular-nums whitespace-nowrap"
-        style={{ color: C.textHi }}
-        initial={false}
-      >
-        <span>
-          {clockTime.toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' })}
-        </span>
-        <span className="timeline-clock-seconds text-[11px] xl:text-[12px] font-medium tracking-normal text-white/28 tabular-nums">
-          {clockTime.toLocaleTimeString('cs-CZ', { second: '2-digit' })}
-        </span>
-      </motion.p>
-    </div>
-  );
-});
-
-TimelineClockDisplay.displayName = 'TimelineClockDisplay';
 
 /* ════════ Minimapa dne — komprimovaný přehled obsazenosti s navigací ════════
    Zobrazuje se při zoomu > 1: každý sál je tenká „lane", operace jsou barevné
@@ -98,6 +107,7 @@ interface TimelineMinimapProps {
   zoom: number;
 }
 const TimelineMinimap: React.FC<TimelineMinimapProps> = ({ lanes, nowPct, containerRef, axisRef, zoom }) => {
+  useAppLanguage();
   const [viewport, setViewport] = useState({ left: 0, width: 1 });
   const trackRef = useRef<HTMLDivElement>(null);
 
@@ -106,7 +116,7 @@ const TimelineMinimap: React.FC<TimelineMinimapProps> = ({ lanes, nowPct, contai
     if (!el) return;
     let raf = 0;
     const update = () => {
-      const labelWidth = roomLabelWidthPx(el);
+      const labelWidth = roomLabelWidthPx(el) + utilizationWidthPx(el);
       const fullWidth = Math.max(1, el.scrollWidth - labelWidth);
       const visible = Math.max(0, el.clientWidth - labelWidth);
       setViewport({ left: el.scrollLeft / fullWidth, width: Math.min(1, visible / fullWidth) });
@@ -134,7 +144,7 @@ const TimelineMinimap: React.FC<TimelineMinimapProps> = ({ lanes, nowPct, contai
     if (!track || !el) return;
     const rect = track.getBoundingClientRect();
     const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-    const labelWidth = roomLabelWidthPx(el);
+    const labelWidth = roomLabelWidthPx(el) + utilizationWidthPx(el);
     const fullWidth = el.scrollWidth - labelWidth;
     const visible = el.clientWidth - labelWidth;
     const target = Math.max(0, ratio * fullWidth - visible / 2);
@@ -152,29 +162,29 @@ const TimelineMinimap: React.FC<TimelineMinimapProps> = ({ lanes, nowPct, contai
       onClick={(e) => navigate(e.clientX)}
       onMouseMove={(e) => { if (e.buttons === 1) navigate(e.clientX); }}
       role="scrollbar"
-      aria-label="Minimapa dne — navigace po časové ose"
+      aria-label={tr("Minimapa dne — navigace po časové ose")}
       data-tour="tl-minimap"
       aria-valuenow={Math.round(viewport.left * 100)}
     >
       {/* Lanes s operacemi */}
-      {lanes.map((lane, i) => (
+      {tr(lanes.map((lane, i) => (
         <div
           key={lane.id}
           className="absolute left-0 right-0"
           style={{ top: `${i * laneH}%`, height: `${laneH}%`, padding: '1px 0' }}
         >
-          {lane.emergency && (
+          {tr(lane.emergency && (
             <div className="absolute inset-0" style={{ background: `${C.red}28` }} />
-          )}
-          {lane.segs.map((s, j) => (
+          ))}
+          {tr(lane.segs.map((s, j) => (
             <div
               key={j}
               className={`absolute top-[15%] bottom-[15%] rounded-sm ${s.active ? 'animate-pulse' : ''}`}
               style={{ left: `${s.l}%`, width: `${Math.max(0.4, s.w)}%`, background: s.color, opacity: s.active ? 0.95 : 0.55 }}
             />
-          ))}
+          )))}
         </div>
-      ))}
+      )))}
       {/* Značka teď */}
       <div
         className="absolute top-0 bottom-0 w-px z-10 pointer-events-none"
@@ -191,12 +201,12 @@ const TimelineMinimap: React.FC<TimelineMinimapProps> = ({ lanes, nowPct, contai
   );
 };
 
-import type { SortMode, StatusFilter } from './timeline/row-types';
+import type { StatusFilter } from './timeline/row-types';
 
-function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests, onOpenAcuteRoom }: TimelineModuleProps) {
+function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests, onOpenAcuteRoom, onNavigate }: TimelineModuleProps) {
+  useAppLanguage();
   const phoneViewport = useMediaQuery('(max-width: 767px)');
-  const { design } = useAppDesign();
-  const mobilePhaseDetail = phoneViewport && design === 'cliniq';
+  const mobilePhaseDetail = phoneViewport;
   const { activeHospitalId, tokenRevision, loading: hospitalLoading } = useHospital();
   const { modules, hasModuleAccess, permissionsLoading } = useAuth();
   // Superadmin may configure a disabled module, but that is not authority to
@@ -206,17 +216,16 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
     && hasModuleAccess('acute-requests');
   const acute = useAcuteRequests(acuteEnabled);
   const acuteCycles = useAcuteCycleLinks(acuteEnabled);
-  const linkedRequestIds = useMemo(() => new Set(acuteCycles.links.map(link => link.requestId)), [acuteCycles.links]);
+  const linkedRequestIds = useMemo(() => new Set(acuteCycles.links.map(link => link.requestId)), [acuteCycles.links, getAppLanguage()]);
   const acuteRequests = useMemo(() => acuteEnabled && !acute.error
     ? acute.requests.filter(request => isActiveAcuteRequest(request) && !linkedRequestIds.has(request.id)) : [],
-  [acuteEnabled, acute.error, acute.requests, linkedRequestIds]);
-  const unassignedAcuteCount = useMemo(() => acuteRequests.filter(request => !request.proposedRoomId).length, [acuteRequests]);
+  [acuteEnabled, acute.error, acute.requests, linkedRequestIds, getAppLanguage()]);
+  const unassignedAcuteCount = useMemo(() => acuteRequests.filter(request => !request.proposedRoomId).length, [acuteRequests, getAppLanguage()]);
   // Tolerance pozdního startu prvního výkonu dne — z nastavení zařízení.
   const { thresholds } = useOperationalThresholds();
   const firstCaseGraceMinutes = thresholds.firstCaseGraceMinutes;
   const {
-    completedOperationsByRoom,
-    refreshCompletedOperations,
+    completedOperationsByRoom, recordedOperationsByRoom, eventsByRoom, historyReady,
   } = useTimelineCompletedOperations();
   const mergedRooms = useMemo(() => sourceRooms.map((room) => {
     const eventOperations = completedOperationsByRoom.get(room.id) ?? [];
@@ -228,7 +237,7 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
         eventOperations,
       ),
     };
-  }), [completedOperationsByRoom, sourceRooms]);
+  }), [completedOperationsByRoom, sourceRooms, getAppLanguage()]);
   // Historie může přidat desítky bloků v jediném okamžiku. Odložená hodnota
   // nechá React dokončit interaktivní přepnutí modulu a těžkou grafiku
   // připraví mimo kritickou cestu prvního vykreslení.
@@ -247,10 +256,10 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
       map[s.order_index] = s;
     });
     return map;
-  }, [activeStatuses]);
+  }, [activeStatuses, getAppLanguage()]);
   
   const operationalTimeMs = useNowMsAtGranularity(TIMELINE_OPERATIONAL_TICK_MS);
-  const currentTime = useMemo(() => new Date(operationalTimeMs), [operationalTimeMs]);
+  const currentTime = useMemo(() => new Date(operationalTimeMs), [operationalTimeMs, getAppLanguage()]);
   const operationalWindow = useMemo(() => {
     const start = new Date(currentTime);
     if (start.getHours() < TIMELINE_START_HOUR) start.setDate(start.getDate() - 1);
@@ -259,10 +268,43 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
     end.setDate(end.getDate() + 1);
     end.setHours(TIMELINE_START_HOUR, 0, 0, 0);
     return { startMs: start.getTime(), endMs: end.getTime(), fromDate: localDateKey(start), toDate: localDateKey(end) };
-  }, [currentTime]);
+  }, [currentTime, getAppLanguage()]);
+  // Null follows the live operational day across 07:00; dated views are
+  // independent read-only records, never a simulated current room state.
+  const [selectedDayKey, setSelectedDayKey] = useState<string | null>(null);
+  const isLiveDay = phoneViewport || !selectedDayKey || selectedDayKey === operationalWindow.fromDate;
+  const viewDayKey = isLiveDay ? operationalWindow.fromDate : selectedDayKey!;
+  const viewDayWindow = useMemo(() => timelineDayWindow(viewDayKey), [viewDayKey, getAppLanguage()]);
+  const isFutureDay = !isLiveDay && viewDayKey > operationalWindow.fromDate;
+  const datedData = useTimelineDayData(isLiveDay ? null : viewDayWindow, isFutureDay);
+  const pauseIntervalsByRoom = useMemo(() => {
+    if (isLiveDay) return timelinePausesByRoom(eventsByRoom, operationalTimeMs, sourceRooms);
+    const grouped = new Map<string, TimelinePauseEvent[]>();
+    if (isFutureDay || !datedData.data || datedData.loading || datedData.error) return timelinePausesByRoom(grouped, operationalTimeMs);
+    for (const event of datedData.data.events) {
+      const events = grouped.get(event.operating_room_id) ?? [];
+      events.push(event);
+      grouped.set(event.operating_room_id, events);
+    }
+    return timelinePausesByRoom(grouped, Math.min(operationalTimeMs, viewDayWindow.endMs));
+  }, [isLiveDay, isFutureDay, eventsByRoom, operationalTimeMs, sourceRooms, datedData.data, datedData.loading, datedData.error, viewDayWindow.endMs, getAppLanguage()]);
+  const datedRecords = useMemo(() => {
+    if (isLiveDay || !datedData.data || datedData.loading || datedData.error) return new Map<string, TimelineDayRecord[]>();
+    return isFutureDay ? timelinePlannedDay(datedData.data.schedules, viewDayWindow)
+      : timelineRecordedDay(sourceRooms, datedData.data.events, viewDayWindow, operationalTimeMs);
+  }, [isLiveDay, isFutureDay, datedData.data, datedData.loading, datedData.error, sourceRooms, viewDayWindow, operationalTimeMs, getAppLanguage()]);
+  // Utilization follows the configured shift even when it begins before the
+  // visible 07:00 axis. Keep those records available for measurement only.
+  const utilizationRecords = useMemo(() => {
+    if (isLiveDay || isFutureDay || !datedData.data || datedData.loading || datedData.error) return new Map<string, TimelineDayRecord[]>();
+    const midnight = new Date(viewDayWindow.startMs); midnight.setHours(0, 0, 0, 0);
+    return timelineRecordedDay(sourceRooms, datedData.data.events, {
+      ...viewDayWindow, startMs: midnight.getTime(), hours: (viewDayWindow.endMs - midnight.getTime()) / 3600_000,
+    }, operationalTimeMs);
+  }, [isLiveDay, isFutureDay, datedData.data, datedData.loading, datedData.error, sourceRooms, viewDayWindow, operationalTimeMs, getAppLanguage()]);
   // Plán se mění méně často než živý stav sálů. Krátký periodický refetch
   // zachytí kolize i bez rozšíření realtime publikace a drží tenant oddělený.
-  const { data: plannedSchedules, mutate: refreshPlannedSchedules } = useSWR<TimelineScheduleRow[] | null>(
+  const { data: plannedSchedules } = useSWR<TimelineScheduleRow[] | null>(
     activeHospitalId && !hospitalLoading
       ? ['timeline-planned-schedules', activeHospitalId, tokenRevision, operationalWindow.fromDate]
       : null,
@@ -275,15 +317,13 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
   );
   const warningsByRoom = useMemo(() => deriveTimelineOperationalWarnings(
     rooms, plannedSchedules, currentTime.getTime(), activeStatuses, operationalWindow,
-  ), [rooms, plannedSchedules, currentTime, activeStatuses, operationalWindow]);
+  ), [rooms, plannedSchedules, currentTime, activeStatuses, operationalWindow, getAppLanguage()]);
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
   const [selectedRoom, setSelectedRoom] = useState<OperatingRoom | null>(null);
   const [selectedCycleEndTime, setSelectedCycleEndTime] = useState<Date | null>(null);
-  const [showLegend, setShowLegend] = useState(false);
   const [rowHeight, setRowHeight] = useState<number>(MAX_ROW_HEIGHT);
-  // Hustota řádků: 'auto' = vejít vše na obrazovku; 'compact' = víc sálů (pevná nízká
+  // Hustota řádků: 'auto' = využít plochu při zachování čitelnosti; 'compact' = víc sálů (pevná nízká
   // výška + scroll); 'comfort' = víc detailu (pevná vyšší výška + scroll).
-  const [density, setDensity] = useState<'auto' | 'compact' | 'comfort'>('auto');
   const [showAroPopup, setShowAroPopup] = useState(false);
   const [showForecast, setShowForecast] = useState(false);
   const [showStats, setShowStats] = useState(false);
@@ -299,13 +339,10 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
   const zoom = 1;
   const [hoveredOp, setHoveredOp] = useState<TimelineHoveredOp | null>(null);
   // --- Další funkce: řazení, souhrn dne, živá data ---
-  const [sortMode, setSortMode] = useState<SortMode>('default');
-  const [showSortMenu, setShowSortMenu] = useState(false);
+  const density = 'auto' as const;
+  const showSummary = false;
   const [showToolsMenu, setShowToolsMenu] = useState(false);
-  const [showSummary, setShowSummary] = useState(false);
   const [statsRoomId, setStatsRoomId] = useState<string | null>(null);
-  const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
-  const [isRefreshing, setIsRefreshing] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const timelineRef = useRef<HTMLDivElement>(null);
   /** Šířka časové osy — určuje hustotu a velikost hodinových popisků. */
@@ -329,6 +366,16 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
   const moduleRootRef = useRef<HTMLDivElement>(null);
   // TV / fullscreen režim — pro nástěnnou obrazovku na operačním traktu
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const fullscreenReturnFocusRef = useRef<HTMLElement | null>(null);
+  // TV mode retains its dedicated palette without changing the saved preference.
+  const appTheme = useAppTheme();
+  const timelineTone = isFullscreen ? 'dark' : appTheme;
+  const switchTimelineTone = toggleAppTheme;
+  // Světlý vzhled živého dne na počítači kreslí sály jako svislé sloupce („Hladiny"); TV režim a mobil beze změny.
+  // Světlý vzhled má stejné rozvržení jako tmavý (rozhodnutí 27. 11. 2026); pohled „Hladiny“
+  // zůstává v kódu vypnutý, aby se k němu dalo vrátit.
+  const LEVELS_VIEW_ENABLED = false;
+  const showLevels = LEVELS_VIEW_ENABLED && timelineTone === 'light' && isLiveDay && !isFullscreen && !phoneViewport;
 
   // Živý popup ukládá pouze ID. Aktuální objekt sálu se při každém renderu
   // vezme z centrálního SWR/Realtime pole `rooms`, takže nevzniká další dotaz
@@ -349,7 +396,7 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
     if (selectedRoom) return selectedRoom;
     if (!selectedRoomId) return null;
     return rooms.find(room => room.id === selectedRoomId) ?? null;
-  }, [rooms, selectedRoom, selectedRoomId]);
+  }, [rooms, selectedRoom, selectedRoomId, getAppLanguage()]);
 
   const openCompletedCycle = useCallback((room: OperatingRoom, cycle: CompletedTimelineCycle) => {
     setSelectedRoomId(null);
@@ -358,61 +405,66 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
   }, []);
 
   useEffect(() => {
-    const onFsChange = () => setIsFullscreen(!!document.fullscreenElement);
+    const onFsChange = () => {
+      const active = document.fullscreenElement === moduleRootRef.current;
+      setIsFullscreen(active);
+    };
+    onFsChange();
     document.addEventListener('fullscreenchange', onFsChange);
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);
 
-  const toggleFullscreen = useCallback(() => {
-    if (document.fullscreenElement) {
-      void document.exitFullscreen();
-    } else {
-      void moduleRootRef.current?.requestFullscreen?.();
+  useLayoutEffect(() => {
+    if (isFullscreen) moduleRootRef.current?.focus({ preventScroll: true });
+    else if (fullscreenReturnFocusRef.current?.isConnected) {
+      fullscreenReturnFocusRef.current.focus({ preventScroll: true });
+      fullscreenReturnFocusRef.current = null;
+    }
+  }, [isFullscreen]);
+
+  const toggleFullscreen = useCallback(async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else {
+        fullscreenReturnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        await moduleRootRef.current?.requestFullscreen?.();
+      }
+    } catch {
+      fullscreenReturnFocusRef.current = null;
+      toast.error(tr('Prohlížeč nepovolil celou obrazovku. Zkuste tlačítko TV režimu znovu.'));
     }
   }, []);
 
-  // Po každé změně dat (realtime/refetch) aktualizuj „poslední aktualizace"
-  useEffect(() => { setLastUpdated(new Date()); }, [rooms]);
-
-  // Ruční obnovení dat
-  const handleRefresh = useCallback(async () => {
-    if (!onRefresh || isRefreshing) return;
-    setIsRefreshing(true);
-    try {
-      await Promise.all([
-        Promise.resolve(onRefresh()),
-        refreshCompletedOperations(),
-        refreshPlannedSchedules(),
-      ]);
-      setLastUpdated(new Date());
-    } finally {
-      setIsRefreshing(false);
-    }
-  }, [onRefresh, isRefreshing, refreshCompletedOperations, refreshPlannedSchedules]);
-
-  // ── Dynamický rozsah osy ──
-  // Standardně osa končí v 0:00 (7:00 → 24:00 = 17 h). Jakmile aktuální čas
-  // překročí půlnoc (0:00–6:59), rozsah se rozšíří na plných 24 h (7:00 → 7:00),
-  // aby byl vidět i noční provoz až do konce (6:00). Lokální definice stíní
-  // konstantu i utils funkce, takže se dynamický rozsah propíše do celé osy.
-  const afterMidnight = currentTime.getHours() < TIMELINE_START_HOUR;
-  const TIMELINE_HOURS = afterMidnight ? TIMELINE_HOURS_FULL : (24 - TIMELINE_START_HOUR);
-  const TIME_MARKERS = Array.from({ length: TIMELINE_HOURS + 1 }, (_, i) => i);
-  const getTimePercent = (date: Date) => getTimePercentRaw(date, TIMELINE_HOURS);
-  const getTimePercentForTimeline = (date: Date, ref: Date) => getTimePercentForTimelineRaw(date, ref, TIMELINE_HOURS);
-  const getOperationPosition = (s: Date, e: Date, ct: Date) => getOperationPositionRaw(s, e, ct, TIMELINE_HOURS);
+  // Keep the 07:00 origin and fit both activity and scheduled shift ends.
+  const rangeNowMs = Math.ceil(operationalTimeMs / 60_000) * 60_000;
+  const requestedRange = useMemo(() => {
+    const range = isLiveDay ? liveTimelineRange(rooms, rangeNowMs, viewDayWindow)
+      : recordedTimelineRange(Array.from(datedRecords.values()).flat(), viewDayWindow);
+    return includeTimelineShiftEnds(range, rooms);
+  }, [isLiveDay, datedRecords, viewDayWindow, rooms, rangeNowMs, getAppLanguage()]);
+  const visibleRange = useTimelineVisibleRange(requestedRange, `${activeHospitalId}:${viewDayKey}:${isLiveDay ? 'live' : datedData.loading ? 'loading' : 'dated'}`,
+    Boolean(hoveredOp || selectedRoomId || selectedRoom || statsRoomId || showHistory || showAroPopup || showForecast || showStats || showSimulator || showFingerprint || showAttention || showPhaseOptimizer));
+  const axisHours = (visibleRange.endMs - visibleRange.startMs) / 3600_000;
+  const TIMELINE_HOURS = axisHours;
+  const TIME_MARKERS = timelineMarkers(visibleRange);
+  const getTimePercent = (date: Date) => timelinePercent(date.getTime(), visibleRange);
+  const getTimePercentForTimeline = (date: Date, _reference: Date) => timelinePercent(date.getTime(), visibleRange);
+  const getOperationPosition = (start: Date, end: Date, _now: Date) => timelinePosition(start.getTime(), end.getTime(), visibleRange);
+  const visibleDatedRecords = useMemo(() => new Map(Array.from(datedRecords, ([id, records]) => [id,
+    records.map(record => ({ ...record, ...timelinePosition(Date.parse(record.startedAt), Date.parse(record.observedUntil), visibleRange) })),
+  ])), [datedRecords, visibleRange.startMs, visibleRange.endMs, getAppLanguage()]);
 
   // Skok na aktuální čas — odscrolluje osu i řádky tak, aby byl „teď" indikátor uprostřed.
   const scrollToNow = useCallback(() => {
     const container = rowsContainerRef.current;
     if (!container) return;
     const nowPct = getTimePercent(new Date()) / 100; // 0..1 v rámci osy
-    const labelWidth = roomLabelWidthPx(container);
+    const labelWidth = roomLabelWidthPx(container) + utilizationWidthPx(container);
     const fullWidth = container.scrollWidth - labelWidth;
     const target = Math.max(0, nowPct * fullWidth - (container.clientWidth - labelWidth) / 2);
     container.scrollTo({ left: target, behavior: 'smooth' });
     if (timelineRef.current) timelineRef.current.scrollTo({ left: target, behavior: 'smooth' });
-  }, []);
+  }, [visibleRange.startMs, visibleRange.endMs]);
 
   // Klávesové zkratky: T = skok na teď, F = celá obrazovka.
   // Ignorují se, když uživatel píše do inputu.
@@ -422,28 +474,23 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 't' || e.key === 'T') {
+        setSelectedDayKey(null);
         scrollToNow();
       } else if (e.key === 'f' || e.key === 'F') {
         toggleFullscreen();
-      } else if (e.key === 'Escape') {
-        exitScrubRef.current?.();
+
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [scrollToNow, toggleFullscreen]);
-  // exitScrub je definován níže — ref obchází pořadí deklarací
-  const exitScrubRef = useRef<(() => void) | null>(null);
-
-
-
   // Těžká timeline se nepřepočítává každou sekundu. Sdílený aplikační časovač
   // ji probudí po 10 s a při skryté záložce se automaticky uspí.
 
   /* --- Sály v původním pořadí; nouzové/uzamčené zůstávají na své pozici --- */
   const sortedRooms = useMemo(() => {
     return [...rooms];
-  }, [rooms]);
+  }, [rooms, getAppLanguage()]);
 
   const roomRequiresAttention = useCallback((room: OperatingRoom) => {
     const estimatedEnd = room.estimatedEndTime ? new Date(room.estimatedEndTime).getTime() : null;
@@ -479,58 +526,54 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
       const isRoomActive = room.currentStepIndex > 0 || room.isLocked || room.isPaused;
       if (statusFilter === 'active') return isRoomActive;
       if (statusFilter === 'free') return !isRoomActive;
-      if (statusFilter === 'attention') return roomRequiresAttention(room);
+      // „Pozor" v živém dni už není; výběr přenesený ze záznamu nebo plánu ukáže všechny sály.
       return true;
     });
 
-    // Řazení dle zvoleného režimu (nemutuje původní pole)
-    if (sortMode === 'name') {
-      return [...filtered].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'cs'));
-    }
-    if (sortMode === 'status') {
-      // Aktivní/uzamčené/pauza první, pak volné; sekundárně dle názvu
-      const rank = (r: OperatingRoom) =>
-        r.isEmergency ? 0 : (r.currentStepIndex > 0 || r.isLocked || r.isPaused) ? 1 : 2;
-      return [...filtered].sort((a, b) => rank(a) - rank(b) || (a.name || '').localeCompare(b.name || '', 'cs'));
-    }
     return filtered; // 'default' = původní pořadí (sort_order z DB)
-  }, [sortedRooms, statusFilter, sortMode, roomRequiresAttention]);
+  }, [sortedRooms, statusFilter, getAppLanguage()]);
+
+  const datedDisplayRooms = useMemo(() => {
+    const list = sourceRooms.filter(room => {
+      const records = datedRecords.get(room.id) ?? [];
+      if (statusFilter === 'active') return records.length > 0;
+      if (statusFilter === 'free') return records.length === 0;
+      if (statusFilter === 'attention') return isFutureDay
+        ? records.some((record, i) => records.some((other, j) => i !== j && record.left < other.left + other.width && other.left < record.left + record.width))
+        : records.some(record => !record.startKnown || !record.endedAt);
+      return true;
+    });
+    return list;
+  }, [sourceRooms, datedRecords, statusFilter, isFutureDay, getAppLanguage()]);
+  const displayedRows = isLiveDay ? displayRooms : datedDisplayRooms;
 
   // Pro statistiky zobrazujeme VŠECHNY sály bez filtrování
-  const allRoomsForStats = useMemo(() => {
-    const filtered = sortedRooms;
-    
-    if (sortMode === 'name') {
-      return [...filtered].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'cs'));
-    }
-    if (sortMode === 'status') {
-      const rank = (r: OperatingRoom) =>
-        r.isEmergency ? 0 : (r.currentStepIndex > 0 || r.isLocked || r.isPaused) ? 1 : 2;
-      return [...filtered].sort((a, b) => rank(a) - rank(b) || (a.name || '').localeCompare(b.name || '', 'cs'));
-    }
-    return filtered;
-  }, [sortedRooms, sortMode]);
-  
-  // Calculate responsive row height — všechny sály se MUSÍ vejít bez scrollování.
+  const allRoomsForStats = sortedRooms;
+
+  const dayWindowStartMs = visibleRange.startMs;
+  const acuteProposalsByRoom = useMemo(() => new Map(displayRooms.map(room => [room.id,
+    acuteProposalsForWindow(acuteRequests, room.id, dayWindowStartMs, visibleRange.endMs),
+  ])), [acuteRequests, dayWindowStartMs, displayRooms, visibleRange.endMs, getAppLanguage()]);
+  const acuteProposalRowCount = Array.from(acuteProposalsByRoom.values()).reduce((count, proposals) => count + proposals.length, 0);
+
+  // Rozdělí dostupnou výšku, ale zachová čitelné minimum a svislé posouvání.
   // useLayoutEffect: výška se nastaví PŘED prvním vykreslením → žádné poskočení/blikání.
   useLayoutEffect(() => {
     const calculateRowHeight = () => {
-      const count = displayRooms.length;
+      const count = displayedRows.length;
       if (rowsContainerRef.current && count > 0) {
         // Pevné hustoty — nezávislé na počtu sálů (scroll zapnut v kontejneru).
-        if (density === 'compact') { setRowHeight(34); return; }
-        if (density === 'comfort') { setRowHeight(88); return; }
-        // 'auto' — všechny sály se vejdou bez scrollování.
+        // 'auto' — řádky vyplní plochu, čitelnost má přednost před zmenšováním.
         const containerHeight = rowsContainerRef.current.clientHeight;
         // Řádky tvoří souvislou tabulku bez mezer a bez svislého odsazení.
         // Dostupnou výšku proto rozdělíme celou, aby poslední sál vždy dosedl
         // přesně na spodní hranu kontejneru.
         const totalGapPx = 0;
         const totalPaddingPx = 0;
-        const availableHeight = Math.max(0, containerHeight - totalGapPx - totalPaddingPx);
+        const availableHeight = Math.max(0, containerHeight - totalGapPx - totalPaddingPx - (isLiveDay ? acuteProposalRowCount * 44 : 0));
         // Math.floor → zaokrouhli dolů, aby ani 1px subpixel rounding nezpůsobil overflow
         const calculatedHeight = Math.floor(availableHeight / count);
-        const clampedHeight = Math.max(MIN_ROW_HEIGHT, calculatedHeight);
+        const clampedHeight = Math.max(1, calculatedHeight);
         setRowHeight(clampedHeight);
       }
     };
@@ -544,7 +587,7 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
     }
 
     return () => resizeObserver.disconnect();
-  }, [displayRooms.length, density]);
+  }, [displayedRows.length, density, acuteProposalRowCount, isLiveDay]);
 
   // Auto-scroll to current time position on mount - NE POTŘEBA KDYŽ JE VŠE VIDITELNÉ
   // useEffect(() => {
@@ -558,8 +601,8 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
   // }, []);
 
   const nowPercent = getTimePercent(currentTime);
-  const currentHour = currentTime.getHours();
-  const currentMin = currentTime.getMinutes();
+  const nowLabel = [currentTime.getHours(), currentTime.getMinutes()]
+    .map(value => String(value).padStart(2, '0')).join(':');
 
   /* --- Stats --- */
   const stats = useMemo(() => {
@@ -581,21 +624,11 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
     const nursesFree = rooms.filter(r => r.staff?.nurse?.name && r.currentStepIndex === 0).length;
     const emergencyCount = rooms.filter(r => r.isEmergency).length;
     return { operations, cleaning, free, completed, doctorsWorking, doctorsFree, nursesWorking, nursesFree, emergencyCount };
-  }, [rooms, activeStatuses.length]);
+  }, [rooms, activeStatuses.length, getAppLanguage()]);
 
-  /* --- Vytížení po sálech (POUZE dnešní den, reálná data z DB):
-     pro každý sál spočítá počet operací, pracovní kapacitu (z rozvrhu dne,
-     minus pauza), obsazené minuty (z dnešních dokončených + probíhající
-     operace; pauza se NEpočítá), vytíženost v % a rozpad času po fázích
-     operačního cyklu (per-room timeline). --- */
+  // Full-shift capacity for the overview, and the dashboard's elapsed-shift efficiency for each room.
   const roomUtilization = useMemo(() => {
-    const dayKeys = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const;
-    const todayKey = dayKeys[currentTime.getDay()];
-    const now = currentTime.getTime();
-
-    // Hranice dnešního dne; samotné využití níže navíc ořízneme na směnu sálu.
-    const dayStart = new Date(currentTime); dayStart.setHours(0, 0, 0, 0);
-    const startMs = dayStart.getTime();
+    const selectedDate = new Date(viewDayWindow.startMs);
     // Mapa barev/názvů fází podle POZICE v poli activeStatuses (stejně jako hlavní timeline)
     const stepColorMap: Record<number, string> = {};
     const stepNameMap: Record<number, string> = {};
@@ -607,67 +640,24 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
     // Statistiky vždy počítáme ze VŠECH sálů (nezávisle na filtru časové osy)
     const roomsToProcess = allRoomsForStats;
     const rows = roomsToProcess.map((room) => {
-      // Pracovní kapacita dne (minuty) = (konec − začátek) − denní pauza
-      const schedule = room.weeklySchedule || DEFAULT_WEEKLY_SCHEDULE;
-      const today = schedule[todayKey];
-      let workingMinutes = 0;
-      let workStartMs = 0;
-      let workEndMs = 0;
-      let workingScale = 0;
-      if (today?.enabled) {
-        const startM = today.startHour * 60 + today.startMinute;
-        const endM = today.endHour * 60 + today.endMinute;
-        const breakM = today.breakMinutes ?? DEFAULT_DAILY_BREAK_MINUTES;
-        const grossMinutes = Math.max(0, endM - startM);
-        workingMinutes = Math.max(0, grossMinutes - Math.min(breakM, grossMinutes));
-        workStartMs = startMs + startM * 60_000;
-        workEndMs = startMs + endM * 60_000;
-        workingScale = grossMinutes > 0 ? workingMinutes / grossMinutes : 0;
-      }
-
-      const workingOverlapMs = (intervalStart: number, intervalEnd: number) => {
-        if (workingMinutes <= 0 || intervalEnd <= intervalStart) return 0;
-        const overlapStart = Math.max(intervalStart, workStartMs);
-        const overlapEnd = Math.min(intervalEnd, workEndMs);
-        return overlapEnd > overlapStart ? (overlapEnd - overlapStart) * workingScale : 0;
+      const records = utilizationRecords.get(room.id) ?? [];
+      const measuredRoom: OperatingRoom = isLiveDay ? {
+        ...room, completedOperations: mergeCompletedOperations(room.completedOperations ?? [], recordedOperationsByRoom.get(room.id) ?? []),
+      } : {
+        ...room, currentStepIndex: 0, isPaused: false, isEmergency: false,
+        completedOperations: isFutureDay ? [] : records.map(record => ({
+          startedAt: record.startedAt, endedAt: record.observedUntil, statusHistory: record.statusHistory,
+        })),
       };
-
-      let occupiedMs = 0;
-      // Počet cyklů a fáze jsou za celý den, nejen za nastavenou směnu.
-      // Směna omezuje pouze výpočet využití pracovní kapacity.
-      const { operations, durationMs, phaseMs, pausedMs, isRunning } = dailyCycleStatistics(room, currentTime);
-
-      // Dokončené operace — započítá se výhradně průnik se směnou.
-      (room.completedOperations || []).forEach((op) => {
-        const s = new Date(op.startedAt).getTime();
-        const e = new Date(op.endedAt).getTime();
-        if (Number.isFinite(s) && Number.isFinite(e) && e > s) {
-          const occupiedInShift = workingOverlapMs(s, e);
-          if (occupiedInShift <= 0) return;
-          occupiedMs += occupiedInShift;
-        }
-      });
-
-      // Probíhající operace — pouze její část uvnitř směny; pauza se nepočítá.
-      if (isRunning && room.operationStartedAt) {
-        const s = new Date(room.operationStartedAt as string).getTime();
-        const pauseStart = room.isPaused && room.pausedAt ? new Date(room.pausedAt).getTime() : NaN;
-        const measuredEnd = Number.isFinite(pauseStart) ? Math.min(now, pauseStart) : now;
-        const occupiedInShift = workingOverlapMs(s, measuredEnd);
-        if (occupiedInShift > 0) {
-          occupiedMs += occupiedInShift;
-        }
-      }
-
-      // Databázové duplicity ani souběžné intervaly nesmí překročit kapacitu.
-      occupiedMs = Math.min(occupiedMs, workingMinutes * 60_000);
-      const occupiedMinutes = Math.round(occupiedMs / 60000);
-      
-      // Využití = obsazené minuty uvnitř směny / čistá pracovní kapacita.
-      // Sál bez nastavené pracovní doby má 0 %, nikoli náhradní osmihodinový základ.
-      const utilizationPct = workingMinutes > 0
-        ? Math.min(100, Math.max(0, Math.round((occupiedMinutes / workingMinutes) * 100)))
-        : 0;
+      const completeHistory = isLiveDay ? historyReady
+        : !isFutureDay && !!datedData.data && !datedData.loading && !datedData.error
+          && records.every(record => record.startKnown && !!record.endedAt);
+      const dailyMetrics = completeHistory
+        ? roomDailyMetrics(measuredRoom, currentTime.getTime(), isLiveDay ? undefined : viewDayKey)
+        : { efficiency: null, idleMinutes: null, shift: 'Čeká na úplné záznamy cyklů' };
+      const utilization = timelineUtilization(measuredRoom, selectedDate, currentTime, completeHistory);
+      const { workingMinutes, occupiedMinutes, utilizationPct, utilizationAvailable } = utilization;
+      const { operations, durationMs, phaseMs, pausedMs, isRunning } = dailyCycleStatistics(measuredRoom, currentTime, viewDayWindow);
 
       const avgOpMin = operations > 0 ? Math.round(durationMs / 60000 / operations) : 0;
 
@@ -691,13 +681,15 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
         id: room.id,
         name: room.name,
         department: room.department,
-        isEmergency: !!room.isEmergency,
-        isPaused: !!room.isPaused,
+        isEmergency: !!measuredRoom.isEmergency,
+        isPaused: !!measuredRoom.isPaused,
         isRunning,
         operations,
         workingMinutes,
         occupiedMinutes,
         utilizationPct,
+        utilizationAvailable,
+        dailyMetrics,
         avgOpMin,
         phases,
         phaseTotalMs,
@@ -728,8 +720,8 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
       ? Math.min(100, Math.max(0, Math.round((totals.occupiedMinutes / totals.workingMinutes) * 100)))
       : 0;
 
-    return { rows, totals: { ...totals, utilizationPct: totalUtilizationPct } };
-    }, [allRoomsForStats, displayRooms, currentTime, activeStatuses, showSummary]);
+    return { rows, totals: { ...totals, utilizationPct: totalUtilizationPct, utilizationAvailable: rows.some(row => row.utilizationAvailable) && rows.every(row => row.workingMinutes === 0 || row.utilizationAvailable) } };
+    }, [allRoomsForStats, currentTime, activeStatuses, viewDayWindow, viewDayKey, isLiveDay, isFutureDay, utilizationRecords, recordedOperationsByRoom, datedData.data, datedData.loading, datedData.error, historyReady, getAppLanguage()]);
 
   // Barva podle míry vytížení sálu
   const utilColor = (pct: number): string => {
@@ -767,7 +759,7 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
         .sort((a, b) => a.s - b.s);
 
       // Probíhající operace se počítá jako další start (pro turnover i FCOTS)
-      if (room.operationStartedAt && room.currentStepIndex > 0 && !room.isLocked) {
+      if (room.operationStartedAt && room.currentStepIndex > 0) {
         const t = new Date(room.operationStartedAt).getTime();
         if (Number.isFinite(t) && t >= dayStartMs) ops.push({ s: t, e: Number.POSITIVE_INFINITY });
       }
@@ -795,15 +787,12 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
       fcotsPct: firstEligible > 0 ? Math.round((firstOnTime / firstEligible) * 100) : null,
       fcotsDetail: firstEligible > 0 ? `${firstOnTime}/${firstEligible}` : null,
     };
-  }, [rooms, currentTime, roomUtilization, firstCaseGraceMinutes]);
+  }, [rooms, currentTime, roomUtilization, firstCaseGraceMinutes, getAppLanguage()]);
 
   /* --- Data pro minimapu dne (komprimované lanes všech zobrazených sálů) --- */
   const minimapLanes = useMemo<MinimapLane[]>(() => {
-    const windowStart = new Date(currentTime);
-    windowStart.setHours(TIMELINE_START_HOUR, 0, 0, 0);
-    if (currentTime.getHours() < TIMELINE_START_HOUR) windowStart.setDate(windowStart.getDate() - 1);
-    const startMs = windowStart.getTime();
-    const spanMs = TIMELINE_HOURS * 3600_000;
+    const startMs = visibleRange.startMs;
+    const spanMs = visibleRange.endMs - startMs;
     const pct = (t: number) => Math.max(0, Math.min(100, ((t - startMs) / spanMs) * 100));
 
     return displayRooms.map((room) => {
@@ -816,7 +805,7 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
         const w = pct(e) - l;
         if (w > 0) segs.push({ l, w, color: 'rgba(148, 163, 184, 0.85)' });
       });
-      if (room.operationStartedAt && room.currentStepIndex > 0 && !room.isLocked) {
+      if (room.operationStartedAt && room.currentStepIndex > 0) {
         const s = new Date(room.operationStartedAt).getTime();
         if (Number.isFinite(s)) {
           const l = pct(s);
@@ -830,68 +819,10 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
       }
       return { id: room.id, segs, emergency: !!room.isEmergency };
     });
-  }, [displayRooms, currentTime, activeStatuses]);
+  }, [displayRooms, currentTime, activeStatuses, visibleRange.startMs, visibleRange.endMs, getAppLanguage()]);
 
 
   /* Auto-sledování „teď" odstraněno spolu se zoomem — celý den je vždy vidět. */
-
-  /* ════════ ČASOVÁ LUPA & REPLAY DNE (time-travel) ════════
-     Scrub režim: tažením myši po ose se zobrazí stav VŠECH sálů v daném
-     okamžiku (rekonstrukce z historie statusů). Replay: kinematické
-     přehrání celého dne od 7:00 do teď. */
-  const [scrubActive, setScrubActive] = useState(false);
-  const [scrubTime, setScrubTime] = useState<number | null>(null);
-
-  const dayWindowStartMs = operationalWindow.startMs;
-  const acuteProposalsByRoom = useMemo(() => new Map(displayRooms.map(room => [room.id,
-    acuteProposalsForWindow(acuteRequests, room.id, dayWindowStartMs, dayWindowStartMs + TIMELINE_HOURS * 3600_000),
-  ])), [acuteRequests, dayWindowStartMs, displayRooms, TIMELINE_HOURS]);
-  const acuteProposalRowCount = Array.from(acuteProposalsByRoom.values()).reduce((count, proposals) => count + proposals.length, 0);
-
-  // Stav sálu v libovolném čase t — z dokončených operací i živé historie
-  const statusAtTime = useCallback((room: OperatingRoom, t: number): { color: string; name: string } | null => {
-    const colorOf = (idx: number, fb?: string) =>
-      activeStatuses[idx]?.accent_color || activeStatuses[idx]?.color || fb || '#6b7280';
-    const nameOf = (idx: number, fb?: string) => activeStatuses[idx]?.name || fb || 'Fáze';
-    const findPhase = (hist: Array<{ stepIndex: number; startedAt: string; color?: string; stepName?: string }> | undefined) => {
-      if (!hist || hist.length === 0) return null;
-      let cur: { stepIndex: number; startedAt: string; color?: string; stepName?: string } | null = null;
-      for (const h of hist) {
-        const hs = new Date(h.startedAt).getTime();
-        if (Number.isFinite(hs) && hs <= t) cur = h; else break;
-      }
-      return cur;
-    };
-    for (const op of room.completedOperations || []) {
-      const os = new Date(op.startedAt).getTime();
-      const oe = new Date(op.endedAt).getTime();
-      if (!Number.isFinite(os) || !Number.isFinite(oe)) continue;
-      if (t >= os && t <= oe) {
-        const cur = findPhase(op.statusHistory);
-        if (cur) return { color: colorOf(cur.stepIndex, cur.color), name: cur.stepName || nameOf(cur.stepIndex) };
-        return { color: '#6b7280', name: 'Operace' };
-      }
-    }
-    if (room.operationStartedAt && room.currentStepIndex > 0 && !room.isLocked) {
-      const os = new Date(room.operationStartedAt).getTime();
-      if (Number.isFinite(os) && t >= os && t <= currentTime.getTime()) {
-        const cur = findPhase(room.statusHistory);
-        if (cur) return { color: colorOf(cur.stepIndex, cur.color), name: cur.stepName || nameOf(cur.stepIndex) };
-      }
-    }
-    return null;
-  }, [activeStatuses, currentTime]);
-
-  const exitScrub = useCallback(() => {
-    setScrubActive(false);
-    setScrubTime(null);
-  }, []);
-
-  useEffect(() => { exitScrubRef.current = exitScrub; }, [exitScrub]);
-
-  const scrubPct = scrubTime !== null
-    ? Math.max(0, Math.min(100, ((scrubTime - dayWindowStartMs) / (TIMELINE_HOURS * 3600_000)) * 100))
-    : null;
 
   // Formát minut → "6h 31m" (nebo "31m")
   const fmtMin = (min: number): string => {
@@ -911,12 +842,7 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
 
      Když sál z přesahu vystoupí (operatér zkrátil odhad nebo výkon skončil),
      příznak se v databázi zruší a uvolní místo ostatním. */
-  const aroWriteInFlightRef = useRef<Set<string>>(new Set());
-
   const aroOvertimeRooms = useMemo(() => {
-    const dayKeys = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const;
-    const todayKey = dayKeys[currentTime.getDay()];
-    
     const overtimeList: Array<{
       roomId: string;
       roomName: string;
@@ -927,80 +853,49 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
     }> = [];
     
     rooms.forEach(room => {
-      // Skip non-active or emergency rooms (locked rooms CAN be in ARO overtime)
-      if (room.currentStepIndex >= 6 || room.isEmergency) return;
-      
-      // Get estimated end time
-      let endTime: Date | null = null;
-      if (room.estimatedEndTime) {
-        endTime = new Date(room.estimatedEndTime);
-      } else if (room.currentProcedure?.startTime && room.currentProcedure?.estimatedDuration) {
-        const startDate = parseTimeToDate(room.currentProcedure.startTime);
-        endTime = new Date(startDate.getTime() + room.currentProcedure.estimatedDuration * 60 * 1000);
-      }
-      
-      if (!endTime) return;
-      
-      // Get room's working hours for today
-      const schedule = room.weeklySchedule || DEFAULT_WEEKLY_SCHEDULE;
-      const todaySchedule = schedule[todayKey];
-      
-      if (!todaySchedule.enabled) return;
-      
-      // Calculate working end time
-      const workingEndTime = new Date(currentTime);
-      workingEndTime.setHours(todaySchedule.endHour, todaySchedule.endMinute, 0, 0);
-      
-      // Check if estimated end exceeds working hours
-      if (endTime > workingEndTime) {
-        const overtimeMinutes = Math.round((endTime.getTime() - workingEndTime.getTime()) / (1000 * 60));
-
-        // Okamžik vstupu do přesahu z databáze. Dokud se nezapsal (první
-        // detekce), řadíme sál dočasně na konec — po zápisu a nejbližším
-        // načtení dat se srovná na správné místo.
-        const since = room.aroOvertimeSince ? new Date(room.aroOvertimeSince).getTime() : null;
-
-        overtimeList.push({
-          roomId: room.id,
-          roomName: room.name,
-          estimatedEndTime: endTime,
-          workingEndTime,
-          overtimeMinutes,
-          enteredAt: since ?? Number.MAX_SAFE_INTEGER,
-        });
-      }
+      // One facility timezone across every display; device timezone must never
+      // make two viewers disagree and repeatedly set/clear the shared flag.
+      const overtime = evaluateAroOvertime(room, currentTime);
+      if (!overtime) return;
+      const since = room.aroOvertimeSince ? Date.parse(room.aroOvertimeSince) : NaN;
+      overtimeList.push({
+        roomId: room.id,
+        roomName: room.name,
+        ...overtime,
+        enteredAt: Number.isFinite(since) ? since : Number.MAX_SAFE_INTEGER,
+      });
     });
 
     // Kdo dřív překročil pracovní dobu, dostane ARO #1. Sály bez zapsaného
     // času (těsně po detekci) mají shodný klíč — rozhodne jméno, aby pořadí
     // nekmitalo mezi rerendery.
     return overtimeList.sort((a, b) =>
-      a.enteredAt - b.enteredAt || a.roomName.localeCompare(b.roomName, 'cs'),
+      a.enteredAt - b.enteredAt || a.roomName.localeCompare(b.roomName, getAppLocale()),
     );
-  }, [rooms, currentTime]);
+  }, [rooms, currentTime, getAppLanguage()]);
 
-  /* Zápis a rušení příznaku přesahu. Běží mimo výpočet výše, aby memo zůstalo
-     bez vedlejších efektů. Souběh mezi zařízeními řeší podmíněný zápis
-     v databázi — uloží se jen první záznam. */
+  // A viewer never chooses the value/date to persist. Reconcile from fresh
+  // server data and its clock; contradictory/stale clients cannot toggle it.
+  const reconcileAro = useMemo(() => createAroReconciler(async (roomId) => {
+    const response = await fetch('/api/rooms/aro-overtime', {
+      method: 'POST', credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ roomId, hospitalId: activeHospitalId }),
+    });
+    if (!response.ok) throw new Error('ARO reconciliation failed');
+  }), [activeHospitalId, tokenRevision, getAppLanguage()]);
+
   useEffect(() => {
-    const overtimeIds = new Set(aroOvertimeRooms.map(r => r.roomId));
-
+    if (!isLiveDay || hospitalLoading || permissionsLoading || !activeHospitalId) return;
+    const overtimeIds = new Set(aroOvertimeRooms.map(room => room.roomId));
     for (const room of rooms) {
       const inOvertime = overtimeIds.has(room.id);
-      const hasFlag = !!room.aroOvertimeSince;
-      if (inOvertime === hasFlag) continue;              // stav sedí, nic neděláme
-      if (aroWriteInFlightRef.current.has(room.id)) continue; // zápis už běží
-
-      aroWriteInFlightRef.current.add(room.id);
-      const done = () => aroWriteInFlightRef.current.delete(room.id);
-
-      if (inOvertime) {
-        void markRoomAroOvertimeStart(room.id, new Date().toISOString()).finally(done);
-      } else {
-        void clearRoomAroOvertimeStart(room.id).finally(done);
-      }
+      if (inOvertime === Boolean(room.aroOvertimeSince)) continue;
+      const signature = JSON.stringify([room.stateRevision, inOvertime, room.aroOvertimeSince,
+        room.currentStepIndex, room.isEmergency, room.estimatedEndTime, room.weeklySchedule]);
+      void reconcileAro(room.id, signature);
     }
-  }, [aroOvertimeRooms, rooms]);
+  }, [aroOvertimeRooms, rooms, reconcileAro, isLiveDay, hospitalLoading, permissionsLoading, activeHospitalId]);
 
   const attentionCount = useMemo(() => {
     const flagged = new Set(aroOvertimeRooms.map((room) => room.roomId));
@@ -1008,19 +903,8 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
       if (roomRequiresAttention(room)) flagged.add(room.id);
     });
     return flagged.size;
-  }, [aroOvertimeRooms, rooms, roomRequiresAttention]);
+  }, [aroOvertimeRooms, rooms, roomRequiresAttention, getAppLanguage()]);
   
-  // Get ARO position for a room (returns position number or null if not in overtime)
-  const getAroPosition = (roomId: string): number | null => {
-    const index = aroOvertimeRooms.findIndex(r => r.roomId === roomId);
-    return index >= 0 ? index + 1 : null;
-  };
-  
-  // Get overtime info for a room
-  const getOvertimeInfo = (roomId: string) => {
-    return aroOvertimeRooms.find(r => r.roomId === roomId);
-  };
-
   // Calculate shift line positions (as percentage of 24-hour view from 7:00)
   // These are no longer used but kept for reference
   // const shiftStartPercent = 0;
@@ -1060,7 +944,7 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
 
   // Format date
   const formatDate = (date: Date) => {
-    return date.toLocaleDateString("cs-CZ", {
+    return date.toLocaleDateString(getAppLocale(), {
       weekday: "short",
       day: "numeric",
       month: "short",
@@ -1069,10 +953,62 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
 
   // Count active rooms for numbering
 
+  const timelineControls = (
+    <TimelineCommandBar
+      showToolsMenu={showToolsMenu}
+      setShowToolsMenu={setShowToolsMenu}
+      isFullscreen={isFullscreen}
+      toggleFullscreen={toggleFullscreen}
+      attentionCount={attentionCount}
+      setShowHistory={setShowHistory}
+      setShowAttention={setShowAttention}
+      setShowSimulator={setShowSimulator}
+      setShowForecast={setShowForecast}
+      setShowPhaseOptimizer={setShowPhaseOptimizer}
+      setShowFingerprint={setShowFingerprint}
+      setShowStats={setShowStats}
+      tone={timelineTone}
+      onSwitchTone={switchTimelineTone}
+    />
+  );
+  const aroCountLabel = `${aroOvertimeRooms.length} ${aroOvertimeRooms.length === 1 ? 'sál' : aroOvertimeRooms.length < 5 ? 'sály' : 'sálů'}`;
+  const iosStatusControls = (
+    <div className="timeline-ios-status-actions" aria-label={tr("Stav provozu")}>
+      <button type="button"
+        className="timeline-ios-status-button timeline-aro-status"
+        aria-label={tr(aroOvertimeRooms.length ? `ARO přesah: ${aroCountLabel}. Otevřít přehled.` : 'ARO status: v pořádku. Otevřít přehled.')}
+        title={tr(aroOvertimeRooms.length ? `ARO přesah · ${aroCountLabel}` : 'ARO status · V pořádku')}
+        data-state={aroOvertimeRooms.length ? 'warning' : 'ready'}
+        onClick={() => setShowAroPopup(true)}>
+        {tr(aroOvertimeRooms.length ? <AlertTriangle size={18} aria-hidden="true" /> : <CheckCircle size={18} aria-hidden="true" />)}
+        {tr(aroOvertimeRooms.length > 0 && <span className="timeline-ios-status-count" aria-hidden="true">{tr(aroOvertimeRooms.length)}</span>)}
+        <span className="timeline-aro-status__label">{tr("ARO STATUS")}</span>
+      </button>
+      {tr(acuteEnabled && <AcuteTimelineStatusTile compact count={acuteRequests.length} unassignedCount={unassignedAcuteCount}
+        error={acute.error} loading={acute.loading} onOpen={onOpenAcuteRequests} />)}
+    </div>
+  );
+  const datedTools = <div className="timeline-ios-header-actions timeline-dated-actions">
+    <button type="button" className="timeline-tool-button" data-caption={tr("Historie")} aria-label={tr("Historie")} title={tr("Vybrat den")} onClick={() => setShowHistory(true)}><CalendarDays size={25} aria-hidden="true" /></button>
+    <button type="button" className="timeline-tool-button" data-caption={tr("Obrazovka")} aria-label={tr("Režim celé obrazovky (TV)")} title={tr("TV režim")} onClick={toggleFullscreen}><Maximize2 size={25} aria-hidden="true" /></button>
+    <button type="button" className="timeline-tool-button timeline-tone-button" data-caption={tr("Vzhled")} aria-label={tr(timelineTone === 'dark' ? 'Přepnout na světlý vzhled' : 'Přepnout na tmavý vzhled')} title={tr("Změna vzhledu")} onClick={switchTimelineTone}>{timelineTone === 'dark' ? <Sun size={25} aria-hidden="true" /> : <Moon size={25} aria-hidden="true" />}</button>
+  </div>;
+  const changeTimelineDay = (key: string | null) => {
+    setSelectedDayKey(key === operationalWindow.fromDate ? null : key);
+    setHoveredOp(null); setShowToolsMenu(false);
+  };
+  const iosDayNavigation = <TimelineDayMenu dateKey={viewDayKey} todayKey={operationalWindow.fromDate}
+    live={isLiveDay} future={isFutureDay} loading={datedData.loading} error={datedData.error}
+    onChange={changeTimelineDay} onRefresh={() => { void datedData.refresh(); }} />;
+  const datedHeadingLabel = isLiveDay ? '' : ` · ${timelineDateFromKey(viewDayKey)?.toLocaleDateString(getAppLocale(), { day: 'numeric', month: 'numeric', year: 'numeric' })}`;
+
   return (
     <div
       ref={moduleRootRef}
-      className={`w-full h-full text-white overflow-hidden flex flex-col relative antialiased ${isFullscreen ? 'app-timeline-background' : ''}`}
+      tabIndex={isFullscreen ? -1 : undefined}
+      data-timeline-tone={timelineTone}
+      data-timeline-view={showLevels ? 'levels' : undefined}
+      className={'timeline-module-root w-full h-full text-white overflow-hidden flex flex-col relative antialiased' + (isFullscreen ? ' app-timeline-background timeline-tv-mode' : '')}
       style={{
         WebkitFontSmoothing: 'antialiased',
         MozOsxFontSmoothing: 'grayscale',
@@ -1081,7 +1017,7 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
     >
       {/* Room Detail Popup */}
       <AnimatePresence>
-        {detailRoom && (mobilePhaseDetail ? <MobileTimelineRoomDetail key={detailRoom.id}
+        {tr(detailRoom && (mobilePhaseDetail ? <MobileTimelineRoomDetail key={detailRoom.id}
           room={detailRoom} statuses={activeStatuses} onClose={closeRoomDetail} cycleEndedAt={selectedCycleEndTime} /> : (
           <RoomDetailPopup
             key={detailRoom.id}
@@ -1089,8 +1025,8 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
             onClose={closeRoomDetail}
             cycleEndedAt={selectedCycleEndTime}
           />
-        ))}
-        {showAroPopup && (
+        )))}
+        {tr(showAroPopup && (
           <AroOvertimePopup
             isOpen={showAroPopup}
             onClose={() => setShowAroPopup(false)}
@@ -1098,19 +1034,19 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
             roomsMap={new Map(rooms.map(r => [r.id, r]))}
             currentTime={currentTime}
           />
-        )}
+        ))}
 
 
         {/* Detail statistik sálu pro daný den */}
-        {statsRoomId && (() => {
+        {tr(statsRoomId && (() => {
           const sr = roomUtilization.rows.find((x) => x.id === statsRoomId);
           if (!sr) return null;
-          const closed = sr.workingMinutes === 0;
-          const col = closed ? 'rgba(255,255,255,0.4)' : utilColor(sr.utilizationPct);
+          const efficiency = sr.dailyMetrics.efficiency;
+          const col = efficiency === null ? 'rgba(255,255,255,0.4)' : utilColor(efficiency);
           const kpis: { label: string; value: string; color: string }[] = [
-            { label: 'Vytíženost', value: closed ? '—' : `${sr.utilizationPct}%`, color: col },
-            { label: 'Operace dnes', value: `${sr.operations}`, color: C.cyan },
-            { label: 'Obsazeno ve směně', value: sr.workingMinutes > 0 ? fmtMin(sr.occupiedMinutes) : '—', color: C.textHi },
+            { label: 'Efektivita', value: efficiency === null ? '—' : `${efficiency}%`, color: col },
+            { label: 'Cykly ve dni', value: `${sr.operations}`, color: C.cyan },
+            { label: 'Obsazeno ve směně', value: sr.utilizationAvailable ? fmtMin(sr.occupiedMinutes) : '—', color: C.textHi },
             { label: 'Pracovní', value: sr.workingMinutes > 0 ? fmtMin(sr.workingMinutes) : '—', color: 'rgba(255,255,255,0.7)' },
             { label: 'Ø délka operace', value: sr.avgOpMin > 0 ? fmtMin(sr.avgOpMin) : '—', color: C.textHi },
             { label: 'Pauza', value: sr.pausedMinutes > 0 ? fmtMin(sr.pausedMinutes) : '—', color: sr.pausedMinutes > 0 ? C.cyan : 'rgba(255,255,255,0.4)' },
@@ -1138,10 +1074,10 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
               onClick={() => setStatsRoomId(null)}
               role="dialog"
               aria-modal="true"
-              aria-label={`Statistiky sálu ${sr.name}`}
+              aria-label={t("Statistiky sálu {0}", tr(sr.name))}
             >
               <motion.div
-                className="timeline-popup-panel w-full max-w-5xl max-h-[calc(100vh-32px)] overflow-y-auto"
+                className="timeline-popup-panel timeline-detail-sheet timeline-day-sheet w-full max-h-[calc(100vh-32px)] overflow-y-auto"
                 initial={{ scale: 0.96, y: 12 }}
                 animate={{ scale: 1, y: 0 }}
                 exit={{ scale: 0.96, y: 12 }}
@@ -1150,65 +1086,61 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
                 {/* Hlavička */}
                 <div className="timeline-popup-header flex items-center justify-between gap-4 px-5 py-4">
                   <div className="flex flex-col leading-tight min-w-0">
-                    <h2 className="truncate" style={{ color: C.textHi }}>
-                      {sr.name}
-                      {sr.isEmergency && <span className="ml-2 text-[9px] font-bold uppercase" style={{ color: C.red }}>NOUZE</span>}
-                      {sr.isPaused && <span className="ml-2 text-[9px] font-bold uppercase" style={{ color: C.yellow }}>PAUZA</span>}
+                    <span className="timeline-detail-eyebrow">{tr("Souhrn dne")}</span>
+                    <h2 style={{ color: C.textHi }}>
+                      {tr(sr.name)}
+                      {tr(sr.isEmergency && <span className="ml-2 text-[9px] font-bold uppercase" style={{ color: C.red }}>{tr("NOUZE")}</span>)}
+                      {tr(sr.isPaused && <span className="ml-2 text-[9px] font-bold uppercase" style={{ color: C.yellow }}>{tr("PAUZA")}</span>)}
                     </h2>
                     <p className="mt-1 uppercase">
-                      {sr.department || 'Operační sál'} · statistiky pro {currentTime.toLocaleDateString('cs-CZ', { day: 'numeric', month: 'long', year: 'numeric' })}
+                      {tr(sr.department || 'Operační sál')}{tr(" · statistiky pro ")}{tr(new Date(viewDayWindow.startMs).toLocaleDateString(getAppLocale(), { day: 'numeric', month: 'long', year: 'numeric' }))}
                     </p>
                   </div>
                   <button
                     onClick={() => setStatsRoomId(null)}
-                    aria-label="Zavřít"
+                    aria-label={tr("Zavřít")}
                     className="timeline-popup-close w-9 h-9 flex items-center justify-center transition-colors flex-shrink-0"
                   >
                     <X className="w-4 h-4 text-white/60" />
                   </button>
                 </div>
 
-                {/* Statistiky sálu používají přesně stejnou skladbu jako detail
-                    fáze: pilulka s nadpisem, souhrnná karta a pod ní vodorovný
-                    pás fází. Dřív to byly KPI dlaždice, prstenec a dva sloupce
-                    řádků po stranách — jiný jazyk pro tentýž typ obsahu. */}
+                {/* Stejná kompaktní karta jako detail cyklu: souhrn a seznam
+                    fází s plnými názvy, naměřeným časem a podílem. */}
                 <div className="px-5 pt-4 pb-1">
                   <div className="timeline-popup-journey-heading flex items-end justify-between mb-4">
                     <div>
-                      <p className="timeline-popup-journey-kicker text-[10px] uppercase tracking-[0.28em] font-semibold">Cesta výkonu</p>
-                      <p className="timeline-popup-journey-title mt-2">Celodenní zastoupení fází</p>
+                      <p className="timeline-popup-journey-title">{tr("Zastoupení fází")}</p>
                     </div>
                     <span className="timeline-popup-journey-count tabular-nums">
-                      {String(sr.operations).padStart(2, '0')} {sr.operations === 1 ? 'cyklus' : 'cyklů'}
-                    </span>
+                      {tr("Celý den")}</span>
                   </div>
 
-                  <section className="timeline-popup-journey" aria-label="Zastoupení fází za celý den">
+                  <section className="timeline-popup-journey" aria-label={tr("Zastoupení fází za celý den")}>
                     <div className="timeline-popup-journey-summary">
                       <div>
-                        <span className="timeline-popup-section-title">Celý den</span>
+                        <span className="timeline-popup-section-title">{tr("Celý den")}</span>
                         <div className="mt-2 flex items-baseline gap-2.5">
-                          <strong style={{ color: C.textHi }}>{sr.operations}</strong>
-                          <span style={{ color: C.cyan }}>{sr.operations === 1 ? 'cyklus' : 'cykly'}</span>
+                          <strong style={{ color: C.textHi }}>{tr(sr.operations)}</strong>
+                          <span style={{ color: C.cyan }}>{tr(sr.operations === 1 ? 'cyklus' : 'cykly')}</span>
                         </div>
                         <p className="mt-2 text-[11px]" style={{ color: 'rgba(255,255,255,0.38)' }}>
-                          {fmtMin(Math.round(summaryTotalMs / 60000))} naměřeno
-                        </p>
+                          {tr(fmtMin(Math.round(summaryTotalMs / 60000)))}{tr(" naměřeno")}</p>
                       </div>
 
                       <div>
                         <div className="mb-2.5 flex items-center justify-between">
-                          <span className="timeline-popup-section-title">Podíl fází včetně pauzy</span>
+                          <span className="timeline-popup-section-title">{tr("Podíl fází včetně pauzy")}</span>
                           <span className="text-[10px] font-mono" style={{ color: 'rgba(255,255,255,0.3)' }}>100 %</span>
                         </div>
                         <div className="timeline-popup-data-bar flex h-3 w-full overflow-hidden gap-px p-px">
-                          {summaryPhases.map((phase, index) => {
+                          {tr(summaryPhases.map((phase, index) => {
                             const share = summaryTotalMs > 0 ? (phase.ms / summaryTotalMs) * 100 : 0;
                             if (share <= 0) return null;
                             return (
                               <motion.div
                                 key={`${phase.name}-${index}`}
-                                title={`${phase.name} · ${share.toFixed(1)} % · ${phase.minutes} min`}
+                                title={t("{0} · {1} % · {2} min", tr(phase.name), tr(formatFixed(share, 1)), tr(phase.minutes))}
                                 className="h-full"
                                 style={{ width: `${share}%`, minWidth: 4, background: phase.color }}
                                 initial={{ scaleX: 0, opacity: 0 }}
@@ -1216,13 +1148,13 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
                                 transition={{ delay: index * 0.05, duration: 0.45 }}
                               />
                             );
-                          })}
+                          }))}
                         </div>
                       </div>
                     </div>
 
-                    <ol className="timeline-popup-phase-roadmap" aria-label="Fáze za celý den">
-                      {summaryPhases.map((phase, index) => {
+                    <ol className="timeline-popup-phase-roadmap" aria-label={tr("Fáze za celý den")}>
+                      {tr(summaryPhases.map((phase, index) => {
                         const share = summaryTotalMs > 0 ? (phase.ms / summaryTotalMs) * 100 : 0;
                         const merged = phase.minutes > 0;
                         return (
@@ -1231,45 +1163,45 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
                               className="timeline-popup-phase-roadmap-marker"
                               style={{
                                 borderColor: merged ? `${phase.color}66` : 'rgba(255,255,255,0.12)',
-                                background: merged ? `${phase.color}22` : 'rgba(255,255,255,0.03)',
-                                color: merged ? phase.color : 'rgba(255,255,255,0.35)',
+                                background: merged ? phase.color : 'rgba(255,255,255,0.03)',
+                                color: merged ? getReadableTextColor(phase.color) : 'rgba(255,255,255,0.55)',
                               }}
                             >
-                              {index + 1}
+                              {tr(index + 1)}
                             </span>
                             <span className="timeline-popup-phase-roadmap-status">
-                              {merged ? 'Změřeno' : 'Bez záznamu'}
+                              {tr(merged ? 'Změřeno' : 'Bez záznamu')}
                             </span>
-                            <strong className="timeline-popup-phase-roadmap-name">{phase.name}</strong>
+                            <strong className="timeline-popup-phase-roadmap-name">{tr(phase.name)}</strong>
                             <span
                               className="timeline-popup-phase-roadmap-share"
                               style={{ color: merged ? phase.color : 'rgba(255,255,255,0.3)' }}
                             >
-                              {share.toFixed(1)} %
+                              {tr(formatFixed(share, 1))} %
                             </span>
-                            <span className="timeline-popup-phase-roadmap-time">{phase.minutes} min</span>
+                            <span className="timeline-popup-phase-roadmap-time">{tr(phase.minutes)}{tr(" min")}</span>
                           </li>
                         );
-                      })}
+                      }))}
                     </ol>
                   </section>
                 </div>
 
                 {/* Klíčové hodnoty dne — stejný pás jako patička detailu fáze. */}
                 <dl className="timeline-popup-facts relative z-10 mx-5 mb-5 mt-4">
-                  {kpis.map((k, i) => (
+                  {tr(kpis.map((k, i) => (
                     <div key={i} className="timeline-popup-fact">
                       <div className="min-w-0">
-                        <dt>{k.label}</dt>
-                        <dd className="tabular-nums" style={{ color: k.color }}>{k.value}</dd>
+                        <dt>{tr(k.label)}</dt>
+                        <dd className="tabular-nums" style={{ color: k.color }}>{tr(k.value)}</dd>
                       </div>
                     </div>
-                  ))}
+                  )))}
                 </dl>
               </motion.div>
             </motion.div>
           );
-        })()}
+        })())}
       </AnimatePresence>
 
       {/* Prognóza kapacity & Statistiky dne — samostatné popupy s vlastní AnimatePresence */}
@@ -1307,12 +1239,16 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
         rows={roomUtilization.rows}
         onSelectRoom={(id) => { setShowPhaseOptimizer(false); setStatsRoomId(id); }}
       />
-      <TimelineHistory
-        isOpen={showHistory}
-        onClose={() => setShowHistory(false)}
-        rooms={rooms}
-        onSelectRoom={(id) => { setShowHistory(false); openLiveRoom(id); }}
-      />
+      <Dialog.Root open={showHistory} onOpenChange={setShowHistory}>
+        <Dialog.Portal container={moduleRootRef.current}>
+          <Dialog.Overlay className="timeline-calendar-overlay" />
+          <Dialog.Content className="timeline-calendar-dialog" aria-describedby={undefined}>
+            <Dialog.Title className="sr-only">{tr("Historie a kalendář časové osy")}</Dialog.Title>
+            <Dialog.Close className="timeline-calendar-close" aria-label={tr("Zavřít kalendář")}><X size={18} /></Dialog.Close>
+            {tr(iosDayNavigation)}
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
       <DelaySimulator
         isOpen={showSimulator}
         onClose={() => setShowSimulator(false)}
@@ -1320,128 +1256,21 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
         currentTime={currentTime}
       />
 
-      {/* Hover tooltip pro probíhající operace — fixed pozice u kurzoru, mimo overflow clip */}
+      {/* Shared read-only preview for live and completed cycles, also in fullscreen. */}
       <AnimatePresence>
-        {!detailRoom && !statsRoomId && hoveredOp && hoveredOp.completed && (() => {
-          const r = hoveredOp.room;
-          const c = hoveredOp.completed;
-          const startMs = new Date(c.startedAt).getTime();
-          const endMs = new Date(c.endedAt).getTime();
-          const durMin = Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs
-            ? Math.round((endMs - startMs) / 60000) : 0;
-          const durStr = durMin >= 60 ? `${Math.floor(durMin / 60)}h ${String(durMin % 60).padStart(2, '0')}m` : `${durMin}m`;
-          const fmt = (ms: number) => Number.isFinite(ms) ? new Date(ms).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' }) : '—';
-          const phases = c.statusHistory?.length || 0;
-          const clr = C.slate;
-          return (
-            <motion.div
-              className="fixed z-[100] pointer-events-none rounded-xl px-4 py-3"
-              style={{
-                left: Math.min(hoveredOp.x + 16, (typeof window !== 'undefined' ? window.innerWidth : 1920) - 280),
-                top: hoveredOp.y + 16,
-                width: 260,
-                background: '#0d1426',
-                border: `1px solid ${clr}55`,
-                boxShadow: `0 12px 40px rgba(0,0,0,0.55), 0 0 24px ${clr}22`,
-              }}
-              initial={{ opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.96 }}
-              transition={{ duration: 0.12 }}
-            >
-              <div className="flex items-center gap-2 mb-2">
-                <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: clr, boxShadow: `0 0 8px ${clr}` }} />
-                <p className="text-sm font-semibold text-white truncate">{r.name}</p>
-              </div>
-              <div className="flex items-center gap-1.5 mb-2.5">
-                <span
-                  className="text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-md"
-                  style={{ background: `${clr}1f`, color: clr, border: `1px solid ${clr}40` }}
-                >
-                  Dokončená operace
-                </span>
-                {phases > 0 && (
-                  <span className="text-[10px] text-white/45">{phases} {phases === 1 ? 'fáze' : phases < 5 ? 'fáze' : 'fází'}</span>
-                )}
-              </div>
-              <div className="grid grid-cols-3 gap-2 text-center">
-                {[
-                  { label: 'Začátek', value: fmt(startMs) },
-                  { label: 'Konec', value: fmt(endMs) },
-                  { label: 'Trvání', value: durStr },
-                ].map((item) => (
-                  <div key={item.label}>
-                    <p className="text-[8px] uppercase tracking-[0.15em] text-white/35 mb-0.5">{item.label}</p>
-                    <p className="text-xs font-bold tabular-nums text-white">{item.value}</p>
-                  </div>
-                ))}
-              </div>
-            </motion.div>
-          );
-        })()}
-        {!detailRoom && !statsRoomId && hoveredOp && !hoveredOp.completed && (() => {
-          const r = hoveredOp.room;
-          const stepIdx = Math.max(0, Math.min(r.currentStepIndex, activeStatuses.length - 1));
-          const step = activeStatuses[stepIdx] || statusByOrderIndex[r.currentStepIndex] || null;
-          const stepClr = r.isPaused ? '#22D3EE' : (step?.accent_color || step?.color || C.cyan);
-          const stepTitle = r.isPaused ? 'Pauza' : (step?.title || step?.name || 'Probíhá');
-          const startStr = r.operationStartedAt
-            ? new Date(r.operationStartedAt).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' })
-            : (r.currentProcedure?.startTime || '—');
-          const endStr = r.estimatedEndTime
-            ? new Date(r.estimatedEndTime).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' })
-            : '—';
-          const remaining = getRemainingTime(r);
-          return (
-            <motion.div
-              className="fixed z-[100] pointer-events-none rounded-xl px-4 py-3"
-              style={{
-                left: Math.min(hoveredOp.x + 16, (typeof window !== 'undefined' ? window.innerWidth : 1920) - 280),
-                top: hoveredOp.y + 16,
-                width: 260,
-                background: '#0d1426',
-                border: `1px solid ${stepClr}55`,
-                boxShadow: `0 12px 40px rgba(0,0,0,0.55), 0 0 24px ${stepClr}22`,
-              }}
-              initial={{ opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.96 }}
-              transition={{ duration: 0.12 }}
-            >
-              <div className="flex items-center gap-2 mb-2">
-                <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: stepClr, boxShadow: `0 0 8px ${stepClr}` }} />
-                <p className="text-sm font-semibold text-white truncate">{r.name}</p>
-              </div>
-              {r.currentProcedure?.name && (
-                <p className="text-xs text-white/70 mb-2 leading-snug line-clamp-2">{r.currentProcedure.name}</p>
-              )}
-              <div className="flex items-center gap-1.5 mb-2.5">
-                <span
-                  className="text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-md"
-                  style={{ background: `${stepClr}1f`, color: stepClr, border: `1px solid ${stepClr}40` }}
-                >
-                  {stepTitle}
-                </span>
-              </div>
-              <div className="grid grid-cols-3 gap-2 text-center">
-                {[
-                  { label: 'Začátek', value: startStr },
-                  { label: 'Odhad konce', value: endStr },
-                  { label: 'Zbývá', value: remaining || '—' },
-                ].map((item) => (
-                  <div key={item.label}>
-                    <p className="text-[8px] uppercase tracking-[0.15em] text-white/35 mb-0.5">{item.label}</p>
-                    <p className="text-xs font-bold tabular-nums text-white">{item.value}</p>
-                  </div>
-                ))}
-              </div>
-            </motion.div>
-          );
-        })()}
+        {tr(!detailRoom && !statsRoomId && hoveredOp && (
+          <TimelineOperationTooltip
+            key={`${hoveredOp.room.id}:${hoveredOp.completed?.startedAt || 'live'}`}
+            hovered={hoveredOp}
+            activeStatuses={activeStatuses}
+            statusByOrderIndex={statusByOrderIndex}
+            remainingTime={hoveredOp.completed ? '' : getRemainingTime(hoveredOp.room)}
+          />
+        ))}
       </AnimatePresence>
 
       {/* ======== MOBILE VIEW (md:hidden) — redesigned ======== */}
-      <div className="contents" inert={mobilePhaseDetail && Boolean(detailRoom)} aria-hidden={mobilePhaseDetail && detailRoom ? true : undefined}>
+      <div className="timeline-mobile-workspace contents" inert={mobilePhaseDetail && Boolean(detailRoom)} aria-hidden={mobilePhaseDetail && detailRoom ? true : undefined}>
       <MobileTimelineView
         rooms={sortedRooms}
         warningsByRoom={warningsByRoom}
@@ -1465,141 +1294,60 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
         className="app-module-content timeline-desktop-workspace hidden md:flex md:flex-col md:flex-1 md:min-h-0 md:overflow-hidden"
       >
 
-      {/* ======== Header with Title and Stats ======== */}
-      <div 
-        className="sticky top-0 z-40 flex-shrink-0"
+      {/* Standard appearance shares the heading with the other desktop modules. */}
+      <div
+        className="timeline-standard-header sticky top-0 z-40 flex-shrink-0"
         style={{
           background: 'transparent',
         }}
       >
-        <div className="timeline-header-inner -mt-1 pt-1 pb-3">
+        <div className="timeline-header-inner">
 
-          {/* Jediná horní lišta — nástroje vlevo, čas uprostřed, zoom a ARO vpravo */}
+          {/* Název vlevo, responzivní nástroje a provozní stav vpravo. */}
           <div className="timeline-commandbar relative grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 xl:gap-3">
 
-            {/* Left: timeline actions */}
-            <TimelineCommandBar
-              activeStatuses={activeStatuses}
-              sortMode={sortMode}
-              setSortMode={setSortMode}
-              showSortMenu={showSortMenu}
-              setShowSortMenu={setShowSortMenu}
-              showToolsMenu={showToolsMenu}
-              setShowToolsMenu={setShowToolsMenu}
-              showLegend={showLegend}
-              setShowLegend={setShowLegend}
-              showSummary={showSummary}
-              setShowSummary={setShowSummary}
-              density={density}
-              setDensity={setDensity}
-              scrubActive={scrubActive}
-              setScrubActive={setScrubActive}
-              exitScrub={exitScrub}
-              isFullscreen={isFullscreen}
-              toggleFullscreen={toggleFullscreen}
-              attentionCount={attentionCount}
-              lastUpdated={lastUpdated}
-              isRefreshing={isRefreshing}
-              handleRefresh={handleRefresh}
-              onRefresh={onRefresh}
-              setShowHistory={setShowHistory}
-              setShowAttention={setShowAttention}
-              setShowSimulator={setShowSimulator}
-              setShowForecast={setShowForecast}
-              setShowPhaseOptimizer={setShowPhaseOptimizer}
-              setShowFingerprint={setShowFingerprint}
-              setShowStats={setShowStats}
-            />
+            <ModulePageHeading showClock={false} icon={GanttChart} kicker={tr(isLiveDay ? "OPERATINGROOM CONTROL" : `${isFutureDay ? "PLÁN" : "ZÁZNAM"}${datedHeadingLabel}`)} title={tr("ČASOVÁ")} mutedTitle={tr("OSA")} />
+            <div className="timeline-page-actions">{tr(isLiveDay ? timelineControls : datedTools)}</div>
 
-            {/* Čas je přesně uprostřed lišty a bez samostatného rámečku. */}
-            <TimelineClockDisplay />
-
-            {/* Right: ARO Overtime indicator (zoom ovládání odstraněno — osa
-                vždy zobrazuje celý den na šířku) */}
-            <div className="timeline-status-group flex items-center justify-end gap-2.5 min-w-0">
-
-            {aroOvertimeRooms.length > 0 ? (
-              <motion.button
-                onClick={() => setShowAroPopup(true)}
-                className="timeline-status-tile relative flex-shrink-0 h-12 rounded-lg px-4 py-2 overflow-hidden transition-colors duration-300 cursor-pointer"
-                animate={{ scale: [1, 1.02, 1] }}
-                transition={{ duration: 2, repeat: Infinity }}
-                style={{
-                  background: `linear-gradient(135deg, ${C.red}20 0%, ${C.red}10 100%)`,
-                  border: `2px solid ${C.red}50`,
-                  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05)',
-                }}
-              >
-                <div className="relative flex items-center gap-3 h-full">
-                  <motion.div
-                    className="timeline-status-icon w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
-                    animate={{ scale: [1, 1.15, 1] }}
-                    transition={{ duration: 1.5, repeat: Infinity }}
-                    style={{
-                      background: `${C.red}30`,
-                      border: `2px solid ${C.red}60`,
-                      boxShadow: 'none',
-                    }}
-                  >
-                    <AlertTriangle className="w-4 h-4" style={{ color: C.red }} />
-                  </motion.div>
-                  <div className="min-w-0">
-                    <p className="text-[9px] uppercase tracking-[0.25em] font-bold" style={{ color: C.red }}>ARO PŘESAH</p>
-                    <p className="text-xl font-black leading-tight tabular-nums" style={{ color: C.red }}>
-                      {aroOvertimeRooms.length}
-                      <span className="text-xs font-medium ml-1 opacity-70">sálů</span>
-                    </p>
-                  </div>
-                </div>
-              </motion.button>
-            ) : (
-              <div
-                className="timeline-status-tile timeline-status-calm flex-shrink-0 h-12 rounded-lg px-4 py-2 flex items-center gap-2.5"
-                style={{
-                  background: `linear-gradient(135deg, ${C.green}15 0%, ${C.green}05 100%)`,
-                }}
-              >
-                <div 
-                  className="timeline-status-icon w-8 h-8 rounded-xl flex items-center justify-center"
-                  style={{ background: `${C.green}18` }}
-                >
-                  <CheckCircle className="w-4 h-4" style={{ color: C.green }} />
-                </div>
-                <div>
-                  <p className="text-[9px] uppercase tracking-[0.25em] font-medium text-white/40">ARO STATUS</p>
-                  <p className="text-sm font-semibold" style={{ color: C.green }}>V pořádku</p>
-                </div>
-              </div>
-            )}
-            {acuteEnabled && <AcuteTimelineStatusTile count={acuteRequests.length} unassignedCount={unassignedAcuteCount}
-              error={acute.error} loading={acute.loading} onOpen={onOpenAcuteRequests} />}
-            </div>
+            <div className="timeline-page-clock">{tr(isLiveDay && iosStatusControls)}<LiveClock /></div>
           </div>
         </div>
       </div>
 
-
       {/* ======== Main Timeline ======== */}
-      <div className="timeline-scheduler-shell flex min-h-0 flex-1 flex-col overflow-hidden rounded-[10px] relative z-10">
+      <div className="timeline-calendar-layout">
+      {/* Světlý vzhled živého dne: sály jako svislé sloupce dne („Hladiny"). */}
+      {showLevels ? <TimelineLevels rooms={displayRooms} activeStatuses={activeStatuses} currentTime={currentTime}
+        dayWindowStartMs={dayWindowStartMs} rows={roomUtilization.rows} totals={roomUtilization.totals}
+        statusFilter={statusFilter} setStatusFilter={setStatusFilter} getRemainingTime={getRemainingTime}
+        openLiveRoom={openLiveRoom} openCompletedCycle={openCompletedCycle} setStatsRoomId={setStatsRoomId}
+        currentSpecialties={currentSpecialties} /> : <>
+      <div data-visible-start={new Date(visibleRange.startMs).toISOString()} data-visible-end={new Date(visibleRange.endMs).toISOString()} className="timeline-scheduler-shell flex min-h-0 flex-1 flex-col overflow-hidden rounded-[10px] relative z-10"
+        // Poloha „teď" v okně osy (0–1) pro světlý vzhled: průběh dne na pravítku a tón uplynulé části.
+        style={isLiveDay && nowPercent >= 0 && nowPercent <= 100 ? { '--tl-now': nowPercent / 100 } as React.CSSProperties : undefined}>
 
         {/* Time Axis Header — tmavší pás nad řádky; vnější hranu kreslí shell */}
             <TimelineAxisHeader
+              isFullscreen={isFullscreen}
               zoom={zoom}
               TIME_MARKERS={TIME_MARKERS}
-              TIMELINE_HOURS={TIMELINE_HOURS}
+              TIMELINE_HOURS={axisHours}
               axisWidth={axisWidth}
-              currentHour={currentHour}
+              nowMs={isLiveDay ? operationalTimeMs : undefined}
+              windowStartMs={visibleRange.startMs}
+              datedMode={isLiveDay ? undefined : isFutureDay ? 'planned' : 'recorded'}
+              dayLabel={timelineDateFromKey(viewDayKey)?.toLocaleDateString(getAppLocale(), { day: 'numeric', month: 'numeric', year: 'numeric' })}
               statusFilter={statusFilter}
               setStatusFilter={setStatusFilter}
               timelineRef={timelineRef}
             />
 
         {/* Navigační minimapa se objeví jen při přiblížení a nezabírá místo v základním zobrazení. */}
-        {zoom > 1 && (
+        {tr(zoom > 1 && (
           <div
             className="flex flex-shrink-0 items-center h-11"
             style={{
-              background: 'rgba(6,15,24,0.93)',
+              background: 'var(--tl-minimap-surface, rgba(6,15,24,0.93))',
               borderLeft: `1px solid ${C.borderStrong}`,
               borderRight: `1px solid ${C.borderStrong}`,
               borderTop: `1px solid ${C.border}`,
@@ -1612,11 +1360,11 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
               <div className="flex items-center gap-2 min-w-0">
                 <Crosshair className="w-3.5 h-3.5 shrink-0" style={{ color: C.cyan }} />
                 <div className="min-w-0">
-                  <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-white/55">Navigace dne</p>
-                  <p className="text-[8px] text-white/28 truncate">Kliknutím posuňte výřez</p>
+                  <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-white/55">{tr("Navigace dne")}</p>
+                  <p className="text-[8px] text-white/28 truncate">{tr("Kliknutím posuňte výřez")}</p>
                 </div>
               </div>
-              <span className="text-[10px] font-semibold tabular-nums" style={{ color: C.cyan }}>{zoom.toFixed(1)}×</span>
+              <span className="text-[10px] font-semibold tabular-nums" style={{ color: C.cyan }}>{tr(formatFixed(zoom, 1))}{tr("×")}</span>
             </div>
             <div className="flex-1 px-3">
               <TimelineMinimap
@@ -1627,15 +1375,16 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
                 zoom={zoom}
               />
             </div>
+            <div style={{ width: UTILIZATION_WIDTH_CSS, flexShrink: 0 }} />
           </div>
-        )}
+        ))}
 
         {/* Room Rows Container */}
         <div
           className="flex-1 min-h-0 overflow-x-auto overflow-y-auto timeline-scroll"
           data-tour="tl-canvas"
           style={{
-            // Podklad řádků nese shell (tmavý gradient) — zde jen průhledná plocha
+            // Společný podklad nese shell — zde jen průhledná plocha
             // bez vlastního rámečku, aby se hrany nezdvojovaly.
             background: 'transparent',
           }}
@@ -1649,12 +1398,12 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
             className={`timeline-rows-canvas relative ${density === 'auto' ? 'h-full' : 'min-h-full'}`}
             ref={scrollContainerRef}
             style={{
-              width: `${zoom * 100}%`,
-              minWidth: `${zoom * 100}%`,
+              width: `calc((100% - ${ROOM_LABEL_WIDTH_CSS} - ${UTILIZATION_WIDTH_CSS}) * ${zoom} + ${ROOM_LABEL_WIDTH_CSS} + ${UTILIZATION_WIDTH_CSS})`,
+              minWidth: '100%',
               // Dedicated proposed lanes cannot squeeze actual room rows below
               // their established minimum. Short displays retain vertical access.
-              minHeight: density === 'auto' && acuteProposalRowCount > 0
-                ? displayRooms.length * MIN_ROW_HEIGHT + acuteProposalRowCount * 44 : undefined,
+              minHeight: density === 'auto'
+                ? 0 : undefined,
               background: 'transparent',
               transition: 'width 0.25s ease, min-width 0.25s ease',
             }}
@@ -1662,20 +1411,17 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
             {/* Denní pásy (RÁNO/DEN/VEČER/NOC) odstraněny — jednotný tmavý podklad,
                 o vizuální rytmus se stará jen hodinová mřížka. */}
 
-            {/* Now indicator - Premium animated line with glow */}
-            <AnimatePresence>
-              {nowPercent >= 0 && nowPercent <= 100 && (
-                <motion.div 
-                  className="absolute top-0 bottom-0 z-30 pointer-events-none" 
-                  style={{
-                    left: `calc(${ROOM_LABEL_WIDTH_CSS} + ((100% - ${ROOM_LABEL_WIDTH_CSS}) * ${nowPercent / 100}))`
-                  }}
-                  initial={false}
+            {/* Pravítko a ukazatel času sdílejí vodorovné hranice mřížky. */}
+            <div className="absolute inset-y-0 pointer-events-none" style={{ left: ROOM_LABEL_WIDTH_CSS, right: UTILIZATION_WIDTH_CSS }}>
+              {tr(isLiveDay && nowPercent >= 0 && nowPercent <= 100 && (
+                <div
+                  className="timeline-now-marker absolute inset-y-0 z-30"
+                  style={{ left: `${nowPercent}%` }}
                 >
                   {/* „Teď" používá modrotyrkysovou linku scheduleru; výstražné barvy
                       tak zůstávají vyhrazené pro provozní rizika. */}
                   <div
-                    className="absolute -left-[1px] top-0 bottom-0 w-[2px]"
+                    className="timeline-now-rule absolute left-0 inset-y-0 w-[2px] -translate-x-1/2"
                     style={{
                       background: `linear-gradient(to bottom, ${C.now}, ${C.primary})`,
                       boxShadow: `0 0 12px ${C.now}42`,
@@ -1686,146 +1432,101 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
                       které se nikdy nezastaví. Linka se navíc sama posouvá, takže
                       o pohyb nepřijdeme. Statický bod v prstenci ho nahradí. */}
                   <div
-                    className="absolute -left-[1px] top-[2px] -translate-x-1/2 w-2.5 h-2.5 rounded-full"
+                    className="timeline-now-dot absolute left-0 top-[2px] -translate-x-1/2 w-2.5 h-2.5 rounded-full"
                     style={{
                       background: C.now,
                       boxShadow: `0 0 0 3px ${C.now}26, 0 0 12px ${C.now}80`,
                     }}
                   />
-                  <div
-                    className="timeline-now-chip absolute -left-[1px] -top-[14px] -translate-x-1/2 px-2.5 py-[4px] rounded-lg whitespace-nowrap"
+                  <time
+                    className="timeline-now-chip absolute left-0 top-0 -translate-x-1/2 rounded-lg px-2.5 py-1 whitespace-nowrap text-[10px] font-bold font-mono tabular-nums leading-none"
+                    dateTime={currentTime.toISOString()}
+                    aria-label={t("Aktuální čas: {0}", nowLabel)}
                     style={{
+                      color: '#06111A',
                       background: `linear-gradient(135deg, ${C.now}, ${C.primary})`,
                       boxShadow: `0 5px 16px ${C.primary}38`,
                     }}
                   >
-                    <span className="text-[10px] font-bold font-mono tabular-nums leading-none" style={{ color: '#06111A' }}>
-                      {currentHour}:{currentMin < 10 ? '0' : ''}{currentMin}
-                    </span>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
+                    {nowLabel}
+                  </time>
+                </div>
+              ))}
 
-            {/* Hour grid overlay — jemná svislá hodinová mřížka přes řádky, sladěná s časovou osou */}
-            <div className="absolute inset-y-0 z-20 pointer-events-none" style={{ left: ROOM_LABEL_WIDTH_CSS, right: 0 }}>
-              {TIME_MARKERS.slice(0, -1).map((hour, i) => {
-                const leftPct = (i * 100) / TIMELINE_HOURS;
-                const widthPct = 100 / TIMELINE_HOURS;
-                const actualHour = TIMELINE_START_HOUR + hour;
-                const displayHour = actualHour % 24;
-                const isMajorHour = displayHour % 3 === 0;
-                return (
-                  <div
-                    key={`grid-${hour}-${i}`}
-                    className="absolute top-0 bottom-0"
-                    style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-                  >
-                    {/* Pozadí mřížky je jednotné — bez nočního ztmavení i bez
-                        zvýraznění aktuální hodiny (na přání jednotný vzhled). */}
+              {/* Hour grid overlay — jemná svislá hodinová mřížka přes řádky, sladěná s časovou osou */}
+              <div className="timeline-hour-grid absolute inset-0 z-20">
+                {tr(TIME_MARKERS.slice(0, -1).map((hour, i) => {
+                  const leftPct = (hour * 100) / axisHours;
+                  const widthPct = (TIME_MARKERS[i + 1] - hour) * 100 / axisHours;
+                  const actualHour = new Date(visibleRange.startMs + hour * 3600_000).getHours();
+                  const displayHour = actualHour % 24;
+                  const isMajorHour = displayHour % 3 === 0;
+                  return (
                     <div
-                      className="absolute left-0 top-0 bottom-0 w-px"
-                      style={{
-                        background: isMajorHour
-                          ? 'rgba(255, 255, 255, 0.06)'
-                          : 'rgba(255, 255, 255, 0.022)',
-                      }}
-                    />
-                    {/* Sub-hodinové dílky — objeví se až při zoomu, kdy mají smysl:
-                        zoom ≥ 2 → půlhodiny, zoom ≥ 3 → čtvrthodiny */}
-                    {zoom >= 2 && (
+                      key={`grid-${hour}-${i}`}
+                      className="absolute top-0 bottom-0"
+                      style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
+                    >
+                      {/* Pozadí mřížky je jednotné — bez nočního ztmavení i bez
+                          zvýraznění aktuální hodiny (na přání jednotný vzhled). */}
                       <div
-                        className="absolute top-0 bottom-0 w-px"
-                        style={{ left: '50%', background: 'rgba(148, 163, 184, 0.045)' }}
+                        className="absolute left-0 top-0 bottom-0 w-px"
+                        style={{
+                          background: isMajorHour
+                            ? 'rgba(255, 255, 255, 0.06)'
+                            : 'rgba(255, 255, 255, 0.022)',
+                        }}
                       />
-                    )}
-                    {zoom >= 3 && (
-                      <>
+                      {/* Sub-hodinové dílky — objeví se až při zoomu, kdy mají smysl:
+                          zoom ≥ 2 → půlhodiny, zoom ≥ 3 → čtvrthodiny */}
+                      {tr(zoom >= 2 && (
                         <div
                           className="absolute top-0 bottom-0 w-px"
-                          style={{ left: '25%', background: 'rgba(148, 163, 184, 0.03)' }}
+                          style={{ left: '50%', background: 'rgba(148, 163, 184, 0.045)' }}
                         />
-                        <div
-                          className="absolute top-0 bottom-0 w-px"
-                          style={{ left: '75%', background: 'rgba(148, 163, 184, 0.03)' }}
-                        />
-                      </>
-                    )}
-                  </div>
-                );
-              })}
+                      ))}
+                      {tr(zoom >= 3 && (
+                        <>
+                          <div
+                            className="absolute top-0 bottom-0 w-px"
+                            style={{ left: '25%', background: 'rgba(148, 163, 184, 0.03)' }}
+                          />
+                          <div
+                            className="absolute top-0 bottom-0 w-px"
+                            style={{ left: '75%', background: 'rgba(148, 163, 184, 0.03)' }}
+                          />
+                        </>
+                      ))}
+                    </div>
+                  );
+                }))}
+              </div>
             </div>
 
-            {/* ════════ ČASOVÁ LUPA — interaktivní vrstva + světelná linie ════════ */}
-            {scrubActive && (
-              <div
-                className="absolute inset-0 z-40"
-                style={{ cursor: 'col-resize' }}
-                onPointerMove={(e) => {
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  const labelWidth = roomLabelWidthPx(e.currentTarget);
-                  const x = e.clientX - rect.left - labelWidth;
-                  const w = Math.max(1, rect.width - labelWidth);
-                  const pct = Math.max(0, Math.min(1, x / w));
-                  const t = dayWindowStartMs + pct * TIMELINE_HOURS * 3600_000;
-                  setScrubTime(Math.min(t, currentTime.getTime()));
-                }}
-                onDoubleClick={exitScrub}
-                title="Dvojklik nebo Esc ukončí časovou lupu"
-              >
-                {/* Ztmavení scény — spotlight efekt */}
-                <div className="absolute inset-0" style={{ background: 'rgba(3, 10, 15, 0.35)' }} />
-
-                {scrubPct !== null && scrubTime !== null && (
-                  <div
-                    className="absolute top-0 bottom-0 pointer-events-none"
-                    style={{ left: `calc(${ROOM_LABEL_WIDTH_CSS} + ((100% - ${ROOM_LABEL_WIDTH_CSS}) * ${scrubPct / 100}))` }}
-                  >
-                    {/* Hlavní linie lupy */}
-                    <div
-                      className="absolute top-0 bottom-0 -left-[1px] w-[2px] rounded-full"
-                      style={{
-                        background: `linear-gradient(to bottom, ${C.purple}, ${C.purple}60)`,
-                        boxShadow: `0 0 0 3px ${C.purple}26`,
-                      }}
-                    />
-                    {/* Časová pilulka lupy */}
-                    <div
-                      className="absolute -top-[13px] -left-[1px] -translate-x-1/2 px-2.5 py-[4px] rounded-md whitespace-nowrap"
-                      style={{
-                        background: `linear-gradient(135deg, ${C.purple} 0%, #7C5CE0 100%)`,
-                        boxShadow: `0 2px 10px rgba(0,0,0,0.5), 0 0 14px ${C.purple}55`,
-                      }}
-                    >
-                      <span className="text-[11px] font-bold font-mono tabular-nums leading-none" style={{ color: '#150B2E' }}>
-                        {new Date(scrubTime).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' })}
-                      </span>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
             {/* Room Rows */}
-            <div className={`timeline-rows relative z-10 flex flex-col gap-0 ${density === 'auto' ? 'h-full' : ''}`}>
-            {displayRooms.length === 0 && (
+            <div className={`timeline-rows relative z-10 flex flex-col gap-0 ${density === 'auto' ? 'h-full' : ''}`}
+              style={{ '--tl-row-height': `${rowHeight}px` } as React.CSSProperties}>
+            {tr(displayedRows.length === 0 && !datedData.loading && !datedData.error && (
               <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
                 <Search className="w-6 h-6 text-white/25" />
-                <p className="text-sm text-white/50">Žádné sály neodpovídají filtru</p>
+                <p className="text-sm text-white/50">{tr("Žádné sály neodpovídají filtru")}</p>
                 <button
                   onClick={() => setStatusFilter('all')}
                   className="text-xs font-medium px-3 py-1 rounded-md transition-colors"
                   style={{ color: C.cyan, background: `${C.cyan}14`, border: `1px solid ${C.cyan}30` }}
                 >
-                  Zrušit filtr
-                </button>
+                  {tr("Zrušit filtr")}</button>
               </div>
-            )}
-            {displayRooms.map((room, roomIndex) => (
+            ))}
+            {tr(!isLiveDay && <TimelineDatedRows pauseIntervalsByRoom={pauseIntervalsByRoom} utilizationRows={roomUtilization.rows} onStatistics={setStatsRoomId} rooms={datedDisplayRooms} records={visibleDatedRecords} window={{ ...viewDayWindow, ...visibleRange, hours: axisHours }}
+              statuses={activeStatuses} density={density} rowHeight={rowHeight} future={isFutureDay}
+              loading={datedData.loading} error={datedData.error} setHovered={setHoveredOp} onCompleted={openCompletedCycle} />)}
+            {isLiveDay && displayRooms.map((room, roomIndex) => (
               <React.Fragment key={room.id}>
               <TimelineRoomRow
                 key={room.id}
                 room={room}
+                pauseIntervals={pauseIntervalsByRoom.get(room.id)}
                 acuteCycleLinks={acuteCycles.links}
                 warnings={warningsByRoom.get(room.id) ?? []}
                 roomIndex={roomIndex}
@@ -1835,8 +1536,6 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
                 rowHeight={rowHeight}
                 density={density}
                 showSummary={showSummary}
-                scrubActive={scrubActive}
-                scrubTime={scrubTime}
                 activeStatuses={activeStatuses}
                 statusByOrderIndex={statusByOrderIndex}
                 currentSpecialties={currentSpecialties}
@@ -1844,9 +1543,6 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
                 getTimePercentForTimeline={getTimePercentForTimeline}
                 getOperationPosition={getOperationPosition}
                 getRemainingTime={getRemainingTime}
-                getAroPosition={getAroPosition}
-                getOvertimeInfo={getOvertimeInfo}
-                statusAtTime={statusAtTime}
                 utilColor={utilColor}
                 openLiveRoom={openLiveRoom}
                 openCompletedCycle={openCompletedCycle}
@@ -1865,6 +1561,9 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
         </div>
       </div>
 
+      {tr(isLiveDay && <TimelineDayOverview rows={roomUtilization.rows} totals={roomUtilization.totals} />)}
+      </>}
+      </div>{/* end calendar layout */}
       </div>{/* end desktop wrapper */}
     </div>
   );

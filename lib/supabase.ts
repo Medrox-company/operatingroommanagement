@@ -9,6 +9,12 @@ const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '';
 let supabaseInstance: SupabaseClient | null = null;
 let hospitalRealtimeInstance: SupabaseClient | null = null;
 let hospitalAccessToken: string | null = null;
+let hospitalAccessRevision = 0;
+
+/** Non-secret identity for pending HTTP reads; never share across token changes. */
+export function getSupabaseAccessRevision(): number {
+  return hospitalAccessRevision;
+}
 
 /**
  * Keep PostgREST and the already-open Realtime socket on the same hospital JWT.
@@ -16,6 +22,7 @@ let hospitalAccessToken: string | null = null;
  * client keeps its previous token until `setAuth` is called explicitly.
  */
 export async function setSupabaseHospitalToken(token: string | null) {
+  if (hospitalAccessToken !== token) hospitalAccessRevision += 1;
   hospitalAccessToken = token;
   await Promise.all([
     supabaseInstance?.realtime.setAuth(token),

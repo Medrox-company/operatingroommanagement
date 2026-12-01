@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -96,7 +97,7 @@ function harness(options = {}) {
     const source = readFileSync(url, 'utf8');
     const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
     const exports = {}; cache.set(url.href, exports);
-    new Function('require', 'exports', 'fetch', compiled)(name => {
+    new LocalizedFunction('require', 'exports', 'fetch', compiled)(name => {
       if (name in imports) return imports[name];
       if (name.startsWith('node:')) return nativeRequire(name);
       const relative = name.startsWith('@/') ? `${name.slice(2)}.ts` : new URL(`${name}.ts`, url).href;
@@ -201,7 +202,7 @@ test('the actual room callback closes the notification overlay only after a succ
     const compiled = ts.transpileModule(`const callback = ${printed};`, {
       compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
     }).outputText;
-    return new Function(...Object.keys(bindings), `${compiled}\nreturn callback;`)(...Object.values(bindings));
+    return new LocalizedFunction(...Object.keys(bindings), `${compiled}\nreturn callback;`)(...Object.values(bindings));
   }
   for (const logError of [undefined, { code: 'synthetic-write-failure' }]) {
     const app = harness({ contacts: [], logError }), request = { current: null };
@@ -322,7 +323,7 @@ test('build guard rejects public dotenv secrets and committed keys without print
       return files[basename(path)];
     };
     const list = () => Object.keys(files).map(name => ({ name, isFile: () => true, isDirectory: () => false, isSymbolicLink: () => false }));
-    new Function('readFileSync', 'readdirSync', 'statSync', 'resolve', 'relative', 'process', 'console', script)(
+    new LocalizedFunction('readFileSync', 'readdirSync', 'statSync', 'resolve', 'relative', 'process', 'console', script)(
       read, list, () => ({ size: 100 }), resolve, relative, processMock,
       { error: value => output.push(value), log: value => output.push(value) },
     );

@@ -1,3 +1,8 @@
+import { getAppLanguage } from '../../lib/i18n/language';
+
+// i18n-presentation-enabled
+import { tr } from '../../lib/i18n/translate';
+import { useAppLanguage } from '../../contexts/LanguageContext';
 import React, { useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, BellRing, AlertTriangle, Clock, Pause, Phone, Biohazard, Lock, CheckCircle2, Timer } from 'lucide-react';
@@ -42,6 +47,7 @@ const CALLED_THRESHOLD_MIN = 10;  // pacient volaný a nedorazil
 const PAUSE_THRESHOLD_MIN = 15;   // dlouhá pauza
 
 const AttentionFeed: React.FC<Props> = ({ isOpen, onClose, rooms, currentTime, warningsByRoom, planAvailable, onSelectRoom }) => {
+  useAppLanguage();
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -113,22 +119,22 @@ const AttentionFeed: React.FC<Props> = ({ isOpen, onClose, rooms, currentTime, w
     });
 
     return out.sort((a, b) => SEV_RANK[b.severity] - SEV_RANK[a.severity] || b.sortKey - a.sortKey);
-  }, [rooms, currentTime, now, warningsByRoom]);
+  }, [rooms, currentTime, now, warningsByRoom, getAppLanguage()]);
 
   const counts = useMemo(() => ({
     critical: items.filter((i) => i.severity === 'critical').length,
     warning: items.filter((i) => i.severity === 'warning').length,
     info: items.filter((i) => i.severity === 'info').length,
-  }), [items]);
+  }), [items, getAppLanguage()]);
 
   return (
     <AnimatePresence>
-      {isOpen && (
+      {tr(isOpen && (
         <motion.div
           key="af-backdrop"
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
           className="timeline-popup-overlay fixed inset-0 z-50 flex items-center justify-center p-4"
-          onClick={onClose} role="dialog" aria-modal="true" aria-label="Triáž pozornosti"
+          onClick={onClose} role="dialog" aria-modal="true" aria-label={tr("Triáž pozornosti")}
         >
           <motion.div
             key="af-panel"
@@ -153,38 +159,37 @@ const AttentionFeed: React.FC<Props> = ({ isOpen, onClose, rooms, currentTime, w
                   <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: `${C.accent}18`, border: `1px solid ${C.accent}40` }}>
                     <BellRing className="w-4 h-4" style={{ color: C.accent }} />
                   </div>
-                  <h2 className="text-2xl font-bold text-white">Triáž pozornosti</h2>
+                  <h2 className="text-2xl font-bold text-white">{tr("Triáž pozornosti")}</h2>
                   <div className="flex items-center gap-1.5">
-                    {counts.critical > 0 && <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{ background: `${C.red}1c`, color: C.red, border: `1px solid ${C.red}40` }}>{counts.critical} kritické</span>}
-                    {counts.warning > 0 && <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{ background: `${C.yellow}1c`, color: C.yellow, border: `1px solid ${C.yellow}40` }}>{counts.warning} varování</span>}
-                    {counts.info > 0 && <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{ background: `${C.blue}1c`, color: C.blue, border: `1px solid ${C.blue}40` }}>{counts.info} info</span>}
+                    {tr(counts.critical > 0 && <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{ background: `${C.red}1c`, color: C.red, border: `1px solid ${C.red}40` }}>{tr(counts.critical)}{tr(" kritické")}</span>)}
+                    {tr(counts.warning > 0 && <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{ background: `${C.yellow}1c`, color: C.yellow, border: `1px solid ${C.yellow}40` }}>{tr(counts.warning)}{tr(" varování")}</span>)}
+                    {tr(counts.info > 0 && <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{ background: `${C.blue}1c`, color: C.blue, border: `1px solid ${C.blue}40` }}>{tr(counts.info)}{tr(" info")}</span>)}
                   </div>
                 </div>
-                <p className="text-white/45 text-sm mt-1.5 uppercase tracking-[0.2em]">Co vyžaduje pozornost právě teď</p>
+                <p className="text-white/45 text-sm mt-1.5 uppercase tracking-[0.2em]">{tr("Co vyžaduje pozornost právě teď")}</p>
               </div>
-              <button onClick={onClose} aria-label="Zavřít" className="timeline-popup-close w-9 h-9 flex items-center justify-center transition-colors">
+              <button onClick={onClose} aria-label={tr("Zavřít")} className="timeline-popup-close w-9 h-9 flex items-center justify-center transition-colors">
                 <X className="w-4 h-4 text-white/60" />
               </button>
             </div>
 
             <div className="relative z-10 px-6 pb-6 overflow-y-auto" style={{ maxHeight: 'calc(92vh - 96px)' }}>
-              {!planAvailable && (
+              {tr(!planAvailable && (
                 <p className="mb-3 rounded-xl px-4 py-2 text-xs" role="status"
                   style={{ color: C.yellow, background: `${C.yellow}12`, border: `1px solid ${C.yellow}35` }}>
-                  Kolize v plánovaném rozpisu zatím nelze ověřit. Ostatní upozornění zůstávají aktuální.
-                </p>
-              )}
-              {items.length === 0 ? (
+                  {tr("Kolize v plánovaném rozpisu zatím nelze ověřit. Ostatní upozornění zůstávají aktuální.")}</p>
+              ))}
+              {tr(items.length === 0 ? (
                 <div className="text-center py-14">
                   <CheckCircle2 className="w-12 h-12 mx-auto mb-3" style={{ color: C.green }} />
-                  <p className="text-lg font-bold text-white">{planAvailable ? 'Vše v pořádku' : 'Žádná další upozornění'}</p>
-                  <p className="text-sm text-white/45 mt-1">{planAvailable
+                  <p className="text-lg font-bold text-white">{tr(planAvailable ? 'Vše v pořádku' : 'Žádná další upozornění')}</p>
+                  <p className="text-sm text-white/45 mt-1">{tr(planAvailable
                     ? 'Žádný sál právě nevyžaduje pozornost.'
-                    : 'V dostupných provozních údajích není další upozornění.'}</p>
+                    : 'V dostupných provozních údajích není další upozornění.')}</p>
                 </div>
               ) : (
                 <div className="flex flex-col gap-2">
-                  {items.map((it, i) => {
+                  {tr(items.map((it, i) => {
                     const col = SEV_COLOR[it.severity];
                     return (
                       <motion.button
@@ -204,30 +209,30 @@ const AttentionFeed: React.FC<Props> = ({ isOpen, onClose, rooms, currentTime, w
                         {/* text */}
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2">
-                            <span className="text-sm font-bold text-white truncate">{it.title}</span>
-                            {it.severity === 'critical' && (
+                            <span className="text-sm font-bold text-white truncate">{tr(it.title)}</span>
+                            {tr(it.severity === 'critical' && (
                               <span className="relative flex h-2 w-2 flex-shrink-0">
                                 <span className="absolute inline-flex h-full w-full rounded-full opacity-70 animate-ping" style={{ background: col }} />
                                 <span className="relative inline-flex rounded-full h-2 w-2" style={{ background: col }} />
                               </span>
-                            )}
+                            ))}
                           </div>
-                          <p className="text-xs text-white/50 truncate mt-0.5">{it.detail}</p>
+                          <p className="text-xs text-white/50 truncate mt-0.5">{tr(it.detail)}</p>
                         </div>
                         {/* sál */}
                         <div className="text-right flex-shrink-0">
-                          <p className="text-sm font-semibold text-white/90 truncate max-w-[160px]">{it.roomName}</p>
-                          <p className="text-[10px] uppercase tracking-wider text-white/35 group-hover:text-white/55 transition-colors">otevřít detail →</p>
+                          <p className="text-sm font-semibold text-white/90 truncate max-w-[160px]">{tr(it.roomName)}</p>
+                          <p className="text-[10px] uppercase tracking-wider text-white/35 group-hover:text-white/55 transition-colors">{tr("otevřít detail →")}</p>
                         </div>
                       </motion.button>
                     );
-                  })}
+                  }))}
                 </div>
-              )}
+              ))}
             </div>
           </motion.div>
         </motion.div>
-      )}
+      ))}
     </AnimatePresence>
   );
 };

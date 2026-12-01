@@ -23,12 +23,12 @@ function gridHeight(layout) {
   return layout.rows === 0 ? 0 : layout.rows * layout.cardHeight + (layout.rows - 1) * layout.gap;
 }
 
-function assertFiniteLayout(layout) {
+function assertFiniteLayout(layout, proportional = false) {
   for (const key of ['columns', 'rows', 'gap', 'cardHeight', 'maxWidth']) {
     assert.ok(Number.isFinite(layout[key]), `${key} must be finite`);
     assert.ok(layout[key] >= 0, `${key} must be nonnegative`);
   }
-  for (const key of ['columns', 'rows', 'gap', 'cardHeight']) {
+  for (const key of ['columns', 'rows', 'gap', ...(proportional ? [] : ['cardHeight'])]) {
     assert.ok(Number.isInteger(layout[key]), `${key} must be an integer`);
   }
   assert.ok(layout.columns >= 1, 'CSS grid always has at least one column');
@@ -181,6 +181,74 @@ test('tablet rotation preserves readable cards and separate 44px action targets'
       assert.ok(widthPerCard * 0.15102 >= 48, 'touch targets retain at least 4px of separation');
       assert.ok(layout.maxWidth <= width);
       assert.ok(layout.columns * layout.rows >= 15, 'all rooms remain in the scrollable grid');
+    }
+  }
+});
+
+test('all proportional desktop cards fit in both dimensions, including short and dense screens', () => {
+  for (const width of [580, 652, 856, 868, 1250, 1360, 1730, 2400, 3300]) {
+    for (const height of [160, 260, 540, 650, 846, 1600]) {
+      for (const count of [1, 6, 15, 30, 64, 100]) {
+        const layout = calculateDashboardGridLayout({ width, height, count, appearance: 'ios' });
+        assertFiniteLayout(layout, true);
+        const widthPerCard = cardWidth(layout);
+        assert.ok(layout.maxWidth <= width + 1e-8, 'every column fits within the content width');
+        assert.ok(gridHeight(layout) <= height + 1e-8, 'every row is visible without scrolling');
+        assert.ok(widthPerCard > 0 && widthPerCard <= 500, 'cards use positive, bounded dimensions');
+        assert.ok(layout.columns * layout.rows >= count, 'no room is omitted');
+        assert.ok((layout.rows - 1) * layout.columns < count, 'there is no empty trailing row');
+        assert.ok(Math.abs(layout.cardHeight - widthPerCard * 0.8) < 1e-8, 'the outline, text and controls retain the same proportions');
+        assert.ok(185 / 800 * layout.cardHeight > widthPerCard * 0.16, 'circular controls stay inside their silhouette pocket');
+      }
+    }
+  }
+});
+
+test('fifteen rooms fit in three rows in the reported laptop viewport', () => {
+  const layout = calculateDashboardGridLayout({ width: 1360, height: 864, count: 15, appearance: 'ios' });
+  assert.equal(layout.columns, 5);
+  assert.equal(layout.rows, 3);
+  assert.ok(gridHeight(layout) <= 864);
+  assert.ok(cardWidth(layout) >= 250, 'fitting chooses useful card sizes instead of a miniature single row');
+});
+
+test('height changes scale the cards and can select fewer rows on a short screen', () => {
+  const input = { width: 1730, count: 15, appearance: 'ios' };
+  const tall = calculateDashboardGridLayout({ ...input, height: 846 });
+  const shorter = calculateDashboardGridLayout({ ...input, height: 745 });
+  const short = calculateDashboardGridLayout({ ...input, height: 400 });
+  assert.ok(tall.cardHeight > shorter.cardHeight);
+  assert.ok(cardWidth(tall) > cardWidth(shorter));
+  assert.ok(short.rows < tall.rows, 'a shallow window uses more columns instead of overflowing');
+  assert.ok(gridHeight(short) <= 400);
+  assert.deepEqual(calculateDashboardGridLayout({ ...input, height: 846 }), tall, 'restoring the viewport restores its layout');
+});
+
+test('tablet rotation recalculates both dimensions while retaining every room', () => {
+  for (const [width, height] of [[580, 650], [652, 650], [856, 360], [580, 1000]]) {
+    const layout = calculateDashboardGridLayout({ width, height, count: 15, appearance: 'ios' });
+    assert.ok(layout.maxWidth <= width);
+    assert.ok(gridHeight(layout) <= height);
+    assert.ok(layout.columns * layout.rows >= 15);
+    assert.ok(Math.abs(cardWidth(layout) / layout.cardHeight - 1.25) < 1e-8);
+  }
+});
+
+test('additional clinical content scales uniformly instead of forcing the grid off screen', () => {
+  const input = { width: 1730, height: 540, count: 15, appearance: 'ios' };
+  const withAcute = calculateDashboardGridLayout({ ...input, minCardHeight: 360 });
+  assert.deepEqual(withAcute, calculateDashboardGridLayout(input));
+  assert.ok(gridHeight(withAcute) <= input.height);
+});
+
+test('proportional grids handle empty rooms and unavailable measurements without invalid CSS', () => {
+  for (const measurement of [0, 1, 200, NaN, Infinity, -1, Number.MAX_VALUE]) {
+    for (const count of [0, 15, Number.MAX_SAFE_INTEGER]) {
+      const layout = calculateDashboardGridLayout({ width: measurement, height: measurement, count, appearance: 'ios' });
+      assertFiniteLayout(layout, true);
+      assert.ok(Math.abs(layout.cardHeight - cardWidth(layout) * 0.8) < 1e-8);
+      assert.ok(layout.columns * layout.rows >= count);
+      assert.ok(cardWidth(layout) >= 0);
     }
   }
 });

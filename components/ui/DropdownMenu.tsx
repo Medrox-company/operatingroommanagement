@@ -1,4 +1,8 @@
 'use client';
+// i18n-presentation-enabled
+import { tr } from '../../lib/i18n/translate';
+import { useAppLanguage } from '../../contexts/LanguageContext';
+
 
 import * as React from 'react';
 import * as RadixDropdown from '@radix-ui/react-dropdown-menu';
@@ -29,9 +33,9 @@ export const DropdownMenu: React.FC<DropdownMenuProps> = ({
   align = 'end',
   side = 'bottom',
   className,
-}) => (
+}) => { useAppLanguage(); return (
   <RadixDropdown.Root>
-    <RadixDropdown.Trigger asChild>{trigger}</RadixDropdown.Trigger>
+    <RadixDropdown.Trigger asChild>{tr(trigger)}</RadixDropdown.Trigger>
     <RadixDropdown.Portal>
       <RadixDropdown.Content
         align={align}
@@ -43,11 +47,11 @@ export const DropdownMenu: React.FC<DropdownMenuProps> = ({
           className,
         )}
       >
-        {children}
+        {tr(children)}
       </RadixDropdown.Content>
     </RadixDropdown.Portal>
   </RadixDropdown.Root>
-);
+); };
 
 interface DropdownItemProps {
   children: React.ReactNode;
@@ -63,7 +67,7 @@ export const DropdownItem: React.FC<DropdownItemProps> = ({
   danger,
   disabled,
   icon,
-}) => (
+}) => { useAppLanguage(); return (
   <RadixDropdown.Item
     disabled={disabled}
     onSelect={onSelect}
@@ -74,17 +78,17 @@ export const DropdownItem: React.FC<DropdownItemProps> = ({
       danger ? 'text-red-400 data-[highlighted]:bg-red-500/15' : 'text-white/85',
     )}
   >
-    {icon && <span className="shrink-0 opacity-80">{icon}</span>}
-    {children}
+    {tr(icon && <span className="shrink-0 opacity-80">{tr(icon)}</span>)}
+    {tr(children)}
   </RadixDropdown.Item>
-);
+); };
 
-export const DropdownSeparator: React.FC = () => (
+export const DropdownSeparator: React.FC = () => { useAppLanguage(); return (
   <RadixDropdown.Separator className="my-1 h-px bg-white/10" />
-);
+); };
 
-export const DropdownLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+export const DropdownLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => { useAppLanguage(); return (
   <RadixDropdown.Label className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/40">
-    {children}
+    {tr(children)}
   </RadixDropdown.Label>
-);
+); };

@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -14,7 +15,7 @@ function compile(path) {
   }).outputText;
 }
 const model = { exports: {} };
-new Function('exports', 'module', compile('../../lib/statistics-performance.ts'))(model.exports, model);
+new LocalizedFunction('exports', 'module', compile('../../lib/statistics-performance.ts'))(model.exports, model);
 const componentCode = compile('../../components/statistics/PerformanceTab.tsx');
 const NOW = '2026-09-29T12:00:00.000Z';
 const LABELS = ['ARO START', 'Chirurgický výkon', 'ARO KONEC', 'Úklid', 'Obrat pacienta'];
@@ -80,14 +81,14 @@ function harness({ history = [], rooms = [room('a')], names = DEFAULT_NAMES, wor
     '../../lib/db': { fetchStatusHistory: async () => history },
     '../../lib/statistics-performance': model.exports,
     './StatisticsReportContext': { useStatisticsReport: (tab, payload) => { assert.equal(tab, 'vykonnost'); report = payload; } },
-    './PerformancePreloader': { PerformancePreloader: 'PerformancePreloader' },
+    './PerformanceDashboard': {}, './SelectMenu': {}, './tab-dashboard.module.css': {}, './PerformancePreloader': { PerformancePreloader: 'PerformancePreloader' },
     './AppCharts': { GlassCalendar: 'GlassCalendar' },
     './shared': { Card: 'article', C: {} },
     './performance-tab.css': {},
     './performance-preloader.css': {},
   };
   const module = { exports: {} };
-  new Function('require', 'exports', 'module', componentCode)(name => {
+  new LocalizedFunction('require', 'exports', 'module', componentCode)(name => {
     assert.ok(Object.hasOwn(imports, name), `Unexpected dependency ${name}`);
     return imports[name];
   }, module.exports, module);
@@ -159,6 +160,10 @@ test('turnover boxes, trend table and report retain only configured weekday work
   assert.deepEqual(values(fixture).slice(0, 4), ['5 min', '60 min', '10 min', '10 min']);
   fixture.clickBox('Obrat pacienta');
   assert.equal(fixture.report.sections[1].rows.at(-1)[1], '30 min');
+  const trend = fixture.report.sections[1].chart;
+  assert.equal(trend.kind, 'columns');
+  assert.ok(trend.columnTrend.scale.top >= 30);
+  assert.deepEqual(trend.points.at(-1), { label: '09/26', value: 30, median: 30, p90: 30, sampleCount: 1, partial: true });
   assert.match(fixture.report.context, /pondělí do pátku/);
   assert.match(fixture.report.context, /mimo pracovní dobu a víkendy se nezapočítávají/);
   assert.match(fixture.report.context, /aktuálně uložený týdenní rozvrh/);

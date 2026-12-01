@@ -11,16 +11,20 @@
 }
 
 @media (min-width: 768px) and (max-height: 520px) {
-  /* Užší okraje: vlevo menu, kolem bezpečná oblast (výřez, lišta). */
-  .app-module-fill:has(.timeline-desktop-workspace) {
+  /* Alternate appearance keeps its compact frame. The standard module header
+     retains the shared dashboard gutters even in a short desktop window. */
+  .app-module-fill:has(.timeline-desktop-workspace):not(:has(.timeline-standard-header)) {
     padding-top: calc(10px + var(--safe-top)) !important;
     padding-right: calc(12px + var(--safe-right));
     padding-bottom: calc(6px + var(--safe-bottom));
     padding-left: calc(108px + var(--safe-left));
   }
+  .app-module-fill:has(.timeline-standard-header) {
+    padding-bottom: calc(6px + var(--safe-bottom));
+  }
 
   .timeline-desktop-workspace {
-    --tl-label-w: 196px;
+    --tl-label-w: 304px;
   }
 
   /* Hlavička v jednom řádku: nástroje, čas, stav ARO. */
@@ -83,7 +87,7 @@
     height: 48px;
   }
 
-  /* Řádky: nejméně 44 px a nikdy nižší než jejich obsah; co se nevejde,
+  /* Řádky: nejméně 60 px a nikdy nižší než jejich obsah; co se nevejde,
      posune se. Mřížka a čára „teď" sahají přes všechny řádky. */
   .timeline-desktop-workspace .timeline-rows-canvas,
   .timeline-desktop-workspace .timeline-rows {
@@ -93,7 +97,7 @@
   .timeline-desktop-workspace .timeline-room-row {
     flex: 1 0 auto !important;
     height: auto !important;
-    min-height: 44px !important;
+    min-height: 60px !important;
   }
   .timeline-desktop-workspace .timeline-room-label {
     gap: 6px;
@@ -101,8 +105,8 @@
     padding-right: 6px;
   }
   .timeline-desktop-workspace .timeline-room-label .room-name-nobreak {
-    font-size: 13px;
-    line-height: 16px;
+    font-size: 14px;
+    line-height: 17px;
   }
   .timeline-desktop-workspace .timeline-room-department {
     display: none;
@@ -112,34 +116,11 @@
     margin-top: 2px;
   }
 
-  /* Karta stavu vpravo zakrývala osu u aktuálního času; stav je pod názvem. */
-  .timeline-desktop-workspace .timeline-room-availability-summary {
-    display: none;
-  }
-
   /* Čas „teď" ukazuje hlavička i zvýrazněná hodina; štítek nad čarou by
      ležel přes první řádek. */
   .timeline-desktop-workspace .timeline-now-chip {
     display: none;
   }
 
-  /* Přesah stačí jednou: v pilulce na konci úseku, ne znovu uprostřed. */
-  .timeline-desktop-workspace .timeline-overrun-label {
-    display: none;
-  }
-
-  /* Popisky úseků jen tam, kam se celé vejdou. */
-  .timeline-desktop-workspace .timeline-operation-block {
-    container-type: inline-size;
-  }
-  @container (max-width: 72px) {
-    .timeline-desktop-workspace .timeline-operation-label {
-      display: none;
-    }
-  }
-  @container (max-width: 190px) {
-    .timeline-desktop-workspace .timeline-remaining-pill {
-      display: none;
-    }
-  }
+  /* Šířku popisků řeší společné timeline-room-row.css i na vyšší obrazovce. */
 }

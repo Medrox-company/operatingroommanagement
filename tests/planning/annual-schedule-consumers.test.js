@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -12,7 +13,7 @@ function load(path, imports) {
   const code = ts.transpileModule(read(path), { compilerOptions: {
     module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true,
   } }).outputText;
-  new Function('require', 'exports', 'module', code)(name => {
+  new LocalizedFunction('require', 'exports', 'module', code)(name => {
     assert.ok(Object.hasOwn(imports, name), `Unexpected dependency ${name}`);
     return imports[name];
   }, module.exports, module);
@@ -67,6 +68,9 @@ function calendarFixture(t) {
     '../lib/czech-public-holidays': load('lib/czech-public-holidays.ts', {}),
     '../lib/operativity-planning-client': load('lib/operativity-planning-client.ts', {}),
     './ModulePageHeading': () => null,
+    // Měsíční přehled se ověřuje v původním (mobilním) rozvržení.
+    '../hooks/useMediaQuery': { useMediaQuery: () => true },
+    './settings/desktop/CalendarDashboard': { CalendarDashboard: () => null },
   }).default;
   const render = () => {
     cursor = 0; const tree = Calendar({ rooms: [] }); effects.splice(0).forEach(run => run()); return tree;

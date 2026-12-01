@@ -1,3 +1,8 @@
+
+// i18n-presentation-enabled
+import { t, tr } from '../lib/i18n/translate';
+import { getAppLocale, getAppLanguage } from '../lib/i18n/language';
+import { useAppLanguage } from '../contexts/LanguageContext';
 import React from 'react';
 import type { CurrentRoomSpecialty } from '../lib/room-specialty';
 
@@ -20,14 +25,15 @@ export function RoomSpecialtyBadge({
   compact?: boolean;
   className?: string;
 }) {
+  useAppLanguage();
   return (
     <span
       className={`relative inline-flex min-w-0 items-stretch overflow-hidden rounded-[5px] border border-white/[0.08] bg-white/[0.035] text-white/80 transition-colors hover:border-white/[0.13] hover:bg-white/[0.055] motion-reduce:transition-none ${compact ? 'h-[19px] max-w-[148px] text-[7px]' : 'h-7 max-w-full text-[8px]'} ${className}`}
       style={{
         backgroundColor: `color-mix(in srgb, ${specialty.color} 7%, var(--color-surface))`,
       }}
-      title={`${specialty.name} · ${dayPartTitle(specialty.dayPart)}`}
-      aria-label={`${specialty.name}, ${dayPartTitle(specialty.dayPart)}`}
+      title={t("{0} · {1}", specialty.name, tr(dayPartTitle(specialty.dayPart)))}
+      aria-label={t("{0}, {1}", specialty.name, tr(dayPartTitle(specialty.dayPart)))}
     >
       <span
         aria-hidden="true"
@@ -35,7 +41,7 @@ export function RoomSpecialtyBadge({
         style={{ backgroundColor: specialty.color }}
       />
       <span className={`min-w-0 flex-1 truncate self-center font-semibold uppercase ${compact ? 'px-1.5 tracking-[0.08em]' : 'px-2 tracking-[0.09em]'}`}>
-        {specialty.name}
+        {tr(specialty.name)}
       </span>
       <span
         className={`shrink-0 self-stretch border-l border-white/[0.07] font-bold uppercase tracking-[0.08em] ${compact ? 'grid place-items-center px-1.5 text-[6px]' : 'grid place-items-center px-2 text-[7px]'}`}
@@ -44,7 +50,7 @@ export function RoomSpecialtyBadge({
           backgroundColor: `color-mix(in srgb, ${specialty.color} 9%, transparent)`,
         }}
       >
-        {dayPartLabel(specialty.dayPart)}
+        {tr(dayPartLabel(specialty.dayPart))}
       </span>
     </span>
   );
@@ -59,15 +65,16 @@ export function RoomSpecialtyBadges({
   compact?: boolean;
   className?: string;
 }) {
+  useAppLanguage();
   return (
     <span className={`flex min-w-0 flex-wrap items-center gap-1 ${className}`}>
-      {specialties.map(specialty => (
+      {tr(specialties.map(specialty => (
         <RoomSpecialtyBadge
           key={`${specialty.departmentId}-${specialty.dayPart}`}
           specialty={specialty}
           compact={compact}
         />
-      ))}
+      )))}
     </span>
   );
 }
@@ -80,6 +87,7 @@ export function TimelineRoomSpecialtyStrip({
   specialties?: CurrentRoomSpecialty[];
   className?: string;
 }) {
+  useAppLanguage();
   const fullDay = specialties?.find(item => item.dayPart === 'FULL_DAY');
   const morning = fullDay ?? specialties?.find(item => item.dayPart === 'AM');
   const afternoon = fullDay ?? specialties?.find(item => item.dayPart === 'PM');
@@ -101,17 +109,17 @@ export function TimelineRoomSpecialtyStrip({
   return (
     <span
       className={`grid h-9 w-[92px] shrink-0 grid-cols-2 overflow-hidden rounded-[5px] border border-white/[0.09] bg-white/[0.014] ${className}`}
-      aria-label="Rozdělení operačních oborů během dne"
+      aria-label={tr("Rozdělení operačních oborů během dne")}
     >
-      {slots.map(({ part, title, specialty }, index) => (
+      {tr(slots.map(({ part, title, specialty }, index) => (
         <span
           key={part}
           className={`relative flex min-w-0 flex-col overflow-hidden transition-colors duration-150 hover:bg-white/[0.025] motion-reduce:transition-none ${index ? 'border-l border-white/[0.08]' : ''}`}
-          title={specialty ? `${specialty.name}, ${title.toLocaleLowerCase('cs-CZ')}` : `${title} bez oboru`}
-          aria-label={specialty ? `${specialty.name}, ${title.toLocaleLowerCase('cs-CZ')}` : `${title} bez oboru`}
+          title={specialty ? `${specialty.name}, ${tr(title.toLocaleLowerCase(getAppLocale()))}` : t('{0} bez oboru', tr(title))}
+          aria-label={specialty ? `${specialty.name}, ${tr(title.toLocaleLowerCase(getAppLocale()))}` : t('{0} bez oboru', tr(title))}
         >
           <span className="grid h-3 shrink-0 place-items-center border-b border-white/[0.07] text-[5px] font-semibold uppercase tracking-[0.12em] text-white/32">
-            {part}
+            {tr(part)}
           </span>
           <span
             className={`relative grid min-h-0 flex-1 place-items-center px-1 text-[8px] font-extrabold uppercase tracking-[0.06em] ${specialty ? 'text-white/82' : 'text-white/22'}`}
@@ -120,10 +128,10 @@ export function TimelineRoomSpecialtyStrip({
               boxShadow: `inset 0 -2px 0 color-mix(in srgb, ${specialty.color} 62%, transparent)`,
             } : undefined}
           >
-            <span className="max-w-full truncate">{specialty?.shortCode || '—'}</span>
+            <span className="max-w-full truncate">{tr(specialty?.shortCode || '—')}</span>
           </span>
         </span>
-      ))}
+      )))}
     </span>
   );
 }

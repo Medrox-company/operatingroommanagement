@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -11,7 +12,7 @@ import { roomScope } from './load-room-scope.js';
 const require = createRequire(import.meta.url);
 const HOSPITAL_ID = 'hospital-a';
 const progressHelpers = {};
-new Function('exports', ts.transpileModule(readFileSync(new URL('../../lib/statistics-loading-progress.ts', import.meta.url), 'utf8'), {
+new LocalizedFunction('exports', ts.transpileModule(readFileSync(new URL('../../lib/statistics-loading-progress.ts', import.meta.url), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText)(progressHelpers);
 const sources = Object.fromEntries(['NotificationsTab', 'DevicesTab'].map(name => {
@@ -62,13 +63,14 @@ function captureReport(name, props, stateOverrides = {}) {
         maximumFractionDigits: digits,
       }).format(value),
     },
+    './NotificationsDashboard': { NotificationsDashboard: () => null }, './DevicesDashboard': { DevicesDashboard: () => null }, './finance-dashboard.module.css': {},
     './AppCharts': { GlassCalendar: () => null },
     './StatisticsPreloader': { StatisticsPreloader: () => null },
     './StatisticsReportContext': { useStatisticsReport: (tab, report) => reports.push({ tab, report }) },
     '../../lib/db': { fetchNotificationsLog: noFetch, fetchStatusHistory: noFetch, getDatabaseHospitalId: () => HOSPITAL_ID },
   };
   const moduleStub = { exports: {} };
-  new Function('require', 'exports', 'module', sources[name])(
+  new LocalizedFunction('require', 'exports', 'module', sources[name])(
     dependency => {
       assert.ok(Object.hasOwn(imports, dependency), `Unexpected dependency: ${dependency}`);
       return imports[dependency];
@@ -196,7 +198,7 @@ test('selected-day report readiness requires both fetches to succeed, including 
       },
     };
     const exports = {};
-    new Function('exports', ...Object.keys(scope), outputText)(exports, ...Object.values(scope));
+    new LocalizedFunction('exports', ...Object.keys(scope), outputText)(exports, ...Object.values(scope));
     const cleanup = exports.effect();
     assert.equal(state.reportDate, null, 'A new request immediately invalidates previous report readiness');
     assert.equal(state.reportScope, null);

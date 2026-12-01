@@ -1,0 +1,226 @@
+/* An active emergency takes over the live track; the room detail keeps history. */
+.timeline-room-track > .timeline-emergency-banner {
+  position: absolute;
+  inset: 6px 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  overflow: hidden;
+  padding: 4px 0;
+  border-radius: 4px;
+  background:
+    repeating-linear-gradient(135deg, rgba(225, 237, 255, .14) 0 1px, transparent 1px 7px),
+    linear-gradient(180deg, #b3004d55 0%, #b3004d2e 100%),
+    #b3004d14;
+  border: 1px solid rgba(208, 225, 255, .14);
+  box-shadow: inset 0 2px 0 #b3004dcc;
+  color: #fff;
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  font-size: clamp(20px, calc(var(--tl-row-height, 76px) * .45), 40px);
+  font-weight: 700;
+  letter-spacing: .1em;
+  line-height: 1;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.timeline-emergency-marquee {
+  display: flex;
+  flex: none;
+  width: max-content;
+  min-width: 200%;
+  animation: timeline-emergency-scroll-right 28s linear infinite;
+}
+.timeline-emergency-repeat {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  justify-content: space-around;
+}
+.timeline-emergency-repeat > span { flex: none; white-space: pre; }
+
+.timeline-module-root {
+  --tl-shift-ink: #c9e2ff;
+  --tl-shift-line: #9bc4f2;
+  --tl-shift-surface: #172b49;
+}
+.timeline-module-root[data-timeline-tone='light'] {
+  --tl-shift-ink: #20436b;
+  --tl-shift-line: #385d88;
+  --tl-shift-surface: #ecf4ff;
+}
+.timeline-work-end {
+  position: absolute;
+  inset-block: 0;
+  z-index: 21;
+  pointer-events: none;
+}
+.timeline-work-end-line {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: -1px;
+  border-inline-start: 2px dashed var(--tl-shift-line);
+}
+.timeline-work-end-chip {
+  position: absolute;
+  inset-block-start: 2px;
+  padding: 1px 4px;
+  transform: translateX(-50%);
+  border-radius: 3px;
+  background: var(--tl-shift-surface);
+  color: var(--tl-shift-ink);
+  font-size: 10px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.timeline-work-end[data-edge='start'] .timeline-work-end-chip { transform: none; }
+.timeline-work-end[data-edge='end'] .timeline-work-end-chip { transform: translateX(-100%); }
+
+@keyframes timeline-emergency-scroll-right {
+  from { transform: translateX(-50%); }
+  to { transform: translateX(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .timeline-emergency-marquee { animation: none; }
+}
+
+/* Availability remains beside the room name. */
+@media (min-width: 768px) {
+  .timeline-desktop-workspace .timeline-room-row[data-room-state] .timeline-room-department {
+    display: none;
+  }
+  .timeline-desktop-workspace .timeline-room-status-line[data-room-notice] {
+    display: flex;
+    min-width: 0;
+    margin: 5px 0 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-size: clamp(11px, calc(var(--tl-row-height, 76px) * .14), 13px);
+    font-weight: 500;
+    line-height: 1.25;
+    letter-spacing: .01em;
+    animation: none;
+    box-shadow: none;
+  }
+  .timeline-desktop-workspace .timeline-room-status-department {
+    color: #a9bbd9;
+    font-size: 11px;
+    font-weight: 400;
+  }
+
+  /* Quiet colored surfaces, with crisp phase edges instead of an outer glow. */
+  .timeline-desktop-workspace .timeline-room-track > .timeline-operation-block {
+    top: 6px;
+    bottom: 6px;
+    border-radius: 4px;
+  }
+  .timeline-desktop-workspace .timeline-operation-block:hover {
+    box-shadow: inset 0 0 0 1px rgba(224, 235, 255, .32) !important;
+  }
+  .timeline-desktop-workspace .timeline-operation-block:focus-visible {
+    outline: 2px solid #dceaff;
+    outline-offset: -2px;
+  }
+  .timeline-desktop-workspace .timeline-operation-completed .timeline-operation-label {
+    color: #c6d4eb;
+    font-weight: 400;
+    letter-spacing: .02em;
+    text-transform: none;
+  }
+
+  /* Phase and time share one layout; the overdue segment has no second label. */
+  .timeline-desktop-workspace .timeline-operation-live {
+    container: timeline-operation / inline-size;
+  }
+  .timeline-desktop-workspace .timeline-operation-content {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 6px 12px 6px 16px;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .timeline-desktop-workspace .timeline-operation-live .timeline-operation-label {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    color: #f5f8ff;
+    font-size: clamp(11px, .75vw, 13px);
+    font-weight: 500;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .timeline-desktop-workspace .timeline-operation-live .timeline-remaining-pill {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    padding: 4px 7px;
+    border: 0;
+    border-radius: 4px;
+    background: rgba(5, 18, 39, .55);
+    color: #e9f0ff;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.25;
+    white-space: nowrap;
+    animation: none;
+    box-shadow: none;
+  }
+  .timeline-desktop-workspace .timeline-operation-live .timeline-remaining-pill[data-overrun='true'] {
+    background: #512b3e;
+    color: #ffe8ed;
+  }
+  .timeline-desktop-workspace .timeline-remaining-caption {
+    opacity: .82;
+    font-weight: 400;
+  }
+  .timeline-desktop-workspace .timeline-operation-projection {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 4;
+    background: repeating-linear-gradient(135deg, rgba(225, 237, 255, .14) 0 1px, transparent 1px 7px);
+    border-left: 1px dashed rgba(225, 237, 255, .3);
+    pointer-events: none;
+  }
+}
+
+@container timeline-operation (max-width: 260px) {
+  .timeline-desktop-workspace .timeline-operation-content {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 3px;
+    padding: 4px 10px 4px 12px;
+  }
+  .timeline-desktop-workspace .timeline-operation-live .timeline-operation-label {
+    flex: none;
+    max-width: 100%;
+    font-size: 12px;
+  }
+  .timeline-desktop-workspace .timeline-operation-live .timeline-remaining-pill {
+    padding: 2px 5px;
+  }
+}
+@container timeline-operation (max-width: 150px) {
+  .timeline-desktop-workspace .timeline-remaining-caption { display: none; }
+}
+@container timeline-operation (max-width: 86px) {
+  .timeline-desktop-workspace .timeline-operation-live .timeline-operation-label,
+  .timeline-desktop-workspace .timeline-operation-live .timeline-remaining-pill { display: none; }
+}
+@media (min-width: 768px) and (max-height: 520px) {
+  .timeline-desktop-workspace .timeline-room-status-department { display: none; }
+}

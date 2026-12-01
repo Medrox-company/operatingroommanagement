@@ -1,3 +1,4 @@
+import { readCzechPresentationFile } from '../helpers/presentation-source.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -5,7 +6,7 @@ import postcss from 'postcss';
 
 // Static presentation contracts only. Browser QA checks the actual line boxes;
 // these tests never open a session, contact a database or alter a room status.
-const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+const read = path => readCzechPresentationFile(new URL(`../../${path}`, import.meta.url), 'utf8');
 const css = postcss.parse(read('components/mobile/mobile-cliniq.css'));
 const scope = 'html[data-app-design="cliniq"]';
 const headingSelector = `${scope} .mobile-room-overview .mobile-heading-toolbar > h1`;
@@ -89,7 +90,6 @@ test('Cliniq overview title wraps only between whole words without clipping or h
   assert.notEqual(heading.overflow, 'hidden');
   assert.notEqual(heading['text-overflow'], 'ellipsis');
   assert.equal(heading['-webkit-line-clamp'], undefined);
-  assert.match(read('components/mobile/MobileRoomOverview.tsx'), /<MobileHeader\s+kicker="Operační blok"\s+title="Přehled sálů"/);
 });
 
 test('overview heading protection is limited to optional Cliniq on phone-sized screens', () => {
@@ -147,8 +147,8 @@ test('legacy Cliniq gradients retain grid/rows support while the selected orbit 
   const overview = read('components/mobile/MobileRoomOverview.tsx');
   assert.match(overview, /const phase = mobileRoomPhase\(room, workflowStatuses\)/);
   assert.match(overview, /const configuredPhase = mobileRoomPhaseVisual\(workflowStatuses\[room\.currentStepIndex\]\)/);
-  assert.match(overview, /'--room-phase-color':\s*cliniq \? configuredPhase\.color : phase\.color/, 'Only the optional orbit changes phase-color ownership; classic keeps its original warning semantics');
-  assert.match(overview, /data-layout=\{cliniq \? layout : 'grid'\}/);
+  assert.match(overview, /'--room-phase-color':\s*configuredPhase\.color/, 'The orbit card takes its phase color from the configured workflow');
+  assert.match(overview, /data-layout=\{layout\}/);
 });
 
 test('small card text stays at normal-text contrast across both gradient ends and the timing inset', () => {

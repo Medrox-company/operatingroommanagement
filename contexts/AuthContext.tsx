@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode, useMemo, useCallback } from 'react';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { getDatabaseHospitalId } from '../lib/db';
+import { disconnectIosPush } from '../lib/ios-push-client';
 
 /**
  * Role v systému, seřazené od nejvyšší úrovně přístupu.
@@ -304,6 +305,7 @@ export function AuthProvider({ children, initialUser }: AuthProviderProps) {
   );
 
   const logout = useCallback(async () => {
+    await disconnectIosPush(true);
     try {
       await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
     } catch {

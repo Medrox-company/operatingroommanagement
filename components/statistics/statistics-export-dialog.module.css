@@ -1,0 +1,176 @@
+/* Rozložení exportu a formulářů se společným vzhledem dialogů. */
+.overlay { position: fixed; inset: 0; z-index: 200; animation: export-fade .2s ease-out; }
+
+.dialog {
+  --export-brand: var(--dialog-brand);
+  --export-brand-hover: var(--dialog-brand-hover);
+  --export-card: var(--dialog-card);
+  --export-field: var(--dialog-field);
+  --export-range: var(--dialog-selection);
+  --export-danger: var(--dialog-danger);
+  --export-ok: #7fe0b4;
+  --export-text: var(--dialog-ink);
+  --export-muted: var(--dialog-muted);
+  --export-line: var(--dialog-line);
+  --export-control: 34px;
+  --stats-border-hover: var(--export-line);
+  --stats-text: var(--export-text);
+  --stats-text-strong: var(--export-text);
+  --stats-muted: var(--export-muted);
+  position: fixed;
+  z-index: 201;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(960px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  overflow: hidden;
+  color: var(--export-text);
+  font-size: 13px;
+  line-height: 1.45;
+  transform: translate(-50%, -50%);
+  animation: export-in .28s cubic-bezier(.2, .8, .2, 1);
+}
+
+:global(html[data-app-theme='light']) .dialog {
+  --export-ok: #17592a;
+  --stats-accent: var(--app-dialog-light-accent);
+}
+
+/* Hlavička s postupem. */
+.head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 4px 20px; padding: 16px 20px 14px; border-bottom: 1px solid var(--export-line); }
+.heading { min-width: 0; }
+.crumb { margin: 0 0 2px; color: var(--export-muted); font-size: 12px; overflow-wrap: anywhere; }
+.title { margin: 0; color: var(--export-text); font-size: 20px; font-weight: 600; letter-spacing: -.02em; line-height: 1.25; }
+.lead { grid-column: 1 / -1; margin: 0; color: var(--export-muted); font-size: 12px; }
+.steps { display: flex; gap: 0; margin: 0; padding: 0; list-style: none; }
+.steps li { display: inline-flex; align-items: center; gap: 7px; color: var(--export-muted); font-size: 12px; white-space: nowrap; }
+.steps li + li::before { content: ''; width: 22px; height: 1px; margin: 0 3px 0 10px; background: var(--export-line); }
+.steps li > span { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--export-line); font-size: 11px; }
+.steps li[aria-current] { color: var(--export-text); font-weight: 600; }
+.steps li[aria-current] > span { background: var(--export-brand); box-shadow: none; color: #fff; }
+.steps li[data-done] > span { background: var(--export-field); color: var(--export-ok); }
+.close { display: inline-grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 7px; background: transparent; color: var(--export-muted); cursor: pointer; }
+.close:hover { color: var(--export-text); }
+
+.body { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 14px; min-height: 0; overflow-y: auto; padding: 14px 20px 16px; scrollbar-width: thin; }
+
+/* Výběr období. */
+.period { display: grid; align-content: start; gap: 12px; min-width: 0; margin: 0; padding: 12px; border: 0; border-radius: 6px; background: var(--export-card); box-shadow: inset 0 0 0 1px var(--export-line); }
+.period:disabled { opacity: .62; }
+.presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.presets label { position: relative; display: grid; cursor: pointer; }
+.presets label:last-child { grid-column: 1 / -1; }
+.presets input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: inherit; }
+.presets span { display: grid; place-items: center; min-height: var(--export-control); padding: 0 6px; border-radius: 7px; background: var(--export-field); color: var(--export-text); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.presets label:hover input:not(:checked) + span { color: var(--export-text); box-shadow: inset 0 0 0 1px var(--export-line); }
+.presets input:checked + span { background: var(--export-brand); color: #fff; box-shadow: 0 1px 2px rgb(20 28 84 / 30%), inset 0 1px 0 rgb(255 255 255 / 16%); }
+.presets input:focus-visible + span { outline: 2px solid currentColor; outline-offset: 2px; }
+.presets input:focus-visible:checked + span { outline-color: var(--export-text); }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; gap: 8px; }
+.fields label { display: grid; gap: 4px; min-width: 0; color: var(--export-muted); font-size: 12px; }
+.fields input { width: 100%; min-width: 0; min-height: var(--export-control); padding: 0 8px; border: 1px solid var(--export-line); border-radius: 7px; background: var(--export-field); color: var(--export-text); font-size: 13px; }
+
+/* Kalendář: vybrané období je souvislý pruh, jeho kraje jsou plné. */
+.calendarHead { display: grid; grid-template-columns: 34px 1fr 34px; align-items: center; margin-bottom: 4px; }
+.calendarHead p { margin: 0; color: var(--export-text); font-size: 13px; font-weight: 600; text-align: center; }
+.calendarHead p::first-letter { text-transform: uppercase; }
+.calendarHead button { display: inline-grid; place-items: center; height: 34px; border: 0; border-radius: 7px; background: transparent; color: var(--export-muted); cursor: pointer; }
+.calendarHead button:hover { color: var(--export-text); }
+.weekdays, .days { display: grid; grid-template-columns: repeat(7, 1fr); }
+.weekdays span { padding: 2px 0 4px; color: var(--export-muted); font-size: 11px; text-align: center; }
+.days { row-gap: 2px; }
+.days button, .periods button { min-height: 32px; border: 0; border-radius: 5px; background: transparent; color: var(--export-text); font-size: 12px; font-variant-numeric: tabular-nums; cursor: pointer; }
+.days button:not([aria-pressed='true']):hover, .periods button:not([aria-pressed='true']):hover { background: var(--export-field); }
+.days button:is([data-outside], [data-future]) { color: var(--export-muted); }
+.days button[aria-pressed='true'] { border-radius: 0; background: var(--export-range); color: var(--export-text); font-weight: 500; }
+.days button[data-from] { border-radius: 5px 0 0 5px !important; background: var(--export-brand) !important; color: #fff !important; font-weight: 600; }
+.days button[data-to] { border-radius: 0 5px 5px 0 !important; background: var(--export-brand) !important; color: #fff !important; font-weight: 600; }
+.days button[data-from][data-to] { border-radius: 5px !important; }
+:is(.days, .periods) button[data-today]:not([aria-pressed='true']) { box-shadow: inset 0 0 0 1px var(--export-brand); }
+.periods { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.periods button { min-height: 42px; background: var(--export-field); font-size: 13px; }
+.periods button::first-letter { text-transform: uppercase; }
+.periods button[data-future] { color: var(--export-muted); }
+.periods button[aria-pressed='true'] { background: var(--export-brand); color: #fff; font-weight: 600; }
+
+/* Souhrn výběru, průběh a výstupy. */
+.result { display: grid; align-content: start; gap: 12px; min-width: 0; }
+.summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; overflow: hidden; border-radius: 6px; background: var(--export-card); box-shadow: inset 0 0 0 1px var(--export-line); }
+.summary > div { padding: 10px 14px 11px; }
+.summary > div + div { border-inline-start: 1px solid var(--export-line); }
+.summary dt { color: var(--export-muted); font-size: 11px; white-space: nowrap; }
+.summary dd { margin: 1px 0 0; color: var(--export-text); font-size: 17px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.status { display: grid; align-content: center; gap: 8px; min-height: 76px; padding: 10px 14px; border-radius: 6px; background: var(--export-card); box-shadow: inset 0 0 0 1px var(--export-line); }
+.status p { margin: 0; }
+.status[data-state='idle'] > p { color: var(--export-muted); font-size: 12px; }
+.status > [role='alert'] { color: var(--export-danger); font-weight: 500; }
+.status [class*='loader-hint'] { margin-top: 3px; }
+.outputs { width: 100%; border-collapse: separate; border-spacing: 0; overflow: hidden; border-radius: 6px; background: var(--export-card); box-shadow: inset 0 0 0 1px var(--export-line); text-align: left; }
+.outputs :is(th, td) { padding: 9px 14px; vertical-align: middle; }
+.outputs :is(th, td) + :is(th, td) { border-inline-start: 1px solid var(--export-line); }
+.outputs tbody :is(th, td) { border-top: 1px solid var(--export-line); }
+.outputs thead th { padding-block: 7px; color: var(--export-muted); font-size: 11px; font-weight: 500; letter-spacing: 0; }
+.outputs tbody th { font-size: 13px; font-weight: 600; white-space: nowrap; }
+.outputs tbody th svg { display: inline-block; margin-inline-end: 8px; color: var(--export-muted); vertical-align: -3px; }
+.outputs tbody td:nth-child(2) { color: var(--export-muted); font-size: 12px; }
+.outputs tbody td:last-child, .outputs thead th:last-child { width: 1%; }
+.output, .secondary, .primary { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: var(--export-control); padding: 0 13px; border: 0; border-radius: 7px; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.output { width: 100%; }
+.output, .primary { background: var(--export-brand); color: #fff; }
+:is(.output, .primary):not(:disabled):hover { background: var(--export-brand-hover); }
+.secondary { background: var(--export-field); color: var(--export-text); box-shadow: inset 0 0 0 1px var(--export-line); }
+.secondary:not(:disabled):hover { box-shadow: inset 0 0 0 1px var(--export-muted); }
+:is(.output, .primary, .secondary):disabled { background: transparent; box-shadow: inset 0 0 0 1px var(--export-line); color: var(--export-muted); cursor: not-allowed; }
+.notes { display: grid; gap: 4px; margin: 0; padding: 0 2px; list-style: none; color: var(--export-muted); font-size: 11px; }
+
+.foot { display: flex; align-items: center; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--export-line); background: var(--export-card); }
+.foot p { flex: 1; min-width: 0; margin: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.foot b { font-weight: 600; }
+.spin { animation: export-spin 1s linear infinite; }
+
+.dayDialog { width: min(440px, calc(100vw - 24px)); }
+.dayDialog .head { grid-template-columns: minmax(0, 1fr) auto; }
+.dayDialog .body { grid-template-columns: minmax(0, 1fr); }
+.dayDialog .foot { justify-content: flex-end; }
+.dayDialog .foot button { min-width: 0; text-align: center; white-space: normal; }
+.dayDialog .foot svg { flex: none; }
+.dayError { margin: 0; color: var(--export-danger); }
+
+.dialog :is(button, input):focus-visible { outline: 2px solid var(--export-text); outline-offset: 2px; }
+.presets input:focus-visible { outline: none; }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 860px) {
+  .body { grid-template-columns: minmax(0, 1fr); padding-inline: 14px; }
+  .head { grid-template-columns: minmax(0, 1fr) auto; padding-inline: 14px; }
+  .steps { grid-row: 2; grid-column: 1 / -1; }
+  .close { grid-row: 1; grid-column: 2; }
+  .foot { padding-inline: 14px; }
+}
+@media (max-width: 520px) {
+  .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .summary > div:nth-child(3) { border-inline-start: 0; }
+  .summary > div:nth-child(n + 3) { border-top: 1px solid var(--export-line); }
+  .steps { flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; }
+  .steps li + li::before { display: none; }
+  .outputs thead { position: absolute; clip-path: inset(50%); }
+  .outputs tbody tr { display: grid; grid-template-columns: 84px minmax(0, 1fr); }
+  .outputs tbody td:nth-child(3) { grid-column: 1 / -1; width: auto; border-inline-start: 0; }
+  .foot p { display: none; }
+  .foot button { flex: 1; }
+}
+/* Telefon na šířku: roluje se celé okno, aby hlavička a patička nezabraly výšku. */
+@media (max-height: 520px) { .dialog { display: block; overflow-y: auto; } }
+@media (pointer: coarse) {
+  .dialog { --export-control: 44px; }
+  .close { width: 44px; height: 44px; }
+  .calendarHead { grid-template-columns: 44px 1fr 44px; }
+  .calendarHead button, .days button { min-height: 44px; }
+}
+
+@keyframes export-fade { from { opacity: 0; } }
+@keyframes export-in { from { opacity: 0; transform: translate(-50%, calc(-50% + 12px)) scale(.985); } }
+@keyframes export-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .overlay, .dialog, .spin { animation: none; } }

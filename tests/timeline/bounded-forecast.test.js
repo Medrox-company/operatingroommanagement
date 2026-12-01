@@ -30,6 +30,12 @@ function render(kind, props) {
     useMemo: fn => { const value = fn(); memos.push(value); return value; },
   };
   const imports = {
+    '../../lib/i18n/translate': { tr: value => value, t: (source, ...values) => source.replace(/\{(\d+)\}/g, (_, i) => String(values[Number(i)])) },
+    '../lib/i18n/translate': { tr: value => value, t: (source, ...values) => source.replace(/\{(\d+)\}/g, (_, i) => String(values[Number(i)])) },
+    '../../lib/i18n/language': { getAppLanguage: () => 'cs', getAppLocale: () => 'cs-CZ' },
+    '../lib/i18n/language': { getAppLanguage: () => 'cs', getAppLocale: () => 'cs-CZ' },
+    '../../contexts/LanguageContext': { useAppLanguage: () => 'cs' },
+    '../contexts/LanguageContext': { useAppLanguage: () => 'cs' },
     react,
     'framer-motion': { motion: new Proxy({}, { get: (_, key) => key }), AnimatePresence: 'presence' },
     'lucide-react': {},

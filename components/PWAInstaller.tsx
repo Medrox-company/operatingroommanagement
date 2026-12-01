@@ -1,4 +1,8 @@
 'use client';
+// i18n-presentation-enabled
+import { tr } from '../lib/i18n/translate';
+import { useAppLanguage } from '../contexts/LanguageContext';
+
 
 import { useEffect, useState, useCallback } from 'react';
 
@@ -154,6 +158,7 @@ export const usePWAInstall = () => {
 };
 
 export const PWAInstaller = () => {
+  useAppLanguage();
   const { isInstallable, isInstalled, handleInstall } = usePWAInstall();
 
   // Don't show anything if already installed or not installable
@@ -180,11 +185,10 @@ export const PWAInstaller = () => {
             d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
           />
         </svg>
-        <span className="text-sm font-semibold">Nainstalovat aplikaci</span>
+        <span className="text-sm font-semibold">{tr("Nainstalovat aplikaci")}</span>
       </button>
       <p className="text-xs text-muted-foreground mt-2 text-right">
-        Kliknutím nainstalujete aplikaci na domovskou obrazovku
-      </p>
+        {tr("Kliknutím nainstalujete aplikaci na domovskou obrazovku")}</p>
     </div>
   );
 };

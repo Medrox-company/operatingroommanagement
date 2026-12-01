@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -9,7 +10,7 @@ const compiled = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
 const module = { exports: {} };
-new Function('require', 'exports', 'module', compiled)(name => {
+new LocalizedFunction('require', 'exports', 'module', compiled)(name => {
   assert.fail(`Pure historical utilization unexpectedly imports ${name}`);
 }, module.exports, module);
 const { buildStatisticsExportUtilization } = module.exports;

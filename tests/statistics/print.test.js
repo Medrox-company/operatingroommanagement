@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -13,7 +14,7 @@ const { outputText } = ts.transpileModule(source, {
 
 function loadHelper(windowStub = {}) {
   const moduleStub = { exports: {} };
-  new Function('exports', 'module', 'window', outputText)(moduleStub.exports, moduleStub, windowStub);
+  new LocalizedFunction('exports', 'module', 'window', outputText)(moduleStub.exports, moduleStub, windowStub);
   return moduleStub.exports;
 }
 const { buildStatisticsPrintHtml, OPERATINGROOM_REPORT_LOGO } = loadHelper();
@@ -169,11 +170,16 @@ function popupFixture({ logoComplete = true } = {}) {
       write: html => { writes.push(html); calls.push('document.write'); },
       close: () => calls.push('document.close'),
       getElementById: id => {
-        if (!elements.has(id)) elements.set(id, { textContent: '', addEventListener: (event, callback) => listeners.set(`${id}:${event}`, callback) });
+        if (!elements.has(id)) elements.set(id, {
+          textContent: '',
+          setAttribute(name, value) { this[name] = value; },
+          addEventListener: (event, callback) => listeners.set(`${id}:${event}`, callback),
+        });
         return elements.get(id);
       },
     },
     requestAnimationFrame: callback => { frames.push(callback); return frames.length; },
+    addEventListener: (event, callback) => listeners.set(event, callback),
     print() { this.printCount += 1; },
     close() { this.closeCount += 1; this.closed = true; },
   };
@@ -239,6 +245,21 @@ test('returning from a print dialog keeps the preview available for retry or exp
   fixture.listeners.get('report-close:click')();
   assert.equal(fixture.preview.closed, true);
   assert.equal(fixture.preview.closeCount, 1);
+});
+
+test('the timeline can print on its own and returning clears that selection', () => {
+  const fixture = popupFixture();
+  fixture.helper.openStatisticsPrintReport({ ...report(), timeline: { legend: [], ticks: [], rooms: [] } }, metadata());
+  const style = fixture.elements.get('report-only-timeline-style');
+  assert.match(fixture.writes[0], /id="report-only-timeline-style" media="not all"/);
+  fixture.listeners.get('report-print-timeline:click')();
+  assert.equal(style.media, 'print');
+  assert.equal(fixture.preview.printCount, 1);
+  fixture.listeners.get('afterprint')();
+  assert.equal(style.media, 'not all');
+  fixture.listeners.get('report-print:click')();
+  assert.equal(style.media, 'not all');
+  assert.equal(fixture.preview.printCount, 2);
 });
 
 test('closing the preview at any deferred stage prevents a late automatic print', async () => {

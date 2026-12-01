@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -88,6 +89,8 @@ function makeHarness({ hospitalList = hospitals, googleEnabled = true, native = 
   };
   const dependencies = {
     './login-orbit.css': {},
+    './login-entry.css': {},
+    './LoginEntryLogo': { __esModule: true, default: () => null },
     './mobile/mobile-login-wheel.css': {},
     '@radix-ui/react-dropdown-menu': Object.fromEntries(['Root', 'Trigger', 'Portal', 'Content', 'Label', 'RadioGroup', 'RadioItem', 'ItemIndicator'].map(name => [name, `hospital-${name}`])),
     react: hooks,
@@ -129,7 +132,7 @@ function makeHarness({ hospitalList = hospitals, googleEnabled = true, native = 
     },
   };
   const mod = { exports: {} };
-  new Function('require', 'exports', 'module', ...Object.keys(globals), compiled)(name => {
+  new LocalizedFunction('require', 'exports', 'module', ...Object.keys(globals), compiled)(name => {
     assert.ok(Object.hasOwn(dependencies, name), `Unexpected dependency: ${name}`);
     return dependencies[name];
   }, mod.exports, mod, ...Object.values(globals));

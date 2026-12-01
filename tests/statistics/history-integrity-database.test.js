@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
+import { localPostgresTestDatabase } from '../helpers/local-postgres-server.js';
 
 const PG_BIN = process.env.HISTORY_TEST_PG_BIN || '/opt/homebrew/bin';
 const available = ['initdb', 'pg_ctl', 'psql'].every(name => existsSync(join(PG_BIN, name)));
@@ -17,11 +18,13 @@ test('history integrity on isolated PostgreSQL', { skip: !available, timeout: 90
   // Synthetic local cluster only; no application credentials or clinical data.
   const directory = mkdtempSync(join(tmpdir(), 'orm-history-postgres-'));
   const cluster = join(directory, 'cluster');
-  const run = (name, args, options = {}) => spawnSync(join(PG_BIN, name), args, { encoding: 'utf8', ...options });
-  const connection = ['-h', directory, '-p', '55587', '-U', 'history_test_owner', '-d', 'postgres',
+  // Bez platného LC_ALL se PostgreSQL na macOS nespustí (postmaster became multithreaded).
+  const run = (name, args, options = {}) => spawnSync(join(PG_BIN, name), args, { encoding: 'utf8', env: { ...process.env, LC_ALL: 'C' }, ...options });
+  const localDatabase = localPostgresTestDatabase(PG_BIN, 'history');
+  const connection = localDatabase?.connection ?? ['-h', directory, '-p', '55587', '-U', 'history_test_owner', '-d', 'postgres',
     '-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose'];
   const query = (sql, expectedCode) => {
-    const result = run('psql', connection, { input: sql });
+    const result = run('psql', connection, { input: localDatabase ? localDatabase.sql(sql) : sql });
     if (expectedCode) {
       assert.notEqual(result.status, 0, sql);
       assert.match(result.stderr, new RegExp(`ERROR:  ${expectedCode}:`), result.stderr);
@@ -40,12 +43,14 @@ test('history integrity on isolated PostgreSQL', { skip: !available, timeout: 90
   const snapshot = table => scalar(`SELECT coalesce(jsonb_agg(row ORDER BY id),'[]') FROM public.${table} row`);
   let started = false;
   try {
+    if (!localDatabase) {
     const init = run('initdb', ['-D', cluster, '-A', 'trust', '-U', 'history_test_owner', '--no-locale']);
     assert.equal(init.status, 0, init.stderr);
     const start = run('pg_ctl', ['-D', cluster, '-l', join(directory, 'server.log'),
       '-o', `-k ${directory} -p 55587 -c listen_addresses=''`, '-w', 'start']);
     assert.equal(start.status, 0, start.stderr);
     started = true;
+    }
     query(`CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN;
       CREATE ROLE service_role NOLOGIN BYPASSRLS;
       CREATE SCHEMA auth;
@@ -196,6 +201,7 @@ test('history integrity on isolated PostgreSQL', { skip: !available, timeout: 90
     });
   } finally {
     if (started) run('pg_ctl', ['-D', cluster, '-m', 'immediate', '-w', 'stop']);
+    localDatabase?.close();
     rmSync(directory, { recursive: true, force: true });
   }
 });

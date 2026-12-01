@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -8,10 +9,10 @@ const specialty = readFileSync(new URL('../../lib/room-specialty.ts', import.met
 function moduleOf(text, require = () => { throw new Error('Unexpected import'); }) {
   const module = { exports: {} };
   const js = ts.transpileModule(text, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  new Function('module', 'exports', 'require', js)(module, module.exports, require);
+  new LocalizedFunction('module', 'exports', 'require', js)(module, module.exports, require);
   return module.exports;
 }
-const { buildOperativityPlanningSeed: build, mergeOperativityPlanningDraft: merge } = moduleOf(source, path => {
+const { buildOperativityPlanningSeed: build, mergeOperativityPlanningDraft: merge, readDraftScheduleAssignment } = moduleOf(source, path => {
   assert.equal(path, './room-specialty');
   return moduleOf(specialty);
 });
@@ -20,6 +21,15 @@ const room = (id, extra = {}) => ({ id, name: `Sál ${id}`, department: 'Hlavní
 const department = (id, color = '#A100D2') => ({ id, name: `Obor ${id}`, accent_color: color });
 const allocation = (part, extra = {}) => ({ operating_room_id: 'r1', department_id: 's1', allocation_date: '2026-10-26', day_part: part, allocation_kind: 'SPECIALTY', ...extra });
 const snapshot = (extra = {}) => ({ hospitalId: 'hospital-1', hospitalName: 'Nemocnice', year: 2026, rooms: [room('r1')], departments: [department('s1')], allocations: [], ...extra });
+
+test('a draft can prefill only an actual room and specialty in the loaded period', () => {
+  const { data } = build(snapshot());
+  const assignment = { roomId: 'r1', departmentId: 's1', date: '2026-11-12', part: 'FULL_DAY' };
+  assert.deepEqual(readDraftScheduleAssignment({ ...assignment, repeat: 'year' }, data), assignment);
+  for (const overrides of [
+    { roomId: 'another-hospital-room' }, { departmentId: 'unknown' }, { date: '2028-11-12' }, { date: '2026-02-31' }, { part: 'other' },
+  ]) assert.equal(readDraftScheduleAssignment({ ...assignment, ...overrides }, data), null);
+});
 
 test('snapshot uses actual hospital rooms/specialty colors and omits clinical records and demonstration programs', () => {
   const input = snapshot({ rooms: [room('r1', { currentPatient: { name: 'Private patient' }, staff: { doctor: { name: 'Doctor secret' } }, isEmergency: true, noticeMessage: 'private message' })] });

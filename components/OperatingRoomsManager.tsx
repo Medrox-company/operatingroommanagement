@@ -1,4 +1,10 @@
 'use client';
+import { weekdayLabel } from '../lib/i18n/language';
+// i18n-presentation-enabled
+import { t, tr } from '../lib/i18n/translate';
+import { getAppLocale, getAppLanguage } from '../lib/i18n/language';
+import { useAppLanguage } from '../contexts/LanguageContext';
+
 
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -6,6 +12,8 @@ import { OperatingRoom, RoomStatus, WeeklySchedule, DayWorkingHours, DEFAULT_WEE
 import { useWorkflowStatusesContext } from '../contexts/WorkflowStatusesContext';
 import { useHospital } from '../contexts/HospitalContext';
 import ModulePageHeading from './ModulePageHeading';
+import { useMediaQuery } from '../hooks/useMediaQuery';
+import { RoomsDashboard } from './settings/desktop/RoomsDashboard';
 import {
   Plus, Trash2, Edit2, X, Check, AlertCircle, Calendar,
   Building2, ChevronDown, ChevronUp, Power, GripVertical, Search,
@@ -55,9 +63,9 @@ const TimeInput: React.FC<{
   onHourChange: (h: number) => void;
   onMinuteChange: (m: number) => void;
   disabled?: boolean;
-}> = ({ label, hour, minute, onHourChange, onMinuteChange, disabled }) => (
+}> = ({ label, hour, minute, onHourChange, onMinuteChange, disabled }) => { useAppLanguage(); return (
   <div className={`flex flex-col gap-1 ${disabled ? 'opacity-35' : ''}`}>
-    <span className="text-[8.5px] font-semibold uppercase tracking-[0.18em] text-white/40">{label}</span>
+    <span className="text-[8.5px] font-semibold uppercase tracking-[0.18em] text-white/40">{tr(label)}</span>
     <div className="flex items-center gap-1.5">
       <input
         type="number"
@@ -81,7 +89,7 @@ const TimeInput: React.FC<{
       />
     </div>
   </div>
-);
+); };
 
 /* Day Schedule Row */
 const DayScheduleRow: React.FC<{
@@ -89,6 +97,7 @@ const DayScheduleRow: React.FC<{
   schedule: DayWorkingHours;
   onChange: (schedule: DayWorkingHours) => void;
 }> = ({ day, schedule, onChange }) => {
+  useAppLanguage();
   const breakMinutes = typeof schedule.breakMinutes === 'number' && schedule.breakMinutes >= 0
     ? schedule.breakMinutes
     : 30;
@@ -115,19 +124,19 @@ const DayScheduleRow: React.FC<{
       style={{ boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.025)' }}
     >
       <span className={`flex h-9 min-w-10 items-center justify-center rounded-lg px-2 text-[10.5px] font-semibold uppercase ${schedule.enabled ? 'border border-cyan-300/25 bg-cyan-300/[0.10] text-cyan-200' : 'border border-white/[0.07] bg-white/[0.025] text-white/28'}`}>
-        {day.short}
+        {weekdayLabel(day.short)}
       </span>
 
       <div className="min-w-0">
         <p className={`text-[8.5px] font-semibold uppercase tracking-[0.18em] ${schedule.enabled ? 'text-cyan-300/70' : 'text-white/25'}`}>
-          {schedule.enabled ? 'V provozu' : 'Mimo provoz'}
+          {tr(schedule.enabled ? 'V provozu' : 'Mimo provoz')}
         </p>
-        <p className={`mt-0.5 truncate text-[14px] font-semibold tracking-[-0.015em] ${schedule.enabled ? 'text-white/95' : 'text-white/35'}`}>{day.label}</p>
+        <p className={`mt-0.5 truncate text-[14px] font-semibold tracking-[-0.015em] ${schedule.enabled ? 'text-white/95' : 'text-white/35'}`}>{tr(day.label)}</p>
       </div>
 
       <div className="flex items-end gap-2">
         <TimeInput
-          label="Od"
+          label={tr("Od")}
           hour={schedule.startHour}
           minute={schedule.startMinute}
           onHourChange={(h) => onChange({ ...schedule, startHour: h })}
@@ -136,7 +145,7 @@ const DayScheduleRow: React.FC<{
         />
         <span className="pb-2.5 text-white/20">—</span>
         <TimeInput
-          label="Do"
+          label={tr("Do")}
           hour={schedule.endHour}
           minute={schedule.endMinute}
           onHourChange={(h) => onChange({ ...schedule, endHour: h })}
@@ -146,7 +155,7 @@ const DayScheduleRow: React.FC<{
       </div>
 
       <div className="flex flex-col gap-1">
-        <label className="text-[8.5px] font-semibold uppercase tracking-[0.18em] text-white/40">Přestávka</label>
+        <label className="text-[8.5px] font-semibold uppercase tracking-[0.18em] text-white/40">{tr("Přestávka")}</label>
         <input
           type="number"
           min={0}
@@ -168,15 +177,15 @@ const DayScheduleRow: React.FC<{
       </div>
 
       <div className="min-w-[74px] text-right">
-        <p className="text-[8.5px] font-semibold uppercase tracking-[0.18em] text-white/40">Čistý čas</p>
+        <p className="text-[8.5px] font-semibold uppercase tracking-[0.18em] text-white/40">{tr("Čistý čas")}</p>
         <p className={`mt-1 text-[17px] font-light tabular-nums tracking-[-0.03em] ${schedule.enabled ? 'text-cyan-300' : 'text-white/25'}`}>
-          {schedule.enabled ? cistyCas : '—'}
+          {tr(schedule.enabled ? cistyCas : '—')}
         </p>
       </div>
 
       <button
         onClick={() => onChange({ ...schedule, enabled: !schedule.enabled })}
-        aria-label={`${schedule.enabled ? 'Vypnout' : 'Zapnout'} provoz v den ${day.label}`}
+        aria-label={t("{0} provoz v den {1}", tr(schedule.enabled ? 'Vypnout' : 'Zapnout'), tr(day.label))}
         className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors ${
           schedule.enabled
             ? 'border border-cyan-300/28 bg-cyan-300/[0.11] text-cyan-200'
@@ -212,6 +221,7 @@ const RoomCard: React.FC<{
   onScheduleEdit: () => void;
   compact: boolean;
 }> = ({ room, index, reorderControls, onEdit, onDelete, onScheduleEdit, compact }) => {
+  useAppLanguage();
   const schedule = room.weeklySchedule || DEFAULT_WEEKLY_SCHEDULE;
   const activeDays = DAYS.filter(d => schedule[d.key as keyof WeeklySchedule].enabled).length;
   const currentDayKey = todayKey();
@@ -239,70 +249,68 @@ const RoomCard: React.FC<{
     >
       <section className="flex min-w-0 items-center gap-3 border-r border-white/[0.055] bg-white/[0.028] px-4 py-3">
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-cyan-200/[0.10] bg-cyan-300/[0.055] text-[9px] font-semibold tabular-nums text-cyan-100/75">
-          {String(index + 1).padStart(2, '0')}
+          {tr(String(index + 1).padStart(2, '0'))}
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <h3 className={`${compact ? 'text-[12px]' : 'text-[14px]'} min-w-0 break-words font-semibold leading-tight text-white/94`}>{room.name}</h3>
             <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: statusColor }} />
           </div>
-          <p className="mt-1 truncate text-[8px] font-medium uppercase tracking-[0.10em] text-white/32">{room.department || 'Bez oddělení'}</p>
-          {!compact && <p className="mt-1.5 truncate text-[8px] font-semibold uppercase tracking-[0.08em]" style={{ color: statusColor }}>{statusLabel}</p>}
+          <p className="mt-1 truncate text-[8px] font-medium uppercase tracking-[0.10em] text-white/32">{(room.department || tr('Bez oddělení'))}</p>
+          {tr(!compact && <p className="mt-1.5 truncate text-[8px] font-semibold uppercase tracking-[0.08em]" style={{ color: statusColor }}>{tr(statusLabel)}</p>)}
         </div>
       </section>
 
       <section className="flex min-w-0 flex-col justify-center border-r border-white/[0.055] px-4 py-3">
-        <p className="text-[7px] font-semibold uppercase tracking-[0.14em] text-white/32">Dnešní provoz</p>
+        <p className="text-[7px] font-semibold uppercase tracking-[0.14em] text-white/32">{tr("Dnešní provoz")}</p>
         <p className={`${compact ? 'text-[13px]' : 'text-[15px]'} mt-1 whitespace-nowrap font-semibold tabular-nums tracking-tight text-white/90`}>
-          {todaySchedule.enabled
+          {tr(todaySchedule.enabled
             ? `${pad(todaySchedule.startHour)}:${pad(todaySchedule.startMinute)}–${pad(todaySchedule.endHour)}:${pad(todaySchedule.endMinute)}`
-            : 'Mimo provoz'}
+            : 'Mimo provoz')}
         </p>
-        <p className="mt-1 text-[7px] font-medium text-white/28">{activeDays}/7 aktivních dnů</p>
+        <p className="mt-1 text-[7px] font-medium text-white/28">{tr(activeDays)}{tr("/7 aktivních dnů")}</p>
       </section>
 
       <section className="grid min-w-0 grid-cols-7">
-        {DAYS.map(day => {
+        {tr(DAYS.map(day => {
           const daySchedule = schedule[day.key as keyof WeeklySchedule];
           const isToday = day.key === currentDayKey;
           return (
             <div
               key={day.key}
               className={`flex min-w-0 flex-col border-r border-white/[0.055] text-center ${isToday ? 'bg-cyan-300/[0.055]' : 'bg-transparent'}`}
-              title={daySchedule.enabled
+              title={tr(daySchedule.enabled
                 ? `${day.label}: ${pad(daySchedule.startHour)}:${pad(daySchedule.startMinute)}–${pad(daySchedule.endHour)}:${pad(daySchedule.endMinute)}`
-                : `${day.label}: mimo provoz`}
+                : `${day.label}: mimo provoz`)}
             >
               <div className="grid h-7 shrink-0 place-items-center border-b border-white/[0.055] bg-white/[0.022] px-1">
                 <span className={`text-[8px] font-semibold uppercase tracking-[0.10em] ${isToday ? 'text-cyan-200' : daySchedule.enabled ? 'text-white/58' : 'text-white/25'}`}>
-                  {compact ? day.short : day.label}
+                  {compact ? weekdayLabel(day.short) : tr(day.label)}
                 </span>
               </div>
               <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-1.5 py-2">
                 {/* Stejná velikost jako čas v „Dnešní provoz" o pár sekcí vlevo —
                     aby stejný údaj nebyl na jedné kartě dvakrát jinak velký. */}
                 <span className={`${compact ? 'text-[13px]' : 'text-[15px]'} whitespace-nowrap font-semibold tabular-nums tracking-tight ${daySchedule.enabled ? 'text-white/82' : 'text-white/24'}`}>
-                  {daySchedule.enabled
+                  {tr(daySchedule.enabled
                     ? `${pad(daySchedule.startHour)}:${pad(daySchedule.startMinute)}–${pad(daySchedule.endHour)}:${pad(daySchedule.endMinute)}`
-                    : 'Mimo provoz'}
+                    : 'Mimo provoz')}
                 </span>
-                {!compact && <span className="mt-1 h-0.5 w-5 rounded-full" style={{ background: daySchedule.enabled ? '#67E8F9' : 'rgba(255,255,255,0.10)' }} />}
+                {tr(!compact && <span className="mt-1 h-0.5 w-5 rounded-full" style={{ background: daySchedule.enabled ? '#67E8F9' : 'rgba(255,255,255,0.10)' }} />)}
               </div>
             </div>
           );
-        })}
+        }))}
       </section>
 
       <section className="flex min-w-0 flex-col justify-center gap-1.5 px-3 py-2">
-        {reorderControls}
+        {tr(reorderControls)}
         <div className="grid grid-cols-[1fr_1fr_auto] gap-1.5">
           <button type="button" onClick={onScheduleEdit} className="flex h-8 items-center justify-center gap-1 rounded-md border border-cyan-200/[0.12] bg-cyan-300/[0.065] px-2 text-[8px] font-semibold uppercase tracking-[0.05em] text-cyan-100/80 hover:bg-cyan-300/[0.10]">
-            <Calendar className="h-3 w-3" /> Rozvrh
-          </button>
+            <Calendar className="h-3 w-3" />{tr(" Rozvrh")}</button>
           <button type="button" onClick={onEdit} className="flex h-8 items-center justify-center gap-1 rounded-md border border-white/[0.055] bg-white/[0.018] px-2 text-[8px] font-semibold text-white/52 hover:bg-white/[0.04] hover:text-white">
-            <Edit2 className="h-3 w-3" /> Upravit
-          </button>
-          <button type="button" onClick={onDelete} title="Smazat" aria-label={`Smazat ${room.name}`} className="flex h-8 w-8 items-center justify-center rounded-md border border-white/[0.055] bg-white/[0.018] text-white/32 hover:bg-red-300/[0.08] hover:text-red-200">
+            <Edit2 className="h-3 w-3" />{tr(" Upravit")}</button>
+          <button type="button" onClick={onDelete} title={tr("Smazat")} aria-label={t("Smazat {0}", room.name)} className="flex h-8 w-8 items-center justify-center rounded-md border border-white/[0.055] bg-white/[0.018] text-white/32 hover:bg-red-300/[0.08] hover:text-red-200">
             <Trash2 className="h-3 w-3" />
           </button>
         </div>
@@ -324,6 +332,7 @@ const SortableRoomCard: React.FC<{
   reorderEnabled: boolean;
   compact: boolean;
 }> = ({ room, index, total, onEdit, onDelete, onScheduleEdit, onMoveUp, onMoveDown, reorderEnabled, compact }) => {
+  useAppLanguage();
   const {
     attributes,
     listeners,
@@ -352,20 +361,19 @@ const SortableRoomCard: React.FC<{
           <div className="flex items-center justify-between gap-0.5 rounded-md border border-white/[0.045] bg-black/10 p-0.5">
             <button
               type="button"
-              aria-label={`Přetáhnout ${room.name}`}
+              aria-label={t("Přetáhnout {0}", room.name)}
               {...(reorderEnabled ? attributes : {})}
               {...(reorderEnabled ? listeners : {})}
               disabled={!reorderEnabled}
               className="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded px-2 text-[9px] font-semibold text-slate-400 hover:bg-white/[0.04] hover:text-cyan-100 disabled:cursor-not-allowed disabled:opacity-30"
             >
               <GripVertical className="h-3.5 w-3.5" />
-              Přesunout
-            </button>
+              {tr("Přesunout")}</button>
             <button
               type="button"
               onClick={onMoveUp}
               disabled={!canMoveUp}
-              aria-label="Posunout nahoru"
+              aria-label={tr("Posunout nahoru")}
               className="flex h-7 w-7 items-center justify-center rounded text-slate-400 hover:bg-white/[0.04] hover:text-white disabled:cursor-not-allowed disabled:opacity-20"
             >
               <ChevronUp className="h-3 w-3" />
@@ -374,7 +382,7 @@ const SortableRoomCard: React.FC<{
               type="button"
               onClick={onMoveDown}
               disabled={!canMoveDown}
-              aria-label="Posunout dolů"
+              aria-label={tr("Posunout dolů")}
               className="flex h-7 w-7 items-center justify-center rounded text-slate-400 hover:bg-white/[0.04] hover:text-white disabled:cursor-not-allowed disabled:opacity-20"
             >
               <ChevronDown className="h-3 w-3" />
@@ -396,6 +404,7 @@ const OperatingRoomsManager: React.FC<OperatingRoomsManagerProps> = ({
   onRoomsChange,
   onScheduleUpdate,
 }) => {
+  useAppLanguage();
   const { activeHospitalId } = useHospital();
   const scheduleSaveInFlight = useRef(false);
   const [roomsList, setRoomsList] = useState<OperatingRoom[]>([]);
@@ -410,6 +419,8 @@ const OperatingRoomsManager: React.FC<OperatingRoomsManagerProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [filter, setFilter] = useState<RoomFilter>('all');
   const [compactView, setCompactView] = useState(false);
+  const isMobileViewport = useMediaQuery('(max-width: 767px)');
+  const { workflowStatuses } = useWorkflowStatusesContext();
   const [newRoomData, setNewRoomData] = useState({
     name: '',
     department: '',
@@ -445,16 +456,17 @@ const OperatingRoomsManager: React.FC<OperatingRoomsManagerProps> = ({
     }
   }, [activeHospitalId]);
 
-  const handleAddRoom = async () => {
-    if (!newRoomData.name || !newRoomData.department) {
+  const handleAddRoom = async (value: { name: string; department: string } = newRoomData) => {
+    const roomData = { name: value.name.trim(), department: value.department.trim() };
+    if (!roomData.name || !roomData.department) {
       setError('Vyplňte prosím všechna povinná pole');
       return;
     }
 
     const newRoom: OperatingRoom = {
       id: `room-${Date.now()}`,
-      name: newRoomData.name,
-      department: newRoomData.department,
+      name: roomData.name,
+      department: roomData.department,
       status: RoomStatus.FREE,
       queueCount: 0,
       operations24h: 0,
@@ -512,7 +524,8 @@ const OperatingRoomsManager: React.FC<OperatingRoomsManagerProps> = ({
     setDeleteConfirm(null);
   };
 
-  const handleUpdateRoom = async () => {
+  const handleUpdateRoom = async (draft: OperatingRoom | null = editingRoom) => {
+    const editingRoom = draft;
     if (!editingRoom) return;
 
     const updateResponse = await fetch('/api/admin/operating-rooms', {
@@ -640,10 +653,10 @@ const OperatingRoomsManager: React.FC<OperatingRoomsManagerProps> = ({
     }, 0);
     const coverage = roomsList.length > 0 ? Math.round((activeDays / (roomsList.length * 7)) * 100) : 0;
     return { total: roomsList.length, todayOpen, activeOperations, locked, coverage };
-  }, [roomsList]);
+  }, [roomsList, getAppLanguage()]);
 
   const filteredRooms = useMemo(() => {
-    const query = searchQuery.trim().toLocaleLowerCase('cs');
+    const query = searchQuery.trim().toLocaleLowerCase(getAppLocale());
     const currentDay = todayKey();
     return roomsList.filter(room => {
       const matchesFilter =
@@ -651,12 +664,57 @@ const OperatingRoomsManager: React.FC<OperatingRoomsManagerProps> = ({
         || (filter === 'today' && (room.weeklySchedule || DEFAULT_WEEKLY_SCHEDULE)[currentDay].enabled)
         || (filter === 'locked' && room.isLocked);
       const matchesQuery = !query
-        || `${room.name} ${room.department}`.toLocaleLowerCase('cs').includes(query);
+        || `${room.name} ${room.department}`.toLocaleLowerCase(getAppLocale()).includes(query);
       return matchesFilter && matchesQuery;
     });
-  }, [roomsList, filter, searchQuery]);
+  }, [roomsList, filter, searchQuery, getAppLanguage()]);
 
   const reorderEnabled = filter === 'all' && searchQuery.trim() === '';
+
+  /** Stav sálu stejně jako na kartě: nouze, zámek a pauza přebíjejí workflow krok. */
+  const statusOf = (room: OperatingRoom) => {
+    if (room.isEmergency) return { label: 'Stav nouze', color: '#F87171' };
+    if (room.isLocked) return { label: 'Uzamčeno', color: '#FBBF24' };
+    if (room.isPaused) return { label: 'Pauza', color: '#22D3EE' };
+    const steps = workflowStatuses || [];
+    const step = steps.length > 0 ? steps[Math.min(Math.max(0, room.currentStepIndex || 0), steps.length - 1)] : null;
+    return { label: step?.name || 'Volný', color: step?.accent_color || step?.color || '#34D399' };
+  };
+
+  if (!isMobileViewport) {
+    return (
+      <RoomsDashboard
+        rooms={roomsList}
+        visible={filteredRooms}
+        days={DAYS.map(day => ({ key: day.key as keyof WeeklySchedule, label: day.label, short: day.short }))}
+        todayKey={todayKey()}
+        stats={stats}
+        statusOf={statusOf}
+        filter={filter}
+        onFilter={setFilter}
+        query={searchQuery}
+        onQuery={setSearchQuery}
+        reorderEnabled={reorderEnabled}
+        onMove={moveRoom}
+        error={error}
+        success={scheduleSuccess}
+        adding={isAddingNew}
+        onAdding={adding => { setIsAddingNew(adding); setNewRoomData({ name: '', department: '' }); }}
+        onAdd={value => { void handleAddRoom(value); }}
+        editing={editingRoom}
+        onEditing={room => setEditingRoom(room)}
+        onUpdate={room => { void handleUpdateRoom(room); }}
+        scheduleRoom={scheduleEditRoom}
+        onScheduleRoom={room => { setScheduleEditRoom(room); setScheduleError(null); }}
+        scheduleSaving={isScheduleSaving}
+        scheduleError={scheduleError}
+        onSchedule={(roomId, schedule) => { void handleUpdateSchedule(roomId, schedule); }}
+        deleting={roomsList.find(room => room.id === deleteConfirm) ?? null}
+        onDeleting={setDeleteConfirm}
+        onDelete={id => { void handleDeleteRoom(id); }}
+      />
+    );
+  }
 
   return (
     <div
@@ -664,12 +722,12 @@ const OperatingRoomsManager: React.FC<OperatingRoomsManagerProps> = ({
       className="statistics-module min-h-full w-full pb-8 font-sans"
     >
       <header className="mb-7">
-        <ModulePageHeading icon={Building2} kicker="OR CONTROL" title="OPERAČNÍ" mutedTitle="SÁLY" />
+        <ModulePageHeading icon={Building2} kicker={tr("OR CONTROL")} title={tr("OPERAČNÍ")} mutedTitle={tr("SÁLY")} />
       </header>
 
       <section className="admin-toolbar hide-scrollbar mb-4 overflow-x-auto rounded-xl border border-white/[0.06] bg-white/[0.025] p-3">
         <div className="flex min-w-max items-center gap-2.5">
-          {[
+          {tr([
             { label: 'Celkem sálů', value: stats.total, suffix: 'sálů', color: COLORS.cyan, icon: Building2 },
             { label: 'Dnes v provozu', value: stats.todayOpen, suffix: 'sálů', color: COLORS.green, icon: CalendarDays },
             { label: 'Aktivní provoz', value: stats.activeOperations, suffix: 'sálů', color: COLORS.blue, icon: Activity },
@@ -682,21 +740,21 @@ const OperatingRoomsManager: React.FC<OperatingRoomsManagerProps> = ({
             >
               <div className="flex w-full items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="truncate text-[8px] font-semibold uppercase tracking-[0.08em] text-white/38" title={label}>{label}</p>
+                  <p className="truncate text-[8px] font-semibold uppercase tracking-[0.08em] text-white/38" title={tr(label)}>{tr(label)}</p>
                   <div className="mt-1.5 flex items-baseline gap-1">
-                    <span className="text-[22px] font-light leading-none tabular-nums text-white/95">{value}</span>
-                    <span className="text-[8px] font-medium text-white/28">{suffix}</span>
+                    <span className="text-[22px] font-light leading-none tabular-nums text-white/95">{tr(value)}</span>
+                    <span className="text-[8px] font-medium text-white/28">{tr(suffix)}</span>
                   </div>
                 </div>
                 <Icon className="h-4 w-4 shrink-0" style={{ color }} strokeWidth={1.5} />
               </div>
             </div>
-          ))}
+          )))}
 
           <div className="ml-1 h-10 w-px shrink-0 bg-white/[0.07]" aria-hidden="true" />
 
           <div className="flex shrink-0 items-center gap-1 rounded-lg border border-white/[0.055] bg-white/[0.025] p-0.5">
-          {([
+          {tr(([
             ['all', 'Všechny sály', Building2, stats.total],
             ['today', 'Dnes v provozu', CalendarDays, stats.todayOpen],
             ['locked', 'Uzamčené', LockKeyhole, stats.locked],
@@ -710,19 +768,19 @@ const OperatingRoomsManager: React.FC<OperatingRoomsManagerProps> = ({
                 className={`flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-[8px] font-semibold uppercase tracking-[0.06em] ${active ? 'bg-white/[0.09] text-cyan-200' : 'text-white/38 hover:text-white/70'}`}
               >
                 <Icon className="h-3 w-3" />
-                {label}
-                <span className="text-[7px] tabular-nums opacity-55">{count}</span>
+                {tr(label)}
+                <span className="text-[7px] tabular-nums opacity-55">{tr(count)}</span>
               </button>
             );
-          })}
+          }))}
           </div>
 
           <div className="relative w-[220px] shrink-0">
           <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white/32" />
           <input
             type="search"
-            aria-label="Hledat v operačních sálech"
-            placeholder="Hledat název sálu nebo oddělení…"
+            aria-label={tr("Hledat v operačních sálech")}
+            placeholder={tr("Hledat název sálu nebo oddělení…")}
             value={searchQuery}
             onChange={event => setSearchQuery(event.target.value)}
             className="h-10 w-full rounded-lg border border-white/[0.055] bg-black/10 pl-9 pr-3 text-[9px] font-medium text-white/78 outline-none placeholder:text-white/30 focus-visible:border-cyan-300/30 focus-visible:ring-2 focus-visible:ring-cyan-300/20"
@@ -732,7 +790,7 @@ const OperatingRoomsManager: React.FC<OperatingRoomsManagerProps> = ({
           <button
           type="button"
           aria-pressed={compactView}
-          aria-label="Přepnout kompaktní zobrazení operačních sálů"
+          aria-label={tr("Přepnout kompaktní zobrazení operačních sálů")}
           onClick={() => setCompactView(value => !value)}
           className={`flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg border px-3.5 text-[9px] font-semibold ${
             compactView
@@ -741,8 +799,7 @@ const OperatingRoomsManager: React.FC<OperatingRoomsManagerProps> = ({
           }`}
         >
           <SlidersHorizontal className="h-3.5 w-3.5" />
-          Kompaktní
-          </button>
+          {tr("Kompaktní")}</button>
 
           <button
           type="button"
@@ -750,38 +807,37 @@ const OperatingRoomsManager: React.FC<OperatingRoomsManagerProps> = ({
           className="flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-cyan-300 px-5 text-[9px] font-semibold text-[#061724] hover:bg-cyan-200"
         >
           <Plus className="h-3.5 w-3.5" />
-          Přidat sál
-          </button>
+          {tr("Přidat sál")}</button>
         </div>
       </section>
 
-      {error && (
+      {tr(error && (
         <div className="mb-4 flex items-center gap-3 rounded-xl border border-red-300/15 bg-red-300/[0.045] p-3 text-red-200">
           <AlertCircle className="h-4 w-4 shrink-0" />
-          <p className="text-xs font-medium">{error}</p>
+          <p className="text-xs font-medium">{tr(error)}</p>
           <button type="button" onClick={() => setError(null)} className="ml-auto text-red-200/60 hover:text-red-100">
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
-      )}
+      ))}
 
-      {scheduleSuccess && (
+      {tr(scheduleSuccess && (
         <div role="status" className="mb-4 flex items-center gap-3 rounded-xl border border-emerald-300/20 bg-emerald-300/[0.06] p-3 text-emerald-200">
           <Check className="h-4 w-4 shrink-0" />
-          <p className="text-xs font-medium">{scheduleSuccess}</p>
-          <button type="button" aria-label="Zavřít potvrzení uložení" onClick={() => setScheduleSuccess(null)} className="ml-auto p-1">
+          <p className="text-xs font-medium">{tr(scheduleSuccess)}</p>
+          <button type="button" aria-label={tr("Zavřít potvrzení uložení")} onClick={() => setScheduleSuccess(null)} className="ml-auto p-1">
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
-      )}
+      ))}
 
-      {filteredRooms.length === 0 ? (
+      {tr(filteredRooms.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-xl border border-white/[0.06] bg-white/[0.025] py-16 text-center">
           <DoorOpen className="mb-3 h-9 w-9 text-white/32" />
           <p className="text-sm font-semibold text-white/72">
-            {roomsList.length === 0 ? 'Zatím nejsou uložené žádné operační sály' : 'Filtru neodpovídá žádný sál'}
+            {tr(roomsList.length === 0 ? 'Zatím nejsou uložené žádné operační sály' : 'Filtru neodpovídá žádný sál')}
           </p>
-          <p className="mt-1 text-xs text-white/50">Upravte filtr nebo přidejte nový operační sál.</p>
+          <p className="mt-1 text-xs text-white/50">{tr("Upravte filtr nebo přidejte nový operační sál.")}</p>
         </div>
       ) : (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
@@ -789,20 +845,20 @@ const OperatingRoomsManager: React.FC<OperatingRoomsManagerProps> = ({
             <section className="overflow-hidden rounded-xl border border-white/[0.06] bg-white/[0.025]">
               <div className="flex flex-col justify-between gap-2 border-b border-white/[0.055] px-4 py-3 sm:flex-row sm:items-center">
                 <div>
-                  <h2 className="text-[15px] font-semibold tracking-tight text-white/95">Správa operačních sálů</h2>
-                  <p className="mt-0.5 text-[10px] text-white/50">Provozní režim, pracovní doba a pořadí zobrazení</p>
+                  <h2 className="text-[15px] font-semibold tracking-tight text-white/95">{tr("Správa operačních sálů")}</h2>
+                  <p className="mt-0.5 text-[10px] text-white/50">{tr("Provozní režim, pracovní doba a pořadí zobrazení")}</p>
                 </div>
-                <span className="text-[8px] font-semibold uppercase tracking-[0.13em] text-white/28">{filteredRooms.length} {filteredRooms.length === 1 ? 'sál' : filteredRooms.length < 5 ? 'sály' : 'sálů'}</span>
+                <span className="text-[8px] font-semibold uppercase tracking-[0.13em] text-white/28">{tr(filteredRooms.length)} {tr(filteredRooms.length === 1 ? 'sál' : filteredRooms.length < 5 ? 'sály' : 'sálů')}</span>
               </div>
               <div className="overflow-x-auto">
                 <div className="admin-room-table min-w-[1040px]">
                   <div className="grid h-9 grid-cols-[245px_160px_minmax(445px,1fr)_190px] border-b border-white/[0.055] bg-white/[0.018] text-[7px] font-semibold uppercase tracking-[0.14em] text-white/34">
-                    <div className="flex items-center border-r border-white/[0.055] bg-white/[0.022] px-4">Operační sál</div>
-                    <div className="flex items-center border-r border-white/[0.055] px-4">Dnešní provoz</div>
-                    <div className="flex items-center justify-center border-r border-white/[0.055] px-4">Týdenní provoz</div>
-                    <div className="flex items-center px-3">Správa</div>
+                    <div className="flex items-center border-r border-white/[0.055] bg-white/[0.022] px-4">{tr("Operační sál")}</div>
+                    <div className="flex items-center border-r border-white/[0.055] px-4">{tr("Dnešní provoz")}</div>
+                    <div className="flex items-center justify-center border-r border-white/[0.055] px-4">{tr("Týdenní provoz")}</div>
+                    <div className="flex items-center px-3">{tr("Správa")}</div>
                   </div>
-                  {filteredRooms.map(room => {
+                  {tr(filteredRooms.map(room => {
                     const index = roomsList.findIndex(item => item.id === room.id);
                     return (
                       <SortableRoomCard
@@ -823,16 +879,16 @@ const OperatingRoomsManager: React.FC<OperatingRoomsManagerProps> = ({
                         compact={compactView}
                       />
                     );
-                  })}
+                  }))}
                 </div>
               </div>
             </section>
           </SortableContext>
         </DndContext>
-      )}
+      ))}
 
       <AnimatePresence>
-        {isAddingNew && (
+        {tr(isAddingNew && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -854,8 +910,8 @@ const OperatingRoomsManager: React.FC<OperatingRoomsManagerProps> = ({
                     <Plus className="h-4 w-4" />
                   </span>
                   <div>
-                    <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-cyan-200/55">Nová konfigurace</p>
-                    <h2 className="mt-1 text-lg font-bold text-white">Přidat operační sál</h2>
+                    <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-cyan-200/55">{tr("Nová konfigurace")}</p>
+                    <h2 className="mt-1 text-lg font-bold text-white">{tr("Přidat operační sál")}</h2>
                   </div>
                 </div>
                 <button type="button" onClick={() => setIsAddingNew(false)} className="rounded-lg p-2 text-white/38 hover:bg-white/[0.06] hover:text-white">
@@ -865,20 +921,20 @@ const OperatingRoomsManager: React.FC<OperatingRoomsManagerProps> = ({
 
               <div className="relative grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1.5 block text-[9px] font-bold uppercase tracking-[0.14em] text-white/38">Název sálu</label>
+                  <label className="mb-1.5 block text-[9px] font-bold uppercase tracking-[0.14em] text-white/38">{tr("Název sálu")}</label>
                   <input
                     type="text"
-                    placeholder="např. Sál č. 1"
+                    placeholder={tr("např. Sál č. 1")}
                     value={newRoomData.name}
                     onChange={event => setNewRoomData({ ...newRoomData, name: event.target.value })}
                     className="h-11 w-full rounded-lg border border-white/[0.07] bg-black/15 px-3 text-sm text-white outline-none placeholder:text-white/20 focus-visible:border-cyan-300/30 focus-visible:ring-2 focus-visible:ring-cyan-300/20"
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-[9px] font-bold uppercase tracking-[0.14em] text-white/38">Oddělení</label>
+                  <label className="mb-1.5 block text-[9px] font-bold uppercase tracking-[0.14em] text-white/38">{tr("Oddělení")}</label>
                   <input
                     type="text"
-                    placeholder="TRA, CHIR, ROBOT…"
+                    placeholder={tr("TRA, CHIR, ROBOT…")}
                     value={newRoomData.department}
                     onChange={event => setNewRoomData({ ...newRoomData, department: event.target.value })}
                     className="h-11 w-full rounded-lg border border-white/[0.07] bg-black/15 px-3 text-sm text-white outline-none placeholder:text-white/20 focus-visible:border-cyan-300/30 focus-visible:ring-2 focus-visible:ring-cyan-300/20"
@@ -896,25 +952,23 @@ const OperatingRoomsManager: React.FC<OperatingRoomsManagerProps> = ({
                   }}
                   className="h-10 rounded-lg border border-white/[0.07] bg-white/[0.018] px-4 text-xs font-semibold text-white/55 hover:text-white"
                 >
-                  Zrušit
-                </button>
+                  {tr("Zrušit")}</button>
                 <button
                   type="button"
-                  onClick={handleAddRoom}
-                  className="flex h-10 items-center gap-2 rounded-lg bg-cyan-300 px-5 text-xs font-semibold text-[#061724] hover:bg-cyan-200"
+                  onClick={() => { void handleAddRoom(); }}
+                  className="app-dialog-primary flex h-10 items-center gap-2 rounded-lg px-5 text-xs font-semibold"
                 >
                   <Check className="h-3.5 w-3.5" />
-                  Přidat sál
-                </button>
+                  {tr("Přidat sál")}</button>
               </div>
             </motion.div>
           </motion.div>
-        )}
+        ))}
       </AnimatePresence>
 
       {/* Schedule Edit Modal */}
       <AnimatePresence>
-        {scheduleEditRoom && (
+        {tr(scheduleEditRoom && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -944,16 +998,16 @@ const OperatingRoomsManager: React.FC<OperatingRoomsManagerProps> = ({
                     <SlidersHorizontal className="h-[18px] w-[18px] text-cyan-200" strokeWidth={1.8} />
                   </div>
                   <div className="min-w-0">
-                    <p className="mb-1 text-[9px] font-semibold uppercase tracking-[0.2em] text-cyan-300/65">Týdenní rozvrh</p>
-                    <h2 id="room-schedule-title" className="truncate text-lg font-semibold tracking-tight text-white sm:text-xl">{scheduleEditRoom.name}</h2>
-                    <p className="mt-1 text-[11px] text-white/40">Provozní hodiny a přestávky</p>
+                    <p className="mb-1 text-[9px] font-semibold uppercase tracking-[0.2em] text-cyan-300/65">{tr("Týdenní rozvrh")}</p>
+                    <h2 id="room-schedule-title" className="truncate text-lg font-semibold tracking-tight text-white sm:text-xl">{tr(scheduleEditRoom.name)}</h2>
+                    <p className="mt-1 text-[11px] text-white/40">{tr("Provozní hodiny a přestávky")}</p>
                   </div>
                 </div>
                 <button
                   type="button"
                   disabled={isScheduleSaving}
                   onClick={() => setScheduleEditRoom(null)}
-                  aria-label="Zavřít"
+                  aria-label={tr("Zavřít")}
                   className="staff-picker-icon-button flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/60"
                 >
                   <X className="h-4 w-4 text-white/60" />
@@ -961,10 +1015,10 @@ const OperatingRoomsManager: React.FC<OperatingRoomsManagerProps> = ({
               </div>
               
               {/* Modal Content */}
-              <p className="px-6 pt-4 text-xs leading-relaxed text-white/55">Provoz pro jednotlivé dny zapněte tlačítkem vpravo. Změny se použijí až po úspěšném uložení.</p>
+              <p className="px-6 pt-4 text-xs leading-relaxed text-white/55">{tr("Provoz pro jednotlivé dny zapněte tlačítkem vpravo. Změny se použijí až po úspěšném uložení.")}</p>
               <fieldset disabled={isScheduleSaving} className="flex min-w-0 flex-col gap-2 border-0 px-6 py-4 disabled:opacity-60">
-                <legend className="sr-only">Provozní doba jednotlivých dnů</legend>
-                {DAYS.map(day => {
+                <legend className="sr-only">{tr("Provozní doba jednotlivých dnů")}</legend>
+                {tr(DAYS.map(day => {
                   const schedule = scheduleEditRoom.weeklySchedule || DEFAULT_WEEKLY_SCHEDULE;
                   const daySchedule = schedule[day.key as keyof WeeklySchedule];
                   return (
@@ -984,15 +1038,15 @@ const OperatingRoomsManager: React.FC<OperatingRoomsManagerProps> = ({
                       }}
                     />
                   );
-                })}
+                }))}
               </fieldset>
 
-              {scheduleError && (
+              {tr(scheduleError && (
                 <div role="alert" className="mx-6 mb-4 flex items-start gap-2 rounded-lg border border-red-300/20 bg-red-300/[0.06] p-3 text-sm text-red-200">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <p>{scheduleError} Zadaný rozvrh zůstal zachován.</p>
+                  <p>{tr(scheduleError)}{tr(" Zadaný rozvrh zůstal zachován.")}</p>
                 </div>
-              )}
+              ))}
               
               {/* Modal Footer */}
               <div className="staff-picker-footer sticky bottom-0 flex justify-end gap-2.5 border-t border-white/[0.07] px-5 py-4 sm:px-6">
@@ -1003,29 +1057,27 @@ const OperatingRoomsManager: React.FC<OperatingRoomsManagerProps> = ({
                   className="h-11 rounded-lg border border-white/[0.09] bg-white/[0.04] px-5 text-[13px] font-semibold text-white/60 transition-colors hover:text-white"
                   style={{ boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)' }}
                 >
-                  Zrušit
-                </button>
+                  {tr("Zrušit")}</button>
                 <button
                   type="button"
                   disabled={isScheduleSaving}
                   onClick={() => {
                     void handleUpdateSchedule(scheduleEditRoom.id, scheduleEditRoom.weeklySchedule || DEFAULT_WEEKLY_SCHEDULE);
                   }}
-                  className="flex h-11 items-center gap-2 rounded-lg px-6 text-[13px] font-semibold text-[#061725] transition-colors"
-                  style={{ background: '#67E8F9' }}
+                  className="app-dialog-primary flex h-11 items-center gap-2 rounded-lg px-6 text-[13px] font-semibold transition-colors"
                 >
-                  {isScheduleSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-                  {isScheduleSaving ? 'Ukládání…' : 'Uložit změny'}
+                  {tr(isScheduleSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />)}
+                  {tr(isScheduleSaving ? 'Ukládání…' : 'Uložit změny')}
                 </button>
               </div>
             </motion.div>
           </motion.div>
-        )}
+        ))}
       </AnimatePresence>
 
       {/* Edit Room Modal */}
       <AnimatePresence>
-        {editingRoom && (
+        {tr(editingRoom && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -1048,14 +1100,14 @@ const OperatingRoomsManager: React.FC<OperatingRoomsManagerProps> = ({
                     <Edit2 className="h-[17px] w-[17px] text-cyan-200" strokeWidth={1.8} />
                   </div>
                   <div className="min-w-0">
-                    <p className="mb-1 text-[9px] font-semibold uppercase tracking-[0.2em] text-cyan-300/65">Úprava sálu</p>
-                    <h2 className="truncate text-lg font-semibold tracking-tight text-white sm:text-xl">{editingRoom.name || 'Upravit sál'}</h2>
-                    <p className="mt-1 text-[11px] text-white/40">Název a oddělení</p>
+                    <p className="mb-1 text-[9px] font-semibold uppercase tracking-[0.2em] text-cyan-300/65">{tr("Úprava sálu")}</p>
+                    <h2 className="truncate text-lg font-semibold tracking-tight text-white sm:text-xl">{tr(editingRoom.name || 'Upravit sál')}</h2>
+                    <p className="mt-1 text-[11px] text-white/40">{tr("Název a oddělení")}</p>
                   </div>
                 </div>
                 <button
                   onClick={() => setEditingRoom(null)}
-                  aria-label="Zavřít"
+                  aria-label={tr("Zavřít")}
                   className="staff-picker-icon-button flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/60"
                 >
                   <X className="h-4 w-4 text-white/60" />
@@ -1064,7 +1116,7 @@ const OperatingRoomsManager: React.FC<OperatingRoomsManagerProps> = ({
 
               <div className="relative space-y-4 mb-6">
                 <div>
-                  <label className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.18em] text-white/40">Název</label>
+                  <label className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.18em] text-white/40">{tr("Název")}</label>
                   <input
                     type="text"
                     value={editingRoom.name}
@@ -1073,7 +1125,7 @@ const OperatingRoomsManager: React.FC<OperatingRoomsManagerProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.18em] text-white/40">Oddělení</label>
+                  <label className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.18em] text-white/40">{tr("Oddělení")}</label>
                   <input
                     type="text"
                     value={editingRoom.department}
@@ -1082,8 +1134,7 @@ const OperatingRoomsManager: React.FC<OperatingRoomsManagerProps> = ({
                   />
                 </div>
                 <p className="text-[11px] text-white/40 leading-relaxed">
-                  Pořadí zobrazení změníte přímo na kartách sálů — táhnutím za ikonu vlevo nahoře nebo šipkami vpravo nahoře.
-                </p>
+                  {tr("Pořadí zobrazení změníte přímo na kartách sálů — táhnutím za ikonu vlevo nahoře nebo šipkami vpravo nahoře.")}</p>
               </div>
 
               <div className="relative flex justify-end gap-2.5">
@@ -1092,25 +1143,22 @@ const OperatingRoomsManager: React.FC<OperatingRoomsManagerProps> = ({
                   className="rounded-lg border border-white/[0.09] bg-white/[0.04] px-5 py-2.5 text-[13px] font-semibold text-white/60 transition-colors hover:text-white"
                   style={{ boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)' }}
                 >
-                  Zrušit
-                </button>
+                  {tr("Zrušit")}</button>
                 <button
-                  onClick={handleUpdateRoom}
-                  className="flex items-center gap-2 rounded-lg px-5 py-2.5 text-[13px] font-semibold text-[#061724] transition-colors"
-                  style={{ background: '#67E8F9' }}
+                  onClick={() => { void handleUpdateRoom(); }}
+                  className="app-dialog-primary flex items-center gap-2 rounded-lg px-5 py-2.5 text-[13px] font-semibold transition-colors"
                 >
                   <Check className="h-4 w-4" />
-                  Uložit
-                </button>
+                  {tr("Uložit")}</button>
               </div>
             </motion.div>
           </motion.div>
-        )}
+        ))}
       </AnimatePresence>
 
       {/* Delete Confirmation Modal */}
       <AnimatePresence>
-        {deleteConfirm && (
+        {tr(deleteConfirm && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -1130,8 +1178,8 @@ const OperatingRoomsManager: React.FC<OperatingRoomsManagerProps> = ({
                   <AlertCircle className="h-5 w-5 text-red-400" />
                 </div>
                 <div className="flex-1">
-                  <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-white">Smazat operační sál?</h2>
-                  <p className="mt-2 text-[13px] leading-relaxed text-white/50">Opravdu chcete smazat tento operační sál? Tato akce je nevratná.</p>
+                  <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-white">{tr("Smazat operační sál?")}</h2>
+                  <p className="mt-2 text-[13px] leading-relaxed text-white/50">{tr("Opravdu chcete smazat tento operační sál? Tato akce je nevratná.")}</p>
                 </div>
               </div>
 
@@ -1140,18 +1188,16 @@ const OperatingRoomsManager: React.FC<OperatingRoomsManagerProps> = ({
                   onClick={() => setDeleteConfirm(null)}
                   className="rounded-lg border border-white/[0.09] bg-white/[0.04] px-5 py-2.5 text-[13px] font-semibold text-white/60 transition-colors hover:text-white"
                 >
-                  Zrušit
-                </button>
+                  {tr("Zrušit")}</button>
                 <button
                   onClick={() => handleDeleteRoom(deleteConfirm)}
                   className="rounded-lg px-5 py-2.5 text-[13px] font-semibold text-white transition-colors" style={{ background: 'rgba(229,72,77,0.88)' }}
                 >
-                  Smazat
-                </button>
+                  {tr("Smazat")}</button>
               </div>
             </motion.div>
           </motion.div>
-        )}
+        ))}
       </AnimatePresence>
     </div>
   );

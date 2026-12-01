@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -12,7 +13,7 @@ const { outputText } = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 });
 const moduleStub = { exports: {} };
-new Function('exports', 'require', outputText)(moduleStub.exports, name => {
+new LocalizedFunction('exports', 'require', outputText)(moduleStub.exports, name => {
   assert.equal(name, './statistics-print');
   return { OPERATINGROOM_REPORT_LOGO: logo };
 });
@@ -142,7 +143,7 @@ test('native print waits for logo decoding and fonts and keeps the original afte
     fonts: { ready: new Promise(resolve => { resolveFonts = resolve; }) },
     images: [{ decode: () => new Promise(resolve => { resolveImage = resolve; }) }],
   };
-  new Function('window', 'document', script)(windowStub, documentStub);
+  new LocalizedFunction('window', 'document', script)(windowStub, documentStub);
   const ready = windowStub.onload();
   assert.deepEqual(calls, []);
   resolveFonts();

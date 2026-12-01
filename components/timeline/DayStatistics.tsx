@@ -1,3 +1,8 @@
+import { getAppLanguage } from '../../lib/i18n/language';
+
+// i18n-presentation-enabled
+import { t, tr } from '../../lib/i18n/translate';
+import { useAppLanguage } from '../../contexts/LanguageContext';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence, useSpring, useMotionValueEvent } from 'framer-motion';
 import { X, BarChart3, Activity, Timer, Clock, Layers, Gauge } from 'lucide-react';
@@ -47,6 +52,7 @@ const fmtH = (min: number) => {
 
 /** Count-up číslo přes pružinu */
 const CountUp: React.FC<{ value: number; suffix?: string; className?: string; style?: React.CSSProperties; delay?: number }> = ({ value, suffix = '', className, style, delay = 0 }) => {
+  useAppLanguage();
   const spring = useSpring(0, { stiffness: 90, damping: 20 });
   const [display, setDisplay] = useState(0);
   useMotionValueEvent(spring, 'change', (v) => setDisplay(v));
@@ -54,10 +60,11 @@ const CountUp: React.FC<{ value: number; suffix?: string; className?: string; st
     const t = setTimeout(() => spring.set(value), delay);
     return () => clearTimeout(t);
   }, [value, delay, spring]);
-  return <span className={className} style={style}>{Math.round(display)}{suffix}</span>;
+  return <span className={className} style={style}>{tr(Math.round(display))}{tr(suffix)}</span>;
 };
 
 const DayStatistics: React.FC<Props> = ({ isOpen, onClose, rows, totals, kpis, onSelectRoom }) => {
+  useAppLanguage();
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -68,7 +75,7 @@ const DayStatistics: React.FC<Props> = ({ isOpen, onClose, rows, totals, kpis, o
   // Žebříček vytížení (sestupně), jen sály s rozvrhem nebo operacemi
   const ranked = useMemo(
     () => [...rows].filter((r) => r.workingMinutes > 0 || r.operations > 0).sort((a, b) => b.utilizationPct - a.utilizationPct),
-    [rows],
+    [rows, getAppLanguage()],
   );
   const maxUtil = Math.max(100, ...ranked.map((r) => r.utilizationPct));
 
@@ -84,7 +91,7 @@ const DayStatistics: React.FC<Props> = ({ isOpen, onClose, rows, totals, kpis, o
     const arr = [...map.values()].filter((p) => p.minutes > 0).sort((a, b) => b.minutes - a.minutes);
     const total = arr.reduce((s, p) => s + p.minutes, 0) || 1;
     return { arr, total };
-  }, [rows]);
+  }, [rows, getAppLanguage()]);
 
   const totalOps = totals.operations;
   const avgOp = totalOps > 0 ? Math.round(totals.occupiedMinutes / totalOps) : 0;
@@ -105,12 +112,12 @@ const DayStatistics: React.FC<Props> = ({ isOpen, onClose, rows, totals, kpis, o
 
   return (
     <AnimatePresence>
-      {isOpen && (
+      {tr(isOpen && (
         <motion.div
           key="ds-backdrop"
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
           className="timeline-popup-overlay fixed inset-0 z-50 flex items-center justify-center p-4"
-          onClick={onClose} role="dialog" aria-modal="true" aria-label="Statistiky dne"
+          onClick={onClose} role="dialog" aria-modal="true" aria-label={tr("Statistiky dne")}
         >
           <motion.div
             key="ds-panel"
@@ -135,14 +142,13 @@ const DayStatistics: React.FC<Props> = ({ isOpen, onClose, rows, totals, kpis, o
                   <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: `${C.accent}18`, border: `1px solid ${C.accent}40` }}>
                     <BarChart3 className="w-4 h-4" style={{ color: C.accent }} />
                   </div>
-                  <h2 className="text-2xl font-bold text-white">Statistiky dne</h2>
+                  <h2 className="text-2xl font-bold text-white">{tr("Statistiky dne")}</h2>
                   <span className="px-3.5 py-1.5 rounded-full text-sm font-bold" style={{ background: `${C.accent}1c`, color: C.accent, border: `1px solid ${C.accent}40` }}>
-                    {totals.activeRoomsCount}/{totals.allRoomsCount} sálů v provozu
-                  </span>
+                    {tr(totals.activeRoomsCount)}/{tr(totals.allRoomsCount)}{tr(" sálů v provozu")}</span>
                 </div>
-                <p className="text-white/45 text-sm mt-1.5 uppercase tracking-[0.2em]">Vytížení, výkon a rozpad času po fázích</p>
+                <p className="text-white/45 text-sm mt-1.5 uppercase tracking-[0.2em]">{tr("Vytížení, výkon a rozpad času po fázích")}</p>
               </div>
-              <button onClick={onClose} aria-label="Zavřít" className="timeline-popup-close w-9 h-9 flex items-center justify-center transition-colors">
+              <button onClick={onClose} aria-label={tr("Zavřít")} className="timeline-popup-close w-9 h-9 flex items-center justify-center transition-colors">
                 <X className="w-4 h-4 text-white/60" />
               </button>
             </div>
@@ -150,7 +156,7 @@ const DayStatistics: React.FC<Props> = ({ isOpen, onClose, rows, totals, kpis, o
             <div className="relative z-10 px-6 pb-6 overflow-y-auto" style={{ maxHeight: 'calc(90vh - 96px)' }}>
               {/* KPI count-up karty */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-                {kpiCards.map((k, i) => (
+                {tr(kpiCards.map((k, i) => (
                   <motion.div
                     key={k.label}
                     initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.07 }}
@@ -160,26 +166,26 @@ const DayStatistics: React.FC<Props> = ({ isOpen, onClose, rows, totals, kpis, o
                     <div className="absolute top-0 left-0 right-0 h-[2px]" style={{ background: `linear-gradient(90deg, transparent, ${k.color}, transparent)`, opacity: 0.6 }} />
                     <div className="flex items-center gap-2 mb-2">
                       <k.icon className="w-3.5 h-3.5" style={{ color: k.color }} />
-                      <span className="text-[9px] uppercase tracking-[0.18em] font-semibold text-white/45">{k.label}</span>
+                      <span className="text-[9px] uppercase tracking-[0.18em] font-semibold text-white/45">{tr(k.label)}</span>
                     </div>
-                    {k.dash
+                    {tr(k.dash
                       ? <p className="text-3xl font-black tabular-nums leading-none text-white/30">—</p>
-                      : <CountUp value={k.value} suffix={k.suffix} delay={150 + i * 70} className="text-3xl font-black tabular-nums leading-none" style={{ color: k.color }} />}
+                      : <CountUp value={k.value} suffix={k.suffix} delay={150 + i * 70} className="text-3xl font-black tabular-nums leading-none" style={{ color: k.color }} />)}
                   </motion.div>
-                ))}
+                )))}
               </div>
 
               {/* Žebříček vytížení sálů */}
               <div className="timeline-popup-chart rounded-2xl p-5 mb-4" style={{ background: 'rgba(255,255,255,0.02)', border: `1px solid ${C.border}` }}>
                 <div className="flex items-center gap-2 mb-4">
                   <Layers className="w-4 h-4 text-white/40" />
-                  <span className="text-[11px] uppercase tracking-[0.2em] font-semibold text-white/45">Vytížení sálů</span>
+                  <span className="text-[11px] uppercase tracking-[0.2em] font-semibold text-white/45">{tr("Vytížení sálů")}</span>
                 </div>
-                {ranked.length === 0 ? (
-                  <p className="text-sm text-white/40 py-4 text-center">Pro dnešní den nejsou k dispozici žádná data.</p>
+                {tr(ranked.length === 0 ? (
+                  <p className="text-sm text-white/40 py-4 text-center">{tr("Pro dnešní den nejsou k dispozici žádná data.")}</p>
                 ) : (
                   <div className="flex flex-col gap-2.5">
-                    {ranked.map((r, i) => {
+                    {tr(ranked.map((r, i) => {
                       const col = utilColor(r.utilizationPct);
                       const w = Math.max(2, (r.utilizationPct / maxUtil) * 100);
                       return (
@@ -202,17 +208,17 @@ const DayStatistics: React.FC<Props> = ({ isOpen, onClose, rows, totals, kpis, o
                               <div className="absolute inset-0 opacity-30" style={{ background: 'linear-gradient(180deg, rgba(255,255,255,0.4), transparent 60%)' }} />
                             </motion.div>
                             <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[11px] font-bold font-mono tabular-nums" style={{ color: '#fff', textShadow: '0 1px 3px rgba(0,0,0,0.6)' }}>
-                              {r.utilizationPct}%
+                              {tr(r.utilizationPct)}%
                             </span>
                           </div>
                           <span className="w-28 flex-shrink-0 text-right text-[11px] font-mono tabular-nums text-white/50">
-                            {r.operations} op · {fmtH(r.occupiedMinutes)}
+                            {tr(r.operations)}{tr(" op · ")}{tr(fmtH(r.occupiedMinutes))}
                           </span>
                         </motion.button>
                       );
-                    })}
+                    }))}
                   </div>
-                )}
+                ))}
               </div>
 
               {/* Rozpad času po fázích + souhrn */}
@@ -221,60 +227,60 @@ const DayStatistics: React.FC<Props> = ({ isOpen, onClose, rows, totals, kpis, o
                 <div className="timeline-popup-chart md:col-span-2 rounded-2xl p-5" style={{ background: 'rgba(255,255,255,0.02)', border: `1px solid ${C.border}` }}>
                   <div className="flex items-center gap-2 mb-4">
                     <Activity className="w-4 h-4 text-white/40" />
-                    <span className="text-[11px] uppercase tracking-[0.2em] font-semibold text-white/45">Rozpad odpracovaného času po fázích</span>
+                    <span className="text-[11px] uppercase tracking-[0.2em] font-semibold text-white/45">{tr("Rozpad odpracovaného času po fázích")}</span>
                   </div>
-                  {phaseAgg.arr.length === 0 ? (
-                    <p className="text-sm text-white/40 py-2">Žádné fáze k zobrazení.</p>
+                  {tr(phaseAgg.arr.length === 0 ? (
+                    <p className="text-sm text-white/40 py-2">{tr("Žádné fáze k zobrazení.")}</p>
                   ) : (
                     <>
                       <div className="h-6 rounded-lg overflow-hidden flex mb-4" style={{ background: 'rgba(255,255,255,0.04)' }}>
-                        {phaseAgg.arr.map((p, i) => (
+                        {tr(phaseAgg.arr.map((p, i) => (
                           <motion.div
                             key={p.name || `phase-${i}`}
                             className="h-full relative"
                             style={{ background: `linear-gradient(180deg, ${p.color}, ${p.color}bb)` }}
-                            title={`${p.name}: ${fmtH(p.minutes)}`}
+                            title={t("{0}: {1}", tr(p.name), tr(fmtH(p.minutes)))}
                             initial={{ width: 0 }} animate={{ width: `${(p.minutes / phaseAgg.total) * 100}%` }}
                             transition={{ delay: 0.3 + i * 0.08, duration: 0.6, ease: 'easeOut' }}
                           />
-                        ))}
+                        )))}
                       </div>
                       <div className="grid grid-cols-2 gap-x-5 gap-y-2">
-                        {phaseAgg.arr.map((p, i) => (
+                        {tr(phaseAgg.arr.map((p, i) => (
                           <motion.div
                             key={p.name || `phase-${i}`}
                             initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 + i * 0.06 }}
                             className="flex items-center gap-2 min-w-0"
                           >
                             <span className="w-2.5 h-2.5 rounded-sm flex-shrink-0" style={{ background: p.color, boxShadow: `0 0 6px ${p.color}66` }} />
-                            <span className="text-xs text-white/70 truncate flex-1">{p.name}</span>
-                            <span className="text-xs font-mono tabular-nums text-white/50 flex-shrink-0">{fmtH(p.minutes)}</span>
-                            <span className="text-[10px] font-mono tabular-nums text-white/35 flex-shrink-0 w-9 text-right">{Math.round((p.minutes / phaseAgg.total) * 100)}%</span>
+                            <span className="text-xs text-white/70 truncate flex-1">{tr(p.name)}</span>
+                            <span className="text-xs font-mono tabular-nums text-white/50 flex-shrink-0">{tr(fmtH(p.minutes))}</span>
+                            <span className="text-[10px] font-mono tabular-nums text-white/35 flex-shrink-0 w-9 text-right">{tr(Math.round((p.minutes / phaseAgg.total) * 100))}%</span>
                           </motion.div>
-                        ))}
+                        )))}
                       </div>
                     </>
-                  )}
+                  ))}
                 </div>
 
                 {/* Souhrnné dlaždice */}
                 <div className="timeline-popup-card rounded-2xl p-5 flex flex-col justify-center gap-4" style={{ background: 'rgba(255,255,255,0.02)', border: `1px solid ${C.border}` }}>
-                  {[
+                  {tr([
                     { label: 'Celkem operací', value: totalOps, suffix: '', color: C.accent },
                     { label: 'Operační čas', value: Math.round(totals.occupiedMinutes / 60), suffix: ' h', color: C.green },
                     { label: 'Ø délka operace', value: avgOp, suffix: ' min', color: C.blue },
                   ].map((m, i) => (
                     <div key={m.label} className="flex items-end justify-between">
-                      <span className="text-[10px] uppercase tracking-[0.18em] text-white/40 font-semibold mb-1">{m.label}</span>
+                      <span className="text-[10px] uppercase tracking-[0.18em] text-white/40 font-semibold mb-1">{tr(m.label)}</span>
                       <CountUp value={m.value} suffix={m.suffix} delay={300 + i * 90} className="text-2xl font-black tabular-nums leading-none" style={{ color: m.color }} />
                     </div>
-                  ))}
+                  )))}
                 </div>
               </div>
             </div>
           </motion.div>
         </motion.div>
-      )}
+      ))}
     </AnimatePresence>
   );
 };

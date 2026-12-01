@@ -1,0 +1,36 @@
+/* Rozvržení Toku pacienta ve sdílené grafice Statistik. */
+.flow-monitor-cliniq { display: none; }
+.flow-dashboard .flow-live-panel {
+  grid-area: 2 / 1;
+  min-width: 0;
+  border-top: 1px solid var(--stats-border);
+}
+/* Přehled leží přímo na pozadí aplikace i ve světlém vzhledu. */
+.flow-dashboard > .statistics-module.statistics-desktop[data-stats-design='astra']:has(> .flow-live-panel:not([hidden]))::before {
+  content: none;
+}
+
+@media (min-width: 768px) {
+  .flow-monitor-dashboard > .app-module-content {
+    display: grid;
+    min-height: 100%;
+  }
+  .flow-dashboard { display: grid; }
+  .flow-dashboard .statistics-desktop { grid-template-rows: auto 1fr; }
+  .flow-dashboard .flow-live-panel { display: flex; flex-direction: column; }
+}
+
+@media (max-width: 767px) {
+  html[data-app-design='cliniq'] .flow-monitor-cliniq { display: contents; }
+  .flow-dashboard .statistics-desktop[data-stats-design='astra'] > .statistics-page-header {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 10px;
+    padding: 0 0 10px;
+  }
+  .flow-dashboard .statistics-page-header .app-module-title { font-size: clamp(29px, 7vw, 45px); line-height: 1.01; }
+  .flow-dashboard .statistics-page-header .app-module-kicker { font-size: 10px; }
+  .flow-dashboard .statistics-desktop .astra-header-nav { justify-content: flex-start; gap: 6px; }
+  .flow-dashboard .statistics-page-header > .module-live-clock { display: none; }
+  .flow-dashboard .statistics-desktop .statistics-page-header .stats-section-tabs [role='tab'] { min-width: 50px; }
+}

@@ -17,6 +17,8 @@ const RELEVANT_EVENT_TYPES = new Set([
   'operation_end',
   'operation_completed',
   'step_change',
+  'pause',
+  'resume',
 ]);
 
 function getOperationalWindow(now: Date) {
@@ -51,7 +53,7 @@ export function useTimelineCompletedOperations() {
     [activeHospitalId, operationalDayKey],
   );
 
-  const { data, mutate } = useSWR<StatusHistoryRow[]>(
+  const { data, mutate, error, isLoading } = useSWR<StatusHistoryRow[]>(
     activeHospitalId
       ? ['timeline-completed-operations', activeHospitalId, operationalWindow.start.toISOString()]
       : null,
@@ -59,12 +61,14 @@ export function useTimelineCompletedOperations() {
       // Přesah dozadu dovolí správně spárovat výkon, který začal před 7:00
       // a skončil až v aktuálním provozním dni.
       const fromDate = new Date(operationalWindow.start.getTime() - 24 * 60 * 60 * 1_000);
-      return (await fetchStatusHistory({
+      const result = await fetchStatusHistory({
         eventTypes: [...RELEVANT_EVENT_TYPES],
         fromDate,
         toDate: new Date(),
         limit: 5_000,
-      })) ?? [];
+      });
+      if (result === null) throw new Error('Historie cyklů není dostupná.');
+      return result;
     },
     {
       keepPreviousData: true,
@@ -98,7 +102,7 @@ export function useTimelineCompletedOperations() {
     if (connected && !wasConnected && data !== undefined) void mutate();
   }, [connected, data, mutate]);
 
-  const completedOperationsByRoom = useMemo(() => {
+  const operationMaps = useMemo(() => {
     const grouped = new Map<string, StatusHistoryRow[]>();
     for (const event of data ?? EMPTY_HISTORY) {
       const events = grouped.get(event.operating_room_id);
@@ -107,8 +111,11 @@ export function useTimelineCompletedOperations() {
     }
 
     const result = new Map<string, CompletedOperation[]>();
+    const recorded = new Map<string, CompletedOperation[]>();
     for (const [roomId, events] of grouped) {
-      const operations = buildCompletedOperationsFromEvents(events).filter((operation) => {
+      const allOperations = buildCompletedOperationsFromEvents(events);
+      recorded.set(roomId, allOperations);
+      const operations = allOperations.filter((operation) => {
         const startedAt = new Date(operation.startedAt).getTime();
         const endedAt = new Date(operation.endedAt).getTime();
         return startedAt < operationalWindow.end.getTime()
@@ -116,11 +123,12 @@ export function useTimelineCompletedOperations() {
       });
       if (operations.length > 0) result.set(roomId, operations);
     }
-    return result;
+    return { completedOperationsByRoom: result, recordedOperationsByRoom: recorded, eventsByRoom: grouped };
   }, [data, operationalWindow.end, operationalWindow.start]);
 
   return {
-    completedOperationsByRoom,
+    ...operationMaps,
+    historyReady: !isLoading && data !== undefined && !error && data.length < 5_000,
     refreshCompletedOperations: mutate,
   };
 }

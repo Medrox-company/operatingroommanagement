@@ -423,21 +423,35 @@
   /* ── Potvrzení přechodu fáze ───────────────────────────────────────────
      Dialog uprostřed obrazovky; akce jsou dva stejně velké boxy vedle sebe,
      aby měly stejnou váhu jako disky na velké obrazovce v sále. */
-  /* Pozadí potvrzení je stejné jako zbytek aplikace — žádné černé sklo. */
+  /* Dim the room behind a compact centered card, retaining its context. */
+  .step-confirm-overlay .step-confirm-bg,
   .mobile-room-detail .step-confirm-bg,
   .mobile-room-reference .step-confirm-bg {
-    background: var(--m-page-bg) !important;
+    background: rgba(0, 0, 0, .32) !important;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
   }
 
   .msc-dialog {
-    position: absolute;
-    inset: 0;
+    position: relative;
+    inset: auto;
     z-index: 20;
     display: flex;
     flex-direction: column;
-    justify-content: center;
+    justify-content: flex-start;
     gap: 12px;
-    padding: 20px var(--m-page-gutter);
+    width: calc(100% - 40px);
+    max-width: 400px;
+    height: auto;
+    max-height: calc(100svh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin: auto;
+    padding: 24px 20px;
+    border: 1px solid var(--m-border);
+    border-radius: 24px;
+    background: var(--m-card-solid);
+    box-shadow: var(--m-card-shadow-strong);
   }
 
   .msc-kicker { margin: 0; color: var(--m-muted); font-size: 9px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; text-align: center; }

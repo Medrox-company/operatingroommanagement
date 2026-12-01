@@ -1,0 +1,58 @@
+/* Sály, Fáze, Výkonnost, Notifikace a Zařízení na počítači: tabulky a karty mají vzhled Přehledu, tady jsou jen jejich vlastní prvky. */
+.text.text.text { text-align: left; white-space: normal; overflow-wrap: break-word; }
+.reason.reason { min-width: 150px; overflow-wrap: anywhere; }
+.stamp { white-space: nowrap; }
+.swatch { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
+.swatch i { flex: none; width: 18px; height: 3px; border-radius: 2px; }
+.state { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.state i { flex: none; width: 8px; height: 8px; border: 1.5px solid var(--stats-muted); border-radius: 50%; }
+.state[data-on] i { border: 0; background: var(--color-success); }
+.tag { display: inline-block; padding: 1px 8px; border-radius: 4px; background: rgb(var(--astra-ink, 21 52 79) / 8%); font-size: 12px; white-space: nowrap; }
+.tag[data-tone='warn'] { background: var(--astra-danger-fill, rgb(200 30 22 / 8%)); color: var(--astra-danger, inherit); font-weight: 600; }
+.foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0; padding: 2px 4px; color: var(--stats-muted); font-size: 12px; }
+.foot a { display: inline-flex; align-items: center; min-height: 24px; color: var(--astra-link, var(--astra-brand-hover, inherit)); font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }
+.more { min-height: 34px; padding: 0 13px; border: 0; border-radius: 7px; background: var(--astra-brand); color: #fff; font-size: 13px; font-weight: 500; cursor: pointer; }
+.more:hover { background: var(--astra-brand-hover); }
+.hours { font-variant-numeric: tabular-nums; }
+.dialogTable.dialogTable.dialogTable th { width: 190px; font-weight: 500; }
+.dialogTable.dialogTable.dialogTable td { width: auto; color: var(--export-text); font-size: 13px; text-align: left; }
+.sort { display: inline-flex; align-items: center; gap: 3px; min-height: 24px; margin-block: -4px; padding: 0; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; }
+.sort svg { flex: none; visibility: hidden; }
+.sort:not([data-first]) svg { order: -1; }
+.sort[data-active] { color: var(--stats-text-strong); font-weight: 600; }
+.sort[data-active] svg, .sort:hover svg { visibility: visible; }
+.strip { display: flex; gap: 2px; height: 34px; margin-top: 10px; overflow: hidden; border-radius: 6px; }
+.strip i { display: flex; flex: 1 1 0; align-items: center; justify-content: center; min-width: 2px; overflow: hidden; }
+.strip em { font-size: 11px; font-style: normal; font-weight: 600; white-space: nowrap; }
+
+/* Výkonnost: pět ukazatelů jako volba, graf po měsících a výběr dat vedle kalendáře. */
+.metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.metrics button { display: grid; grid-template-rows: auto 1fr auto; min-width: 0; padding: 0; overflow: hidden; border: 0; border-radius: 6px; box-shadow: var(--astra-edge); background: var(--astra-card); color: var(--stats-text); font: inherit; text-align: start; cursor: pointer; }
+.metrics button:hover { background: var(--astra-lift, rgb(255 255 255 / 66%)); }
+.metrics button[aria-pressed='true'] { box-shadow: inset 0 0 0 1px var(--astra-rim, rgb(255 255 255 / 55%)), inset 0 3px 0 var(--astra-accent, var(--astra-brand)); background: var(--astra-lift, rgb(255 255 255 / 72%)); }
+.metrics b { padding: 15px 14px 0; color: var(--stats-text-strong); font-size: 13px; font-weight: 600; line-height: 1.3; }
+.metrics strong { align-self: end; padding: 10px 14px 12px; color: var(--stats-text-strong); font-size: 28px; font-weight: 600; letter-spacing: -.04em; line-height: 1.1; white-space: nowrap; }
+.metrics strong small { color: var(--stats-muted); font-size: 15px; font-weight: 400; letter-spacing: -.01em; }
+.metrics em { padding: 9px 14px; border-top: 1px solid var(--stats-border); background: var(--astra-tint); color: var(--stats-muted); font-size: 11px; font-style: normal; line-height: 1.4; }
+.loader { --performance-median: var(--astra-data); }
+.loader > :global(.stats-performance-loader) { padding: 0; border: 0; background: none; }
+.filters { display: grid; gap: 10px; padding: 14px; border-radius: 6px; box-shadow: var(--astra-edge); background: var(--astra-card); }
+.filters h3 { margin: 0; color: var(--stats-text-strong); font-size: 13px; font-weight: 600; letter-spacing: -.01em; }
+.filters p { margin: 0; color: var(--stats-muted); font-size: 11px; line-height: 1.45; }
+.filterActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.filterActions .more { flex: 1 1 auto; }
+.filterActions .more[aria-disabled='true'] { opacity: .6; cursor: default; }
+.partial.partial { display: inline; margin-inline-start: 6px; }
+@media screen and (max-width: 1399px) {
+  .metrics { gap: 8px; }
+  .metrics b { padding: 12px 11px 0; font-size: 12px; }
+  .metrics strong { padding: 8px 11px 10px; font-size: 24px; }
+  .metrics em { padding: 8px 11px; }
+}
+@media screen and (max-width: 999px) { .metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (pointer: coarse) { .sort { min-height: 44px; } }
+@media (pointer: coarse) { .more, .foot a { min-height: 44px; } }
+@media print { .swatch i, .state i { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
+
+/* Styl Přehledu: karty se zaoblením 14 px. */
+.metrics button, .filters { border-radius: 14px; }

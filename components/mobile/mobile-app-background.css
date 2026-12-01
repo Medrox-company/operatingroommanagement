@@ -1,0 +1,30 @@
+/* Keep the phone canvas mounted while lazy modules load or unmount.
+   No module owns this layer, so navigation cannot reveal a desktop backdrop. */
+@media screen and (max-width: 767px) {
+  .app-mobile-shell > .app-navigation-backdrop {
+    background: var(--m-page-bg);
+  }
+  .app-mobile-shell > .app-navigation-backdrop > div { display: none; }
+  html[data-app-design="cliniq"] .app-mobile-shell > .app-navigation-backdrop {
+    background:
+      linear-gradient(to bottom, rgba(0, 0, 0, .4) 0, rgba(0, 0, 0, .4) calc(216.1782vw - 184px), #0B102C calc(216.1782vw - 24px)),
+      #0B102C url('/images/mobile-orbit-background-v3.png') center top / 100% auto no-repeat;
+    background-size: 100% 100%, 100% auto;
+  }
+  /* Lazy-loaded page styles must not paint another canvas over the shared one.
+     Room-detail status colors and card/glass surfaces keep their own styles. */
+  html[data-app-design="cliniq"] .app-mobile-shell :is(
+    main.mobile-plan-host,
+    .dashboard-module:has(.mobile-room-overview-orbit),
+    .mobile-flow-orbit,
+    .mobile-secondary-host,
+    .mobile-alerts-host,
+    .push-settings-scroll,
+    .mtl-screen,
+    .settings-page-root,
+    .acute-mobile-shell
+  ) { background: transparent !important; }
+  html[data-app-design="cliniq"] .app-mobile-shell .mobile-theme-surface:not(.mobile-timeline-room-detail):not(.step-confirm-bg) {
+    background: transparent !important;
+  }
+}

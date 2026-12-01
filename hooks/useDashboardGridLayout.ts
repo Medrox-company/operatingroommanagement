@@ -11,7 +11,12 @@ const layoutProperties = [
 ] as const;
 
 /** Resize presentation only, without rerendering live room data on every frame. */
-export function useDashboardGridLayout(count: number, enabled: boolean, minCardHeight = 280) {
+export function useDashboardGridLayout(
+  count: number,
+  enabled: boolean,
+  minCardHeight = 280,
+  appearance: 'default' | 'ios' = 'default',
+) {
   const gridRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -21,6 +26,9 @@ export function useDashboardGridLayout(count: number, enabled: boolean, minCardH
     if (!enabled || !grid || !content || !module) return;
 
     const header = module.querySelector<HTMLElement>('.dashboard-page-header');
+    // Measure the available module height, independently of the centered grid.
+    const viewport = module;
+    const footer = module.querySelector<HTMLElement>('.dashboard-ios-footer');
     const desktop = window.matchMedia('(min-width: 768px)');
     let frame = 0;
     let previous = '';
@@ -38,14 +46,19 @@ export function useDashboardGridLayout(count: number, enabled: boolean, minCardH
         return;
       }
 
-      const moduleStyle = getComputedStyle(module);
+      const viewportStyle = getComputedStyle(viewport);
       const contentStyle = getComputedStyle(content);
       // scrollTop cancels the scroll offset in DOM rectangles: resizing a
       // scrolled dashboard must not artificially increase the card height.
-      const top = grid.getBoundingClientRect().top - module.getBoundingClientRect().top + module.scrollTop;
-      const height = module.clientHeight - top
-        - parseFloat(moduleStyle.paddingBottom) - parseFloat(contentStyle.paddingBottom);
-      const layout = calculateDashboardGridLayout({ width: content.clientWidth, height, count, minCardHeight });
+      // Measure the stable area below the heading, not the centered grid.
+      // Otherwise its centering offset would feed back into the next resize.
+      const top = content.getBoundingClientRect().top - viewport.getBoundingClientRect().top
+        + viewport.scrollTop - viewport.clientTop;
+      const height = viewport.clientHeight - top
+        - parseFloat(viewportStyle.paddingBottom) - parseFloat(contentStyle.paddingBottom)
+        - (footer?.getBoundingClientRect().height ?? 0);
+      const width = content.clientWidth - parseFloat(contentStyle.paddingLeft) - parseFloat(contentStyle.paddingRight);
+      const layout = calculateDashboardGridLayout({ width, height, count, minCardHeight, appearance });
       const signature = `${layout.columns}:${layout.cardHeight}:${layout.gap}:${layout.maxWidth}:${layout.density}`;
       if (signature === previous) return;
       previous = signature;
@@ -64,6 +77,7 @@ export function useDashboardGridLayout(count: number, enabled: boolean, minCardH
     observer.observe(module);
     observer.observe(content);
     if (header) observer.observe(header);
+    if (footer) observer.observe(footer);
     window.addEventListener('resize', schedule, { passive: true });
     desktop.addEventListener('change', schedule);
     return () => {
@@ -73,7 +87,7 @@ export function useDashboardGridLayout(count: number, enabled: boolean, minCardH
       cancelAnimationFrame(frame);
       clearLayout();
     };
-  }, [count, enabled, minCardHeight]);
+  }, [count, enabled, minCardHeight, appearance]);
 
   return gridRef;
 }

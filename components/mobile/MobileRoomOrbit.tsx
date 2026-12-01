@@ -1,3 +1,7 @@
+
+// i18n-presentation-enabled
+import { tr } from '../../lib/i18n/translate';
+import { useAppLanguage } from '../../contexts/LanguageContext';
 import React from 'react';
 import {
   AlertTriangle, BedSingle, Broom, CircleHelp, ClipboardCheck, ClipboardList,
@@ -32,6 +36,7 @@ const PHASE_ICONS = {
 
 /** Passive phase icon and title inside the existing room-card button. */
 export default function MobileRoomOrbit({ room, statuses, title }: MobileRoomOrbitProps) {
+  useAppLanguage();
   const index = room.currentStepIndex;
   const indexedStatus = Number.isInteger(index) && index >= 0 && index < statuses.length
     ? statuses[index]
@@ -55,17 +60,17 @@ export default function MobileRoomOrbit({ room, statuses, title }: MobileRoomOrb
     >
       <span className="mro-orbit-center">
         <span className="mro-orbit-icon" aria-hidden="true">
-          {StateIcon ? <StateIcon /> : <>
-            {phase.kind === 'ready' || phase.kind === 'preparation'
+          {tr(StateIcon ? <StateIcon /> : <>
+            {tr(phase.kind === 'ready' || phase.kind === 'preparation'
               ? <span className="mro-orbit-mask mro-orbit-mask--table" />
               : phase.kind === 'surgery'
                 ? <span className="mro-orbit-mask mro-orbit-mask--scalpel" />
-                : <PhaseIcon />}
-            {phase.kind === 'arrival' && <LogIn className="mro-orbit-direction" />}
-            {phase.kind === 'departure' && <LogOut className="mro-orbit-direction" />}
-          </>}
+                : <PhaseIcon />)}
+            {tr(phase.kind === 'arrival' && <LogIn className="mro-orbit-direction" />)}
+            {tr(phase.kind === 'departure' && <LogOut className="mro-orbit-direction" />)}
+          </>)}
         </span>
-        <span className="mro-orbit-title">{title}</span>
+        <span className="mro-orbit-title">{tr(title)}</span>
       </span>
     </span>
   );

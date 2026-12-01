@@ -1,3 +1,5 @@
+'use client';
+import { formatFixed } from '../../lib/i18n/language';
 /**
  * RoomsTab — Detailní přehled operačních sálů ve statistikách.
  *
@@ -9,12 +11,18 @@
  *   • Porovnávací tabulka výkonu
  */
 
-'use client';
+// i18n-presentation-enabled
+import { t, tr } from '../../lib/i18n/translate';
+import { getAppLocale, getAppLanguage } from '../../lib/i18n/language';
+import { useAppLanguage } from '../../contexts/LanguageContext';
 
-import React, { useMemo, useState, memo } from 'react';
+
+import React, { useEffect, useMemo, useState, memo } from 'react';
 import { Activity, ArrowDownAZ, BarChart3, ChevronRight, LayoutGrid, List } from 'lucide-react';
 
-import type { OperatingRoom } from '../../types';
+import { RoomStatus, type OperatingRoom } from '../../types';
+import { isSurgeryPhaseEvent } from '../../lib/statistics-performance';
+import { isRoomBusyByStep } from '../../lib/statistics-room-activity';
 import type { StatusHistoryRow } from '../../lib/db';
 import {
   C, Card, DistributionHeader, DistributionRing,
@@ -23,6 +31,10 @@ import {
 // Čitelné grafy v jazyce aplikace (stejné jako v záložce Přehled)
 import { GlassCalendar, InsightPanel } from './AppCharts';
 import type { InsightItem } from './AppCharts';
+import type { TabDashboard } from './tab-dashboard';
+import { RoomsDashboard } from './RoomsDashboard';
+import type { RoomsModel, RoomsSection } from './RoomsDashboard';
+import { roomCurrentState } from './StatisticsPrimitives';
 import { useStatisticsReport } from './StatisticsReportContext';
 import { useStatisticsPhaseHistory } from './StatisticsPhaseFilterContext';
 import { hasStatisticsRoomCapacity, scopeStatisticsRooms, statisticsDayWindow, statisticsPeriodWindow, STATISTICS_ROOM_SCOPE_NOTE } from '../../lib/statistics-room-scope';
@@ -46,6 +58,8 @@ export interface RoomsTabProps {
   calculateRoomUtilizationForDay: (room: OperatingRoom, history: StatusHistoryRow[], date: Date) => number;
   countOperationsForDay: (room: OperatingRoom, history: StatusHistoryRow[], date: Date) => number;
   workflowSteps: Array<{ title: string; color: string }>;
+  /** Jen na počítači: záložka ve vzhledu Přehledu. Bez něj zůstává mobilní podoba. */
+  dashboard?: TabDashboard;
 }
 
 const ROOM_CARD_CLASS = 'stats-rooms-panel';
@@ -113,15 +127,15 @@ function roomWorkingOverlapSeconds(room: OperatingRoom, start: Date, end: Date):
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Status badge mini chip */
-const StatusBadge = memo(({ status, color }: { status: string; color: string }) => (
+const StatusBadge = memo(({ status, color }: { status: string; color: string }) => { useAppLanguage(); return (
   <div
     className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.1em]"
     style={{ background: `${color}10`, color, border: `1px solid ${color}28` }}
   >
     <div className="w-1.5 h-1.5 rounded-full" style={{ background: color }} />
-    {status}
+    {tr(status)}
   </div>
-));
+); });
 StatusBadge.displayName = 'StatusBadge';
 
 /** Kompaktní karta sálu ve stejném stylu jako finanční a notifikační dlaždice. */
@@ -140,14 +154,8 @@ const RoomCard = memo(({
   hasCapacity: boolean;
   onClick: () => void;
 }) => {
-  const statusMap: Record<string, { label: string; color: string }> = {
-    'volny': { label: 'Volný', color: C.green },
-    'obsazeny': { label: 'Obsazený', color: C.orange },
-    'uklid': { label: 'Úklid', color: C.accent },
-    'udrzba': { label: 'Údržba', color: C.faint },
-    'priprava': { label: 'Příprava', color: C.yellow },
-  };
-  const st = statusMap[room.status ?? 'volny'] ?? { label: room.status ?? 'Neznámý', color: C.muted };
+  useAppLanguage();
+  const st = roomCurrentState(room);
 
   const utilColor = utilization >= 80 ? C.green : utilization >= 50 ? C.yellow : utilization > 0 ? C.orange : C.muted;
 
@@ -156,22 +164,22 @@ const RoomCard = memo(({
       <Card className={`relative h-full overflow-hidden !rounded-lg ${ROOM_CARD_CLASS}`}>
         <div className="relative flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <p className="text-[9px] font-semibold uppercase tracking-[0.13em]" style={{ color: C.muted }}>Operační sál</p>
+            <p className="text-[9px] font-semibold uppercase tracking-[0.13em]" style={{ color: C.muted }}>{tr("Operační sál")}</p>
             <h3 className="stats-card-title mt-1 text-[13px] font-semibold leading-tight" style={{ color: C.textHi }}>{room.name}</h3>
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               <StatusBadge status={st.label} color={st.color} />
-              {room.isSeptic && (
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-red-500/15 text-red-400 font-bold">SEP</span>
-              )}
-              {room.isEmergency && (
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-400 font-bold">URG</span>
-              )}
+              {tr(room.isSeptic && (
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-red-500/15 text-red-400 font-bold">{tr("SEP")}</span>
+              ))}
+              {tr(room.isEmergency && (
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-400 font-bold">{tr("URG")}</span>
+              ))}
             </div>
           </div>
 
           <div className="shrink-0 text-right">
-            <p className="text-[24px] font-semibold leading-none tabular-nums" style={{ color: C.textHi }}>{hasCapacity ? Math.round(utilization) : '—'}{hasCapacity && <span className="ml-0.5 text-[11px]" style={{ color: utilColor }}>%</span>}</p>
-            <p className="mt-1 text-[8px] uppercase tracking-[0.1em]" style={{ color: C.faint }}>využití</p>
+            <p className="text-[24px] font-semibold leading-none tabular-nums" style={{ color: C.textHi }}>{tr(hasCapacity ? Math.round(utilization) : '—')}{tr(hasCapacity && <span className="ml-0.5 text-[11px]" style={{ color: utilColor }}>%</span>)}</p>
+            <p className="mt-1 text-[8px] uppercase tracking-[0.1em]" style={{ color: C.faint }}>{tr("využití")}</p>
           </div>
         </div>
 
@@ -180,21 +188,21 @@ const RoomCard = memo(({
         </div>
 
         <div className="mt-3 grid grid-cols-2 gap-x-3">
-          {[
+          {tr([
             ['Výkony', String(opsCount)],
             ['Prům. čas', avgOpTime === null ? '—' : formatMinutes(avgOpTime)],
             ['Fronta', `${room.queueCount ?? 0} pac.`],
             ['Sazba', room.hourlyOperatingCost ? `${formatNumber(room.hourlyOperatingCost, 0)} Kč/h` : '—'],
           ].map(([label, value]) => (
             <div key={label} className="py-2" style={{ borderTop: `1px solid ${C.border}` }}>
-              <p className="text-[8px] uppercase tracking-[0.08em]" style={{ color: C.faint }}>{label}</p>
-              <p className="mt-1 truncate text-[10px] font-semibold tabular-nums" style={{ color: C.textHi }}>{value}</p>
+              <p className="text-[8px] uppercase tracking-[0.08em]" style={{ color: C.faint }}>{tr(label)}</p>
+              <p className="mt-1 truncate text-[10px] font-semibold tabular-nums" style={{ color: C.textHi }}>{tr(value)}</p>
             </div>
-          ))}
+          )))}
         </div>
 
         <div className="mt-3 flex items-center justify-end gap-1 border-t pt-2 text-[10px] font-semibold" style={{ color: C.accent, borderColor: C.ghost }}>
-          <span>Detail</span>
+          <span>{tr("Detail")}</span>
           <ChevronRight size={12} />
         </div>
       </Card>
@@ -209,7 +217,7 @@ const SortChip: React.FC<{
   active: boolean;
   icon: React.ElementType;
   onClick: () => void;
-}> = ({ label, detail, active, icon: Icon, onClick }) => (
+}> = ({ label, detail, active, icon: Icon, onClick }) => { useAppLanguage(); return (
   <button
     type="button"
     onClick={onClick}
@@ -227,11 +235,11 @@ const SortChip: React.FC<{
       <Icon className="h-3.5 w-3.5" />
     </span>
     <span className="text-[10px] font-medium" style={{ color: active ? C.textHi : C.muted }}>
-      {label}
-      <span className="block text-[9px] font-normal" style={{ color: C.muted }}>{detail}</span>
+      {tr(label)}
+      <span className="block text-[9px] font-normal" style={{ color: C.muted }}>{tr(detail)}</span>
     </span>
   </button>
-);
+); };
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Main Component
@@ -247,28 +255,37 @@ export const RoomsTab: React.FC<RoomsTabProps> = memo(({
   calculateRoomUtilizationForDay,
   countOperationsForDay,
   workflowSteps,
+  dashboard,
 }) => {
+  useAppLanguage();
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
   const [sortBy, setSortBy] = useState<'name' | 'utilization' | 'operations'>('utilization');
   const [calendarDay, setCalendarDay] = useState(() => operationalToday());
   const [calendarSelectionActive, setCalendarSelectionActive] = useState(false);
+  // Volba období v hlavičce zruší vybraný den.
+  const periodKey = dashboard?.periodKey;
+  useEffect(() => {
+    if (periodKey === undefined) return;
+    setCalendarSelectionActive(false);
+    setCalendarDay(operationalToday());
+  }, [periodKey]);
 
-  const selectedDayBounds = useMemo(() => operationalDayBounds(calendarDay), [calendarDay]);
-  const selectedDayLabel = useMemo(() => calendarDay.toLocaleDateString('cs-CZ', {
+  const selectedDayBounds = useMemo(() => operationalDayBounds(calendarDay), [calendarDay, getAppLanguage()]);
+  const selectedDayLabel = useMemo(() => calendarDay.toLocaleDateString(getAppLocale(), {
     day: 'numeric', month: 'long', year: 'numeric',
-  }), [calendarDay]);
+  }), [calendarDay, getAppLanguage()]);
   const activePeriodLabel = calendarSelectionActive ? selectedDayLabel : periodLabel;
   const openRoom = (room: OperatingRoom) => onRoomSelect?.(room, calendarSelectionActive ? calendarDay : null);
   const roomScope = useMemo(() => scopeStatisticsRooms(allRooms, calendarSelectionActive ? calendarHistory : statusHistory,
     calendarSelectionActive ? statisticsDayWindow(calendarDay) : statisticsPeriodWindow(periodLabel)),
-  [allRooms, calendarHistory, statusHistory, calendarSelectionActive, calendarDay, periodLabel]);
+  [allRooms, calendarHistory, statusHistory, calendarSelectionActive, calendarDay, periodLabel, getAppLanguage()]);
   const rooms = roomScope.rooms;
   const analysisHistory = useStatisticsPhaseHistory(roomScope.history);
   const calendarMinDate = useMemo(() => {
     const day = operationalToday();
     day.setDate(day.getDate() - 30);
     return day;
-  }, []);
+  }, [getAppLanguage()]);
 
   const calendarHeat = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -281,20 +298,19 @@ export const RoomsTab: React.FC<RoomsTabProps> = memo(({
     });
     const maximum = Math.max(1, ...Object.values(counts));
     return Object.fromEntries(Object.entries(counts).map(([key, count]) => [key, count / maximum]));
-  }, [calendarHistory]);
+  }, [calendarHistory, getAppLanguage()]);
 
   // ── Status counts ──
   const { busyCount, freeCount, cleanCount, maintCount } = useMemo(() => {
     let busy = 0, free = 0, clean = 0, maint = 0;
     rooms.forEach(r => {
-      const s = r.status?.toLowerCase() ?? 'volny';
-      if (s === 'obsazeny' || s === 'priprava') busy++;
-      else if (s === 'volny') free++;
-      else if (s === 'uklid') clean++;
-      else maint++;
+      if (r.status === RoomStatus.CLEANING) clean++;
+      else if (r.status === RoomStatus.MAINTENANCE) maint++;
+      else if (isRoomBusyByStep(r)) busy++;
+      else free++;
     });
     return { busyCount: busy, freeCount: free, cleanCount: clean, maintCount: maint };
-  }, [rooms]);
+  }, [rooms, getAppLanguage()]);
 
   // ── Room data with computed metrics ──
   const roomsData = useMemo(() => {
@@ -316,7 +332,7 @@ export const RoomsTab: React.FC<RoomsTabProps> = memo(({
           && timestamp < selectedDayBounds.end.getTime();
       });
       const opDurations = roomHistory
-        .filter(h => h.event_type === 'step_change' && (h.step_name === 'Operace' || h.step_name === 'Zákrok')
+        .filter(h => isSurgeryPhaseEvent(h)
           && typeof h.duration_seconds === 'number' && Number.isFinite(h.duration_seconds) && h.duration_seconds > 0)
         .map(h => h.duration_seconds ?? 0);
       const avgOpTime = opDurations.length > 0
@@ -331,25 +347,25 @@ export const RoomsTab: React.FC<RoomsTabProps> = memo(({
     calendarSelectionActive, calendarDay, selectedDayBounds,
     calculateRoomUtilization, countOperationsInWorkingHours,
     calculateRoomUtilizationForDay, countOperationsForDay,
-  ]);
+  , getAppLanguage()]);
 
   // ── Sorted rooms ──
   const sortedRooms = useMemo(() => {
     return [...roomsData].sort((a, b) => {
       if (sortBy === 'utilization') return b.utilization - a.utilization;
       if (sortBy === 'operations') return b.operations - a.operations;
-      return a.room.name.localeCompare(b.room.name, 'cs');
+      return a.room.name.localeCompare(b.room.name, getAppLocale());
     });
-  }, [roomsData, sortBy]);
+  }, [roomsData, sortBy, getAppLanguage()]);
 
   // ── Aggregate stats ──
   const avgUtilization = useMemo(() => {
     const knownCapacity = roomsData.filter(room => room.hasCapacity);
     if (knownCapacity.length === 0) return 0;
     return knownCapacity.reduce((acc, r) => acc + r.utilization, 0) / knownCapacity.length;
-  }, [roomsData]);
+  }, [roomsData, getAppLanguage()]);
 
-  const totalOps = useMemo(() => roomsData.reduce((acc, r) => acc + r.operations, 0), [roomsData]);
+  const totalOps = useMemo(() => roomsData.reduce((acc, r) => acc + r.operations, 0), [roomsData, getAppLanguage()]);
 
   /* ── Doporučení „Co zlepšit a urychlit" — odvozená z reálných dat ── */
   const insights = useMemo<InsightItem[]>(() => {
@@ -381,7 +397,7 @@ export const RoomsTab: React.FC<RoomsTabProps> = memo(({
     // 2) Nejslabší sál
     const weakest = [...roomsData]
       .filter(r => r.hasCapacity)
-      .filter(r => (r.room.status as string | undefined)?.toLowerCase() !== 'udrzba')
+      .filter(r => r.room.status !== RoomStatus.MAINTENANCE)
       .sort((a, b) => a.utilization - b.utilization)[0];
     if (weakest && weakest.utilization < 50) {
       out.push({
@@ -404,7 +420,7 @@ export const RoomsTab: React.FC<RoomsTabProps> = memo(({
     }
 
     return out.slice(0, 3);
-  }, [roomsData, avgUtilization]);
+  }, [roomsData, avgUtilization, getAppLanguage()]);
 
   /**
    * Fáze operačního cyklu — podíl reálného času jednotlivých statusů.
@@ -513,7 +529,7 @@ export const RoomsTab: React.FC<RoomsTabProps> = memo(({
       .filter(s => s.percent > 0)
       .sort((a, b) => b.percent - a.percent);
 
-    if (totals.Pauza > 0 && !workflowSteps.some(step => step.title.toLocaleLowerCase('cs-CZ') === 'pauza')) {
+    if (totals.Pauza > 0 && !workflowSteps.some(step => step.title.toLocaleLowerCase(getAppLocale()) === 'pauza')) {
       workflowItems.push({
         label: 'Pauza',
         percent: (totals.Pauza / total) * 100,
@@ -525,13 +541,26 @@ export const RoomsTab: React.FC<RoomsTabProps> = memo(({
     }
 
     return workflowItems;
-  }, [analysisHistory, workflowSteps, rooms, calendarSelectionActive, selectedDayBounds]);
+  }, [analysisHistory, workflowSteps, rooms, calendarSelectionActive, selectedDayBounds, getAppLanguage()]);
 
   const roomsInOperation = calendarSelectionActive
     ? roomsData.filter(item => item.operations > 0 || item.utilization > 0).length
     : busyCount;
 
-  useStatisticsReport('saly', {
+  useStatisticsReport('saly', dashboard?.section === 'live' ? {
+    periodLabel: 'Aktuální stav',
+    context: 'Živý stav sálů v okamžiku vytvoření reportu.',
+    metrics: [],
+    sections: [{
+      view: 'live',
+      title: 'Sály právě teď',
+      columns: [{ label: 'Operační sál' }, { label: 'Aktuální stav' }, { label: 'Aktuální fáze' }, { label: 'Pacienti ve frontě', align: 'right' }],
+      rows: sortedRooms.map(({ room }) => [
+        room.name, roomCurrentState(room).label, workflowSteps[room.currentStepIndex]?.title ?? '—', room.queueCount ?? 0,
+      ]),
+      emptyMessage: 'Žádné sály k zobrazení.',
+    }],
+  } : {
     periodLabel: calendarSelectionActive ? `${selectedDayLabel} · provozní den 07:00–07:00` : undefined,
     requiredHistoryFrom: calendarSelectionActive ? selectedDayBounds.start.toISOString() : undefined,
     context: [
@@ -551,8 +580,10 @@ export const RoomsTab: React.FC<RoomsTabProps> = memo(({
     ],
     sections: [
       {
+        view: 'rooms',
         title: 'Výkonnost všech operačních sálů',
-        description: 'Průměrná délka výkonu vychází ze zaznamenaných fází Operace a Zákrok; pomlčka znamená, že odpovídající měření chybí.',
+        description: 'Průměrná délka výkonu vychází ze zaznamenaných fází chirurgického výkonu; pomlčka znamená, že odpovídající měření chybí.',
+        chart: { kind: 'bars', unit: '%', description: 'Vytížení sálů', points: sortedRooms.map(({ room, utilization, hasCapacity }) => ({ label: room.name, value: hasCapacity === false ? null : utilization })) },
         columns: [
           { label: 'Sál' },
           { label: 'Využití', align: 'right' },
@@ -570,45 +601,77 @@ export const RoomsTab: React.FC<RoomsTabProps> = memo(({
         emptyMessage: 'Žádné sály k zobrazení.',
       },
       {
+        view: 'phases',
         title: 'Čas naměřených provozních fází',
         description: 'Intervaly jsou omezené na pracovní dobu. Spárované pauzy se odečítají z běžných fází a vykazují samostatně. Stav Sál připraven není zahrnutý do fází ani do celkového času pro výpočet podílů.',
+        chart: { kind: 'bars', unit: '%', points: phaseRings.map(phase => ({ label: phase.label, value: phase.percent, color: phase.color })) },
         columns: [{ label: 'Fáze' }, { label: 'Doba', align: 'right' }, { label: 'Podíl', align: 'right' }],
         rows: phaseRings.map(phase => [phase.label, phase.detail, `${formatNumber(phase.percent, 1)} %`]),
         emptyMessage: 'Pro vybraný rozsah nejsou k dispozici naměřené fáze.',
       },
       {
+        view: 'rooms',
         title: 'Doporučení podle využití a výkonnosti',
         columns: [{ label: 'Zjištění' }, { label: 'Doporučení' }],
         rows: insights.map(item => [item.title, item.text]),
         emptyMessage: 'Pro zobrazení doporučení nejsou k dispozici data sálů.',
       },
     ],
-  });
+  }, dashboard?.section);
+
+  const dashboardModel = useMemo<RoomsModel | null>(() => {
+    if (!dashboard) return null;
+    return {
+      rooms: sortedRooms.map(({ room, utilization, operations, avgOpTime, hasCapacity }) => ({
+        id: room.id, name: room.name, department: room.department ?? '',
+        septic: room.isSeptic === true,
+        utilization: hasCapacity ? utilization : null, operations, avgMinutes: avgOpTime, rate: room.hourlyOperatingCost || null,
+        state: roomCurrentState(room), phase: workflowSteps[room.currentStepIndex] ?? null, queue: room.queueCount ?? 0,
+      })),
+      utilization: roomsData.some(room => room.hasCapacity) ? avgUtilization : null,
+      operations: totalOps,
+      phases: phaseRings.map(phase => ({ label: phase.label, minutes: phase.duration, percent: phase.percent, color: phase.color })),
+      insights,
+      scopeNote: STATISTICS_ROOM_SCOPE_NOTE,
+      dayNote: !calendarSelectionActive && periodLabel === 'den',
+    };
+  }, [Boolean(dashboard), sortedRooms, roomsData, avgUtilization, totalOps, phaseRings, insights, workflowSteps, calendarSelectionActive, periodLabel, getAppLanguage()]);
+  const headerCounts = dashboardModel ? { rooms: dashboardModel.rooms.length, phases: dashboardModel.phases.length, live: dashboardModel.rooms.length } : null;
+  const onHeader = dashboard?.onHeader;
+  useEffect(() => {
+    onHeader?.({ day: calendarSelectionActive ? calendarDay : null, counts: headerCounts });
+  }, [onHeader, calendarSelectionActive, calendarDay, JSON.stringify(headerCounts)]);
+  useEffect(() => () => onHeader?.({ day: null, counts: null }), [onHeader]);
+
+  if (dashboardModel) return <RoomsDashboard model={dashboardModel} section={dashboard?.section as RoomsSection} sort={sortBy} onSort={setSortBy}
+    onOpen={id => { const item = roomsData.find(data => data.room.id === id); if (item) openRoom(item.room); }}
+    day={calendarDay} daySelected={calendarSelectionActive} minDate={calendarMinDate} heat={calendarHeat} today={operationalToday()}
+    onDayChange={day => { setCalendarDay(day); setCalendarSelectionActive(true); }} />;
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-xs leading-relaxed" style={{ color: C.muted }}>{STATISTICS_ROOM_SCOPE_NOTE}</p>
+      <p className="text-xs leading-relaxed" style={{ color: C.muted }}>{tr(STATISTICS_ROOM_SCOPE_NOTE)}</p>
       <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-[280px_minmax(0,1fr)]">
         <main className="flex h-full flex-col gap-4 xl:order-2">
           <InsightPanel
             eyebrow="Sály"
-            title="Co zlepšit a urychlit"
-            subtitle="Doporučení odvozená z využití a výkonnosti operačních sálů"
+            title={tr("Co zlepšit a urychlit")}
+            subtitle={tr("Doporučení odvozená z využití a výkonnosti operačních sálů")}
             badge={`${insights.length} doporučení${calendarSelectionActive ? ` · ${selectedDayLabel}` : ''}`}
             accent={C.accent}
             items={insights}
           />
 
-          {phaseRings.length > 0 && (
+          {tr(phaseRings.length > 0 && (
             <Card className={ROOM_CARD_CLASS}>
               <DistributionHeader
                 eyebrow="Sály"
-                title="Fáze operačního cyklu"
-                subtitle="Podíl času naměřených provozních fází bez stavu Sál připraven"
+                title={tr("Fáze operačního cyklu")}
+                subtitle={tr("Podíl času naměřených provozních fází bez stavu Sál připraven")}
                 badge={`${phaseRings.length} měřených fází`}
               />
               <div className="mt-4 grid gap-x-4 gap-y-5 [grid-template-columns:repeat(auto-fit,minmax(150px,1fr))]">
-                {phaseRings.map(phase => (
+                {tr(phaseRings.map(phase => (
                   <div key={phase.label} className="flex min-w-0 flex-col items-center gap-2.5">
                     <DistributionRing
                       segments={[{ name: phase.label, cost: phase.percent, color: phase.color }]}
@@ -616,43 +679,43 @@ export const RoomsTab: React.FC<RoomsTabProps> = memo(({
                       centerValue={`${Math.round(phase.percent)}%`}
                       centerUnit={phase.detail}
                     />
-                    <p className="max-w-full truncate text-center text-[12px] font-semibold" style={{ color: C.text }} title={phase.label}>{phase.label}</p>
+                    <p className="max-w-full truncate text-center text-[12px] font-semibold" style={{ color: C.text }} title={tr(phase.label)}>{tr(phase.label)}</p>
                     <div className="w-full max-w-[170px] space-y-1">
                       <div className="flex items-center gap-1.5">
                         <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: phase.color }} />
-                        <span className="min-w-0 flex-1 truncate text-[10px]" style={{ color: C.muted }}>Podíl cyklu</span>
-                        <span className="shrink-0 text-[10px] font-semibold tabular-nums" style={{ color: C.text }}>{phase.percent.toFixed(1)} %</span>
+                        <span className="min-w-0 flex-1 truncate text-[10px]" style={{ color: C.muted }}>{tr("Podíl cyklu")}</span>
+                        <span className="shrink-0 text-[10px] font-semibold tabular-nums" style={{ color: C.text }}>{tr(formatFixed(phase.percent, 1))} %</span>
                       </div>
                     </div>
                   </div>
-                ))}
+                )))}
               </div>
             </Card>
-          )}
+          ))}
 
           <Card className={`xl:mt-auto ${ROOM_CARD_CLASS}`}>
             <DistributionHeader
               eyebrow="Sály"
-              title="Využití podle sálů"
-              subtitle="Porovnání efektivity jednotlivých operačních sálů"
+              title={tr("Využití podle sálů")}
+              subtitle={tr("Porovnání efektivity jednotlivých operačních sálů")}
               action={(
                 <div className="flex flex-wrap items-center rounded-lg border p-0.5" style={{ borderColor: C.border, background: C.surface2 }}>
                   <SortChip
-                    label="Využití"
+                    label={tr("Využití")}
                     detail="Podle procent"
                     active={sortBy === 'utilization'}
                     icon={Activity}
                     onClick={() => setSortBy('utilization')}
                   />
                   <SortChip
-                    label="Výkony"
+                    label={tr("Výkony")}
                     detail="Podle počtu"
                     active={sortBy === 'operations'}
                     icon={BarChart3}
                     onClick={() => setSortBy('operations')}
                   />
                   <SortChip
-                    label="Název"
+                    label={tr("Název")}
                     detail="Abecedně"
                     active={sortBy === 'name'}
                     icon={ArrowDownAZ}
@@ -672,7 +735,7 @@ export const RoomsTab: React.FC<RoomsTabProps> = memo(({
                     type="button"
                     key={r.room.id}
                     onClick={() => openRoom(r.room)}
-                    aria-label={`${r.room.name}, využití ${r.hasCapacity ? `${Math.round(r.utilization)} procent` : 'nelze určit bez kapacity'}`}
+                    aria-label={t("{0}, využití {1}", r.room.name, tr(r.hasCapacity ? `${Math.round(r.utilization)} procent` : 'nelze určit bez kapacity'))}
                     className="group relative min-h-[88px] min-w-0 overflow-hidden rounded-lg p-2.5 text-center transition-colors hover:bg-white/[0.035] focus:outline-none focus-visible:ring-2"
                     style={{ background: 'var(--stats-surface-2)', border: `1px solid ${C.border}`, color }}
                   >
@@ -682,28 +745,28 @@ export const RoomsTab: React.FC<RoomsTabProps> = memo(({
                         <span className="truncate text-[9px] font-medium" style={{ color: C.muted }} title={r.room.name}>{r.room.name}</span>
                       </span>
                       <span className="flex items-baseline justify-center">
-                        <span className="text-[22px] font-semibold leading-none tracking-tight tabular-nums" style={{ color: C.textHi }}>{r.hasCapacity ? Math.round(r.utilization) : '—'}</span>
-                        {r.hasCapacity && <span className="ml-0.5 text-[10px] font-semibold" style={{ color }}>%</span>}
+                        <span className="text-[22px] font-semibold leading-none tracking-tight tabular-nums" style={{ color: C.textHi }}>{tr(r.hasCapacity ? Math.round(r.utilization) : '—')}</span>
+                        {tr(r.hasCapacity && <span className="ml-0.5 text-[10px] font-semibold" style={{ color }}>%</span>)}
                       </span>
-                      <span className="text-[9px] tabular-nums" style={{ color: C.faint }}>{r.operations} výkonů</span>
+                      <span className="text-[9px] tabular-nums" style={{ color: C.faint }}>{tr(r.operations)}{tr(" výkonů")}</span>
                     </span>
                   </button>
                 );
               })}
-              {sortedRooms.length === 0 && <p className="col-span-full py-8 text-center text-[11px]" style={{ color: C.muted }}>Žádné sály k zobrazení.</p>}
+              {tr(sortedRooms.length === 0 && <p className="col-span-full py-8 text-center text-[11px]" style={{ color: C.muted }}>{tr("Žádné sály k zobrazení.")}</p>)}
             </div>
 
             <div className="mt-4 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 border-t pt-3" style={{ borderColor: C.ghost }}>
-              {[
+              {tr([
                 { label: 'Vysoké (80 % +)', color: C.green },
                 { label: 'Střední (50–80 %)', color: C.yellow },
                 { label: 'Nízké (< 50 %)', color: C.orange },
               ].map(item => (
                 <div key={item.label} className="flex items-center gap-1.5">
                   <div className="h-2.5 w-2.5 rounded-sm" style={{ background: item.color }} />
-                  <span className="text-[11px]" style={{ color: C.muted }}>{item.label}</span>
+                  <span className="text-[11px]" style={{ color: C.muted }}>{tr(item.label)}</span>
                 </div>
-              ))}
+              )))}
             </div>
           </Card>
         </main>
@@ -713,29 +776,29 @@ export const RoomsTab: React.FC<RoomsTabProps> = memo(({
             <div className="relative">
               <div className="flex items-center justify-between gap-3">
                 <span className="grid h-8 w-8 place-items-center rounded-lg" style={{ color: C.accent, background: C.surface2, border: `1px solid ${C.border}` }}><LayoutGrid className="h-4 w-4" /></span>
-                <span className="rounded-md px-2.5 py-1 text-[8px] font-semibold uppercase tracking-[0.1em]" style={{ color: C.muted, border: `1px solid ${C.border}` }}>reálná data</span>
+                <span className="rounded-md px-2.5 py-1 text-[8px] font-semibold uppercase tracking-[0.1em]" style={{ color: C.muted, border: `1px solid ${C.border}` }}>{tr("reálná data")}</span>
               </div>
-              <p className="mt-4 text-[9px] font-semibold uppercase tracking-[0.1em]" style={{ color: C.muted }}>Operační sály</p>
-              <p className="mt-2 text-[32px] font-semibold leading-none tracking-tight tabular-nums" style={{ color: C.textHi }}>{rooms.length}</p>
-              <p className="mt-2 text-[11px]" style={{ color: C.muted }}>evidovaných sálů · {activePeriodLabel}</p>
-              {!calendarSelectionActive && <div className="mt-5 flex h-2 overflow-hidden rounded-full" style={{ background: C.ghost }}>
-                {[
+              <p className="mt-4 text-[9px] font-semibold uppercase tracking-[0.1em]" style={{ color: C.muted }}>{tr("Operační sály")}</p>
+              <p className="mt-2 text-[32px] font-semibold leading-none tracking-tight tabular-nums" style={{ color: C.textHi }}>{tr(rooms.length)}</p>
+              <p className="mt-2 text-[11px]" style={{ color: C.muted }}>{tr("evidovaných sálů · ")}{tr(activePeriodLabel)}</p>
+              {tr(!calendarSelectionActive && <div className="mt-5 flex h-2 overflow-hidden rounded-full" style={{ background: C.ghost }}>
+                {tr([
                   [busyCount, C.orange, 'Obsazeno'], [freeCount, C.green, 'Volno'], [cleanCount, C.accent, 'Úklid'], [maintCount, C.muted, 'Mimo provoz'],
-                ].map(([count, color, label]) => Number(count) > 0 && <span key={String(label)} style={{ width: `${(Number(count) / Math.max(1, rooms.length)) * 100}%`, background: String(color) }} title={`${label}: ${count}`} />)}
-              </div>}
+                ].map(([count, color, label]) => Number(count) > 0 && <span key={String(label)} style={{ width: `${(Number(count) / Math.max(1, rooms.length)) * 100}%`, background: String(color) }} title={t("{0}: {1}", tr(label), tr(count))} />))}
+              </div>)}
             </div>
             <div className="relative mt-5 space-y-2.5 border-t pt-4" style={{ borderColor: C.border }}>
-              {[
+              {tr([
                 ['Průměrné vytížení', roomsData.some(room => room.hasCapacity) ? `${Math.round(avgUtilization)} %` : '—'],
                 ['Výkonů celkem', String(totalOps)],
                 ['Sálů v provozu', String(roomsInOperation)],
                 ['Mimo provoz', String(maintCount)],
               ].map(([label, value]) => (
                 <div key={label} className="flex items-center justify-between gap-3">
-                  <span className="text-[11px]" style={{ color: C.muted }}>{label}</span>
-                  <span className="text-[11px] font-semibold tabular-nums" style={{ color: C.textHi }}>{value}</span>
+                  <span className="text-[11px]" style={{ color: C.muted }}>{tr(label)}</span>
+                  <span className="text-[11px] font-semibold tabular-nums" style={{ color: C.textHi }}>{tr(value)}</span>
                 </div>
-              ))}
+              )))}
             </div>
           </Card>
           <div className="print-hide xl:mt-auto">
@@ -750,16 +813,16 @@ export const RoomsTab: React.FC<RoomsTabProps> = memo(({
               heat={calendarHeat}
               accent={C.accent}
             />
-            {calendarSelectionActive && (
+            {tr(calendarSelectionActive && (
               <button
                 type="button"
                 onClick={() => setCalendarSelectionActive(false)}
                 className="mt-2 w-full rounded-lg px-3 py-2 text-[10px] font-semibold transition-colors hover:bg-white/[0.04] focus:outline-none focus-visible:ring-2"
                 style={{ color: C.accent, background: 'var(--stats-surface-2)', border: `1px solid ${C.border}` }}
               >
-                Zobrazit celé období ({periodLabel})
+                {tr("Zobrazit celé období (")}{tr(periodLabel)})
               </button>
-            )}
+            ))}
           </div>
         </aside>
       </div>
@@ -767,14 +830,14 @@ export const RoomsTab: React.FC<RoomsTabProps> = memo(({
       <Card className={ROOM_CARD_CLASS}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h3 className="stats-card-title text-[15px] font-semibold tracking-tight" style={{ color: C.textHi }}>Operační sály</h3>
-            <p className="mt-0.5 text-[10px]" style={{ color: C.muted }}>Kliknutím na kartu zobrazíte podrobné statistiky</p>
+            <h3 className="stats-card-title text-[15px] font-semibold tracking-tight" style={{ color: C.textHi }}>{tr("Operační sály")}</h3>
+            <p className="mt-0.5 text-[10px]" style={{ color: C.muted }}>{tr("Kliknutím na kartu zobrazíte podrobné statistiky")}</p>
           </div>
           <div className="flex items-center gap-1 rounded-lg p-0.5" style={{ background: C.ghost, border: `1px solid ${C.border}` }}>
-            <button type="button" onClick={() => setViewMode('grid')} aria-label="Zobrazit sály v mřížce" className={`rounded-md p-1.5 transition-colors ${viewMode === 'grid' ? 'bg-white/10' : ''}`}>
+            <button type="button" onClick={() => setViewMode('grid')} aria-label={tr("Zobrazit sály v mřížce")} className={`rounded-md p-1.5 transition-colors ${viewMode === 'grid' ? 'bg-white/10' : ''}`}>
               <LayoutGrid size={14} style={{ color: viewMode === 'grid' ? C.accent : C.muted }} />
             </button>
-            <button type="button" onClick={() => setViewMode('list')} aria-label="Zobrazit sály jako seznam" className={`rounded-md p-1.5 transition-colors ${viewMode === 'list' ? 'bg-white/10' : ''}`}>
+            <button type="button" onClick={() => setViewMode('list')} aria-label={tr("Zobrazit sály jako seznam")} className={`rounded-md p-1.5 transition-colors ${viewMode === 'list' ? 'bg-white/10' : ''}`}>
               <List size={14} style={{ color: viewMode === 'list' ? C.accent : C.muted }} />
             </button>
           </div>
@@ -788,7 +851,7 @@ export const RoomsTab: React.FC<RoomsTabProps> = memo(({
           }`
           }
         >
-          {sortedRooms.map(data => (
+          {tr(sortedRooms.map(data => (
             <RoomCard
               key={data.room.id}
               room={data.room}
@@ -798,26 +861,26 @@ export const RoomsTab: React.FC<RoomsTabProps> = memo(({
               avgOpTime={data.avgOpTime}
               onClick={() => openRoom(data.room)}
             />
-          ))}
+          )))}
         </div>
       </Card>
 
       {/* ── Performance comparison table ── */}
       <Card noPadding className={`overflow-hidden ${ROOM_CARD_CLASS}`}>
         <div className="p-4 pb-3" style={{ borderBottom: `1px solid ${C.ghost}` }}>
-          <h3 className="stats-card-title text-[15px] font-semibold tracking-tight" style={{ color: C.textHi }}>Srovnávací tabulka výkonnosti</h3>
-          <p className="mt-0.5 text-[10px]" style={{ color: C.muted }}>Souhrnné porovnání využití, výkonů, času a sazeb</p>
+          <h3 className="stats-card-title text-[15px] font-semibold tracking-tight" style={{ color: C.textHi }}>{tr("Srovnávací tabulka výkonnosti")}</h3>
+          <p className="mt-0.5 text-[10px]" style={{ color: C.muted }}>{tr("Souhrnné porovnání využití, výkonů, času a sazeb")}</p>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-[12px]">
             <thead>
               <tr style={{ background: C.surface }}>
-                <th className="text-left px-4 py-3 text-[11px] font-bold uppercase tracking-wider" style={{ color: C.muted }}>Sál</th>
-                <th className="text-right px-4 py-3 text-[11px] font-bold uppercase tracking-wider" style={{ color: C.muted }}>Využití</th>
-                <th className="text-right px-4 py-3 text-[11px] font-bold uppercase tracking-wider" style={{ color: C.muted }}>Výkony</th>
-                <th className="text-right px-4 py-3 text-[11px] font-bold uppercase tracking-wider" style={{ color: C.muted }}>Prům. čas</th>
-                <th className="text-right px-4 py-3 text-[11px] font-bold uppercase tracking-wider" style={{ color: C.muted }}>Status</th>
-                <th className="text-right px-4 py-3 text-[11px] font-bold uppercase tracking-wider" style={{ color: C.muted }}>Sazba</th>
+                <th className="text-left px-4 py-3 text-[11px] font-bold uppercase tracking-wider" style={{ color: C.muted }}>{tr("Sál")}</th>
+                <th className="text-right px-4 py-3 text-[11px] font-bold uppercase tracking-wider" style={{ color: C.muted }}>{tr("Využití")}</th>
+                <th className="text-right px-4 py-3 text-[11px] font-bold uppercase tracking-wider" style={{ color: C.muted }}>{tr("Výkony")}</th>
+                <th className="text-right px-4 py-3 text-[11px] font-bold uppercase tracking-wider" style={{ color: C.muted }}>{tr("Prům. čas")}</th>
+                <th className="text-right px-4 py-3 text-[11px] font-bold uppercase tracking-wider" style={{ color: C.muted }}>{tr("Status")}</th>
+                <th className="text-right px-4 py-3 text-[11px] font-bold uppercase tracking-wider" style={{ color: C.muted }}>{tr("Sazba")}</th>
               </tr>
             </thead>
             <tbody>
@@ -825,14 +888,7 @@ export const RoomsTab: React.FC<RoomsTabProps> = memo(({
                 const utilColor = data.utilization >= 80 ? C.green
                   : data.utilization >= 50 ? C.yellow
                   : data.utilization > 0 ? C.orange : C.muted;
-                const statusMap: Record<string, { l: string; c: string }> = {
-                  'volny': { l: 'Volný', c: C.green },
-                  'obsazeny': { l: 'Obsazený', c: C.orange },
-                  'uklid': { l: 'Úklid', c: C.accent },
-                  'udrzba': { l: 'Údržba', c: C.faint },
-                  'priprava': { l: 'Příprava', c: C.yellow },
-                };
-                const st = statusMap[data.room.status ?? 'volny'] ?? { l: data.room.status ?? '-', c: C.muted };
+                const st = roomCurrentState(data.room);
 
                 return (
                   <tr
@@ -844,23 +900,23 @@ export const RoomsTab: React.FC<RoomsTabProps> = memo(({
                     <td className="px-4 py-3 font-bold" style={{ color: C.textHi }}>{data.room.name}</td>
                     <td className="px-4 py-3 text-right">
                       <span className="font-semibold tabular-nums" style={{ color: utilColor }}>
-                        {data.hasCapacity ? formatPercent(data.utilization, 0) : '—'}
+                        {tr(data.hasCapacity ? formatPercent(data.utilization, 0) : '—')}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right tabular-nums font-semibold" style={{ color: C.text }}>{data.operations}</td>
-                    <td className="px-4 py-3 text-right" style={{ color: C.muted }}>{data.avgOpTime === null ? '—' : formatMinutes(data.avgOpTime)}</td>
+                    <td className="px-4 py-3 text-right tabular-nums font-semibold" style={{ color: C.text }}>{tr(data.operations)}</td>
+                    <td className="px-4 py-3 text-right" style={{ color: C.muted }}>{tr(data.avgOpTime === null ? '—' : formatMinutes(data.avgOpTime))}</td>
                     <td className="px-4 py-3 text-right">
                       <span
                         className="inline-block px-1.5 py-0.5 rounded-full text-[10px] font-bold"
-                        style={{ background: `${st.c}18`, color: st.c }}
+                        style={{ background: `${st.color}18`, color: st.color }}
                       >
-                        {st.l}
+                        {tr(st.label)}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums font-semibold" style={{ color: C.muted }}>
-                      {data.room.hourlyOperatingCost
+                      {tr(data.room.hourlyOperatingCost
                         ? `${formatNumber(data.room.hourlyOperatingCost, 0)} Kč`
-                        : '—'}
+                        : '—')}
                     </td>
                   </tr>
                 );

@@ -1,3 +1,8 @@
+import { getAppLanguage } from '../../lib/i18n/language';
+
+// i18n-presentation-enabled
+import { tr } from '../../lib/i18n/translate';
+import { useAppLanguage } from '../../contexts/LanguageContext';
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Fingerprint } from 'lucide-react';
@@ -34,6 +39,7 @@ const median = (arr: number[]) => {
 };
 
 const PhaseFingerprint: React.FC<Props> = ({ isOpen, onClose, rows }) => {
+  useAppLanguage();
   const [selected, setSelected] = useState<string[]>([]);
 
   useEffect(() => {
@@ -66,7 +72,7 @@ const PhaseFingerprint: React.FC<Props> = ({ isOpen, onClose, rows }) => {
 
     const ranked = [...withData].sort((a, b) => b.utilizationPct - a.utilizationPct);
     return { axes, axisNames, perAxis, rooms: ranked, roomValues };
-  }, [rows]);
+  }, [rows, getAppLanguage()]);
 
   // výchozí výběr: top 3 sály
   useEffect(() => {
@@ -91,12 +97,12 @@ const PhaseFingerprint: React.FC<Props> = ({ isOpen, onClose, rows }) => {
 
   return (
     <AnimatePresence>
-      {isOpen && (
+      {tr(isOpen && (
         <motion.div
           key="fp-backdrop"
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
           className="timeline-popup-overlay fixed inset-0 z-50 flex items-center justify-center p-4"
-          onClick={onClose} role="dialog" aria-modal="true" aria-label="Fázový otisk sálů"
+          onClick={onClose} role="dialog" aria-modal="true" aria-label={tr("Fázový otisk sálů")}
         >
           <motion.div
             key="fp-panel"
@@ -121,20 +127,20 @@ const PhaseFingerprint: React.FC<Props> = ({ isOpen, onClose, rows }) => {
                   <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: `${C.accent}18`, border: `1px solid ${C.accent}40` }}>
                     <Fingerprint className="w-4 h-4" style={{ color: C.accent }} />
                   </div>
-                  <h2 className="text-2xl font-bold text-white">Fázový otisk sálů</h2>
+                  <h2 className="text-2xl font-bold text-white">{tr("Fázový otisk sálů")}</h2>
                 </div>
-                <p className="text-white/45 text-sm mt-1.5 uppercase tracking-[0.2em]">Časový profil fází vs. medián traktu</p>
+                <p className="text-white/45 text-sm mt-1.5 uppercase tracking-[0.2em]">{tr("Časový profil fází vs. medián traktu")}</p>
               </div>
-              <button onClick={onClose} aria-label="Zavřít" className="timeline-popup-close w-9 h-9 flex items-center justify-center transition-colors">
+              <button onClick={onClose} aria-label={tr("Zavřít")} className="timeline-popup-close w-9 h-9 flex items-center justify-center transition-colors">
                 <X className="w-4 h-4 text-white/60" />
               </button>
             </div>
 
             <div className="relative z-10 px-6 pb-6 overflow-y-auto" style={{ maxHeight: 'calc(92vh - 96px)' }}>
-              {N === 0 ? (
+              {tr(N === 0 ? (
                 <div className="text-center py-12">
                   <Fingerprint className="w-10 h-10 mx-auto mb-3" style={{ color: C.slate }} />
-                  <p className="text-sm text-white/50">Zatím nejsou k dispozici žádná fázová data dne.</p>
+                  <p className="text-sm text-white/50">{tr("Zatím nejsou k dispozici žádná fázová data dne.")}</p>
                 </div>
               ) : (
                 <div className="flex flex-col lg:flex-row gap-4 items-center">
@@ -142,15 +148,15 @@ const PhaseFingerprint: React.FC<Props> = ({ isOpen, onClose, rows }) => {
                   <div className="timeline-popup-chart flex-shrink-0 p-4">
                     <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="w-full max-w-[460px]" style={{ aspectRatio: '1' }}>
                       {/* mřížkové prstence */}
-                      {[0.25, 0.5, 0.75, 1].map((r, gi) => (
+                      {tr([0.25, 0.5, 0.75, 1].map((r, gi) => (
                         <polygon
                           key={gi}
                           points={model.axes.map((_, i) => { const p = pt(i, r); return `${p.x},${p.y}`; }).join(' ')}
                           fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="1"
                         />
-                      ))}
+                      )))}
                       {/* paprsky + popisky */}
-                      {model.axes.map((ax, i) => {
+                      {tr(model.axes.map((ax, i) => {
                         const edge = pt(i, 1);
                         const lbl = pt(i, 1.16);
                         const anchor = Math.abs(lbl.x - CX) < 12 ? 'middle' : lbl.x > CX ? 'start' : 'end';
@@ -158,39 +164,39 @@ const PhaseFingerprint: React.FC<Props> = ({ isOpen, onClose, rows }) => {
                           <g key={i}>
                             <line x1={CX} y1={CY} x2={edge.x} y2={edge.y} stroke="rgba(255,255,255,0.07)" strokeWidth="1" />
                             <text x={lbl.x} y={lbl.y} textAnchor={anchor as 'start' | 'middle' | 'end'} dominantBaseline="middle" fontSize="9.5" fill="rgba(255,255,255,0.6)" fontWeight="600">
-                              {ax.name.length > 14 ? `${ax.name.slice(0, 13)}…` : ax.name}
+                              {tr(ax.name.length > 14 ? `${ax.name.slice(0, 13)}…` : ax.name)}
                             </text>
                           </g>
                         );
-                      })}
+                      }))}
 
                       {/* medián — šedá přerušovaná osnova */}
                       <polygon points={medianPoly} fill="rgba(148,163,184,0.10)" stroke="rgba(148,163,184,0.55)" strokeWidth="1.5" strokeDasharray="4 4" />
 
                       {/* polygony vybraných sálů */}
-                      {model.rooms.filter((r) => selected.includes(r.id)).map((r) => {
+                      {tr(model.rooms.filter((r) => selected.includes(r.id)).map((r) => {
                         const col = colorForRoom(r.id);
                         const poly = polygon(model.roomValues(r));
                         return (
                           <motion.g key={r.id} initial={{ opacity: 0, scale: 0 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0 }} transition={{ type: 'spring', stiffness: 200, damping: 22 }} style={{ transformOrigin: `${CX}px ${CY}px` }}>
                             <polygon points={poly} fill={`${col}1f`} stroke={col} strokeWidth="2" style={{ filter: `drop-shadow(0 0 5px ${col}70)` }} />
-                            {model.axisNames.map((_, i) => {
+                            {tr(model.axisNames.map((_, i) => {
                               const v = model.roomValues(r)[i];
                               const ratio = Math.max(0.02, Math.min(1, v / model.perAxis[i].max));
                               const p = pt(i, ratio);
                               return <circle key={i} cx={p.x} cy={p.y} r="3" fill={col} style={{ filter: `drop-shadow(0 0 3px ${col})` }} />;
-                            })}
+                            }))}
                           </motion.g>
                         );
-                      })}
+                      }))}
                     </svg>
                   </div>
 
                   {/* Postranní panel: výběr sálů + legenda */}
                   <div className="timeline-popup-card flex-1 w-full min-w-0 p-4">
-                    <p className="text-[11px] uppercase tracking-[0.2em] font-semibold text-white/45 mb-2">Sály (klikni pro zobrazení)</p>
+                    <p className="text-[11px] uppercase tracking-[0.2em] font-semibold text-white/45 mb-2">{tr("Sály (klikni pro zobrazení)")}</p>
                     <div className="flex flex-col gap-1.5 mb-4">
-                      {model.rooms.map((r) => {
+                      {tr(model.rooms.map((r) => {
                         const on = selected.includes(r.id);
                         const col = colorForRoom(r.id);
                         const totalMin = model.roomValues(r).reduce((s, v) => s + v, 0);
@@ -203,25 +209,23 @@ const PhaseFingerprint: React.FC<Props> = ({ isOpen, onClose, rows }) => {
                           >
                             <span className="w-3 h-3 rounded-sm flex-shrink-0" style={{ background: on ? col : 'transparent', border: `1.5px solid ${on ? col : 'rgba(255,255,255,0.3)'}`, boxShadow: on ? `0 0 6px ${col}80` : 'none' }} />
                             <span className="text-sm font-semibold flex-1 truncate" style={{ color: on ? '#fff' : 'rgba(255,255,255,0.6)' }}>{r.name}</span>
-                            <span className="text-[11px] font-mono tabular-nums text-white/40 flex-shrink-0">{Math.floor(totalMin / 60)}h {String(totalMin % 60).padStart(2, '0')}m</span>
+                            <span className="text-[11px] font-mono tabular-nums text-white/40 flex-shrink-0">{tr(Math.floor(totalMin / 60))}{tr("h ")}{tr(String(totalMin % 60).padStart(2, '0'))}{tr("m")}</span>
                           </button>
                         );
-                      })}
+                      }))}
                     </div>
                     <div className="flex items-center gap-2 text-[11px] text-white/45">
                       <span className="w-4 h-0 border-t-2 border-dashed flex-shrink-0" style={{ borderColor: 'rgba(148,163,184,0.55)' }} />
-                      Medián traktu (referenční profil)
-                    </div>
+                      {tr("Medián traktu (referenční profil)")}</div>
                     <p className="text-[11px] text-white/35 mt-3 leading-relaxed">
-                      Špička polygonu za osnovou mediánu = sál v dané fázi tráví víc času než zbytek traktu — kandidát na optimalizaci.
-                    </p>
+                      {tr("Špička polygonu za osnovou mediánu = sál v dané fázi tráví víc času než zbytek traktu — kandidát na optimalizaci.")}</p>
                   </div>
                 </div>
-              )}
+              ))}
             </div>
           </motion.div>
         </motion.div>
-      )}
+      ))}
     </AnimatePresence>
   );
 };

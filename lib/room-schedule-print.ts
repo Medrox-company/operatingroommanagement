@@ -1,3 +1,5 @@
+import { localizePrintHtml } from './i18n/html';
+import { getAppLocale } from './i18n/language';
 import { OPERATINGROOM_REPORT_LOGO } from './statistics-print';
 import { getCzechPublicHoliday } from './czech-public-holidays';
 import type { RoomScheduleDayPart } from './room-specialty';
@@ -40,10 +42,10 @@ export const ROOM_SCHEDULE_PRINT_SYSTEM_CODES = { CLOSED: 'UZAV', SERVICE: 'SERV
 const WEEKDAYS = ['PO', 'ÚT', 'ST', 'ČT', 'PÁ', 'SO', 'NE'];
 const PARTS: RoomScheduleDayPart[] = ['AM', 'PM'];
 const PART_LABEL: Record<RoomScheduleDayPart, string> = { AM: 'DOP', PM: 'ODP' };
-const DATE_FORMATTER = new Intl.DateTimeFormat('cs-CZ', { day: 'numeric', month: 'long', year: 'numeric' });
-const MONTH_FORMATTER = new Intl.DateTimeFormat('cs-CZ', { month: 'long', year: 'numeric' });
-const MONTH_NAME_FORMATTER = new Intl.DateTimeFormat('cs-CZ', { month: 'long' });
-const GENERATED_FORMATTER = new Intl.DateTimeFormat('cs-CZ', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const DATE_FORMATTER = { format: (date: Date) => new Intl.DateTimeFormat(getAppLocale(), { day: 'numeric', month: 'long', year: 'numeric' }).format(date) };
+const MONTH_FORMATTER = { format: (date: Date) => new Intl.DateTimeFormat(getAppLocale(), { month: 'long', year: 'numeric' }).format(date) };
+const MONTH_NAME_FORMATTER = { format: (date: Date) => new Intl.DateTimeFormat(getAppLocale(), { month: 'long' }).format(date) };
+const GENERATED_FORMATTER = { format: (date: Date) => new Intl.DateTimeFormat(getAppLocale(), { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(date) };
 const FALLBACK_COLOR = '#94A3B8';
 
 interface PrintDay {
@@ -243,7 +245,7 @@ export function buildRoomSchedulePrintHtml(source: RoomSchedulePrintSource): str
   ].filter(Boolean).join('');
   const legend = `<section class="legend" aria-label="Legenda"><h2>Legenda</h2>${used.length ? '' : '<p class="legend-empty">V tištěném období není přiřazen žádný blok.</p>'}<ul>${legendItems}</ul><p>DOP = dopoledne, ODP = odpoledne, CELÝ DEN = stejné přiřazení dopoledne i odpoledne. Číslo u oboru je počet půldenních bloků v tištěném období.</p></section>`;
 
-  return `<!doctype html>
+  return localizePrintHtml(`<!doctype html>
 <html lang="cs">
 <head>
 <meta charset="utf-8">
@@ -344,5 +346,5 @@ export function buildRoomSchedulePrintHtml(source: RoomSchedulePrintSource): str
   ${legend}
 </main>
 </body>
-</html>`;
+</html>`);
 }

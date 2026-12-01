@@ -1,3 +1,4 @@
+import { localizePrintHtml } from './i18n/html';
 /**
  * Tisk z izolovaného plánovače (Rozpis operativy).
  *
@@ -43,7 +44,7 @@ export function sanitizeOperativityPrintDocument(html: string, parser: DOMParser
   csp.setAttribute('content', OPERATIVITY_PRINT_CSP);
   // Politika musí v hlavičce předcházet stylům i obsahu.
   head.prepend(charset, csp);
-  return `<!doctype html>\n${doc.documentElement.outerHTML}`;
+  return localizePrintHtml(`<!doctype html>\n${doc.documentElement.outerHTML}`);
 }
 
 /**

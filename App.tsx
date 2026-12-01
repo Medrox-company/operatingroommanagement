@@ -1,22 +1,30 @@
 'use client';
+// i18n-presentation-enabled
+import { tr } from './lib/i18n/translate';
+import { useAppLanguage } from './contexts/LanguageContext';
+import { syncAppThemeAcrossTabs } from './lib/app-theme';
+
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import { SWRConfig } from 'swr';
 import Sidebar from './components/Sidebar';
+import { LanguageProvider } from './contexts/LanguageContext';
 import RoomNoticeComposer from './components/RoomNoticeComposer';
 import MobileNav from './components/MobileNav';
 import PlaceholderView from './components/PlaceholderView';
 import './components/mobile/mobile-auth-loading.css';
 import './components/mobile/mobile-alerts-orbit.css';
+import './components/mobile/mobile-module-headings.css';
+import './components/mobile/mobile-app-background.css';
 
 // ── Lazy-load těžkých modulů (nejsou výchozí pohled) → menší úvodní bundle,
 //    rychlejší a stabilnější start. Načtou se až při přepnutí na daný modul. ──
-const ModuleLoader = () => (
+const ModuleLoader = () => { useAppLanguage(); return (
   <div className="w-full h-full flex items-center justify-center py-32">
-    <div className="w-7 h-7 border-2 border-white/20 border-t-white/70 rounded-full animate-spin" />
+    <div className="app-module-loading-spinner w-7 h-7 border-2 rounded-full animate-spin" />
   </div>
-);
+); };
 const RoomDetail = dynamic(() => import('./components/RoomDetail'), { ssr: false, loading: ModuleLoader });
 const DashboardModule = dynamic(() => import('./components/DashboardModule'), { ssr: false, loading: ModuleLoader });
 const TimelineModule = dynamic(() => import('./components/TimelineModule'), { ssr: false, loading: ModuleLoader });
@@ -26,6 +34,8 @@ const StaffOverviewModule = dynamic(() => import('./components/StaffOverviewModu
 const SettingsPage = dynamic(() => import('./components/SettingsPage'), { ssr: false, loading: ModuleLoader });
 const FlowMonitorModule = dynamic(() => import('./components/FlowMonitorModule'), { ssr: false, loading: ModuleLoader });
 import DeviceRegistration from './components/DeviceRegistration';
+import IosPushSession from './components/IosPushSession';
+const PushNotificationSettings = dynamic(() => import('./components/PushNotificationSettings'), { ssr: false, loading: ModuleLoader });
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AppToaster, toast } from './components/ui/toast';
 import { ConfirmProvider } from './components/ui/ConfirmDialog';
@@ -63,6 +73,7 @@ const SWR_OPTIONS = {
 };
 
 const AppContent: React.FC = () => {
+  useAppLanguage();
   const {
     isAuthenticated,
     isLoading: authLoading,
@@ -83,6 +94,7 @@ const AppContent: React.FC = () => {
   acuteScopeRef.current = { hospitalId: activeHospitalId, userId: user?.id };
   const [currentView, setCurrentView] = useState('dashboard');
   const [settingsResetTrigger, setSettingsResetTrigger] = useState(0);
+  const [planningRequest, setPlanningRequest] = useState(0);
   const [noticeComposerOpen, setNoticeComposerOpen] = useState(false);
   const [noticeDefaultRoomId, setNoticeDefaultRoomId] = useState<string | undefined>();
   const hasAnyModuleAccess = useMemo(
@@ -190,34 +202,8 @@ const AppContent: React.FC = () => {
     if (selectedRoomId) void ensureRoomDetails(selectedRoomId);
   }, [ensureRoomDetails, selectedRoomId]);
 
-  // Prefetch nejčastěji používaných modulů na pozadí (až je prohlížeč v klidu),
-  // aby přepnutí bylo okamžité bez spinneru. Lazy-loading šetří úvodní bundle,
-  // tohle eliminuje prodlevu při prvním přepnutí.
-  useEffect(() => {
-    if (!isAuthenticated) return;
-    const w = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    const connection = (navigator as Navigator & {
-      connection?: { effectiveType?: string; saveData?: boolean };
-    }).connection;
-    const slowConnection = connection?.saveData || connection?.effectiveType === 'slow-2g' || connection?.effectiveType === '2g';
-    if (slowConnection) return;
-
-    const run = () => {
-      void import('./components/TimelineModule');
-    };
-    // Timeline je nejčastější těžký modul. Začni ji načítat krátce po
-    // přihlášení, aby první otevření nečekalo na stažení a parsování chunku.
-    const id = w.requestIdleCallback
-      ? w.requestIdleCallback(run, { timeout: 1_500 })
-      : window.setTimeout(run, 250);
-    return () => {
-      if (w.cancelIdleCallback && w.requestIdleCallback) w.cancelIdleCallback(id);
-      else clearTimeout(id);
-    };
-  }, [isAuthenticated]);
+  // Heavy modules stay on demand. A forced idle timeout competed with the
+  // initial dashboard render and triggered development compilation at login.
 
   // Memoize selectedRoom — bez useMemo se find() spouští každý render a `selectedRoom`
   // má pokaždé jinou referenci, což spou��tí re-render RoomDetailu i když data sálu jsou
@@ -243,12 +229,13 @@ const AppContent: React.FC = () => {
   // nemá nic přiděleno, zobrazí se jednoznačný stav bez přístupu místo toho,
   // aby se dashboard otevřel napevno navzdory konfiguraci superadmina.
   useEffect(() => {
+    if (!isAuthenticated || authLoading || hospitalLoading || permissionsLoading) return;
     if (currentView !== defaultView && !isModuleEnabled(currentView)) {
       setSelectedRoomId(null);
       setSelectedAcuteRoom(null);
       setCurrentView(defaultView);
     }
-  }, [currentView, defaultView, isModuleEnabled]);
+  }, [currentView, defaultView, isModuleEnabled, isAuthenticated, authLoading, hospitalLoading, permissionsLoading]);
 
   const roomsRef = useRef<OperatingRoom[]>(rooms);
   roomsRef.current = rooms;
@@ -528,6 +515,7 @@ const AppContent: React.FC = () => {
   // každý render a bustují memo na navigačních komponentách.
   const handleNavigate = useCallback((view: string) => {
     if (!isModuleEnabled(view)) return;
+    setPlanningRequest(0);
     setCurrentView(prevView => {
       if (prevView === 'settings' && view === 'settings') {
         setSettingsResetTrigger(t => t + 1);
@@ -583,8 +571,8 @@ const AppContent: React.FC = () => {
     if (index === 1 && currentRoom?.currentStepIndex === 0 && acuteRoomEnabled) {
       if (!activeHospitalId || !user || !acuteRoomContext || acuteCycles.loading || acuteCycles.error
         || acuteRoomContext.cycleLink || !Number.isSafeInteger(currentRoom.stateRevision)) {
-        toast.error(acuteRoomContext?.cycleLink ? 'Tento akutní požadavek již má přiřazený cyklus. Vyberte další požadavek.'
-          : 'Akutní požadavek a aktuální stav sálu ještě nejsou ověřeny. Obnovte detail.');
+        toast.error(tr(acuteRoomContext?.cycleLink ? 'Tento akutní požadavek již má přiřazený cyklus. Vyberte další požadavek.'
+          : 'Akutní požadavek a aktuální stav sálu ještě nejsou ověřeny. Obnovte detail.'));
         return false;
       }
       if (acuteStartInFlightRef.current) return false;
@@ -603,7 +591,7 @@ const AppContent: React.FC = () => {
         return true;
       } catch (error) {
         if (acuteScopeRef.current.hospitalId === hospitalAtStart && acuteScopeRef.current.userId === userAtStart) {
-          toast.error(error instanceof Error ? error.message : 'Akutní cyklus se nepodařilo zahájit.');
+          toast.error(tr(error instanceof Error ? error.message : 'Akutní cyklus se nepodařilo zahájit.'));
           void refreshRooms();
           void acuteCycles.refresh();
         }
@@ -655,7 +643,8 @@ const AppContent: React.FC = () => {
   // navigace jiné role. To je důležité zejména pro superadministrátora, jehož
   // oprávnění se po refreshi potvrzují asynchronně v nativním klientovi.
   const appAccessLoading = authLoading
-    || (isAuthenticated && !isSuperAdmin && permissionsLoading);
+    || (isAuthenticated && (!isSuperAdmin && permissionsLoading || hospitalLoading))
+    || (isAuthenticated && currentView === 'no-access' && defaultView !== 'no-access');
 
   if (appAccessLoading) {
     return (
@@ -663,14 +652,13 @@ const AppContent: React.FC = () => {
         className="mobile-auth-loading relative flex h-screen w-full items-center justify-center overflow-hidden bg-[#050a21] text-white"
         role="status"
         aria-live="polite"
-        aria-label="Ověřuji přihlášení"
+        aria-label={tr("Ověřuji přihlášení")}
       >
         <div className="app-module-background absolute inset-0" />
         <div className="mobile-auth-loading-panel relative z-10 flex flex-col items-center gap-4">
           <div aria-hidden="true" className="mobile-auth-loading-spinner h-8 w-8 animate-spin rounded-full border-2 border-white/15 border-t-white/75" />
           <p className="text-[10px] font-semibold uppercase tracking-[0.32em] text-white/45">
-            Ověřuji přihlášení
-          </p>
+            {tr("Ověřuji přihlášení")}</p>
         </div>
       </div>
     );
@@ -683,10 +671,14 @@ const AppContent: React.FC = () => {
 
   return (
     <ErrorBoundary>
-    <div className="flex h-dvh md:h-screen w-full font-sans overflow-hidden bg-black text-white">
-      {!hospitalLoading && activeHospitalId && <DeviceRegistration key={activeHospitalId} />}
+    <div className="app-mobile-shell flex h-dvh md:h-screen w-full font-sans overflow-hidden bg-black text-white" data-app-view={currentView}>
+      {tr(!hospitalLoading && activeHospitalId && <DeviceRegistration key={activeHospitalId} />)}
+      {tr(!hospitalLoading && !permissionsLoading && activeHospitalId && user && hasModuleAccess('alerts') && <IosPushSession key={`${user.id}:${activeHospitalId}`} userId={user.id} hospitalId={activeHospitalId} onOpenRoom={roomId => {
+        if (!hasModuleAccess('dashboard') || !rooms.some(room => room.id === roomId)) return;
+        setSelectedRoomId(roomId); setCurrentView('dashboard');
+      }} />)}
       {/* Statická CSS pozadí — bez fotografií, vzdálených zdrojů a runtime konfigurace. */}
-      <div className="fixed inset-0 z-0 overflow-hidden pointer-events-none">
+      <div className="app-navigation-backdrop fixed inset-0 z-0 overflow-hidden pointer-events-none">
         <div
           className={`${currentView === 'dashboard' && selectedRoom ? 'app-room-detail-background' : currentView === 'timeline' ? 'app-timeline-background' : 'app-module-background'} absolute inset-0`}
         />
@@ -696,26 +688,27 @@ const AppContent: React.FC = () => {
 <Sidebar
             currentView={currentView}
             onNavigate={handleNavigate}
+            onOpenPlanning={() => { if (!isSuperAdmin || !hasModuleAccess('settings')) return; setPlanningRequest(value => value + 1); setCurrentView('settings'); setSelectedRoomId(null); setSelectedAcuteRoom(null); }}
             onSendMessage={() => { setNoticeDefaultRoomId(undefined); setNoticeComposerOpen(true); }}
           />
       <MobileNav currentView={currentView} onNavigate={handleNavigate}
         roomDetail={Boolean(selectedRoom && (currentView === 'dashboard' || (currentView === 'timeline' && acuteRoomEnabled)))} />
 
       {/* Admin → odeslání informační zprávy na konkrétní sál */}
-      {noticeComposerOpen && isAdmin && hasModuleAccess('alerts') && (
+      {tr(noticeComposerOpen && isAdmin && hasModuleAccess('alerts') && (
         <RoomNoticeComposer
           rooms={rooms}
           targetRoomId={noticeDefaultRoomId}
           onClose={() => setNoticeComposerOpen(false)}
           onSend={handleSendRoomNotice}
         />
-      )}
+      ))}
 
       <div className="flex-1 flex flex-col relative z-20 w-full overflow-hidden">
         {/* Horní lišta se nezobrazuje – všechny moduly mají plnou stránku jako dashboard */}
         {/* <TopBar /> */}
 
-        <main className={`flex-1 overflow-hidden relative ${currentView === 'dashboard' || acuteRoomEnabled ? 'pb-0' : 'pb-20'} md:pb-0 ${currentView === 'timeline' ? 'mobile-plan-host' : ''}`}>
+        <main key={currentView} className={`flex-1 overflow-hidden relative isolate pb-0 ${currentView === 'timeline' ? 'mobile-plan-host' : ''}`}>
           {/* Granulární error-boundary kolem obsahu modulů — pád jednoho modulu
               neshodí celou aplikaci (sidebar/navigace zůstanou). Klíč podle
               currentView zajistí reset po přepnutí na jiný modul. */}
@@ -724,14 +717,14 @@ const AppContent: React.FC = () => {
             fallback={
               <div className="w-full h-full flex flex-col items-center justify-center gap-3 text-center px-6">
                 <AlertTriangle className="w-8 h-8 text-amber-400" />
-                <p className="text-white/70 font-medium">Tento modul se nepodařilo zobrazit.</p>
-                <p className="text-sm text-white/40">Zkuste přepnout na jiný modul nebo obnovit stránku.</p>
+                <p className="text-white/70 font-medium">{tr("Tento modul se nepodařilo zobrazit.")}</p>
+                <p className="text-sm text-white/40">{tr("Zkuste přepnout na jiný modul nebo obnovit stránku.")}</p>
               </div>
             }
           >
 
             {/* Dashboard — room detail */}
-            {selectedRoom && (currentView === 'dashboard' || (currentView === 'timeline' && acuteRoomEnabled)) && (
+            {tr(selectedRoom && (currentView === 'dashboard' || (currentView === 'timeline' && acuteRoomEnabled)) && (
               <div className="absolute inset-0 z-50">
                 <RoomDetail
                   key={selectedRoom.id}
@@ -754,10 +747,10 @@ const AppContent: React.FC = () => {
                   onClearNotice={() => handleClearRoomNotice(selectedRoom.id)}
                 />
               </div>
-            )}
+            ))}
 
             {/* Dashboard — room grid */}
-            {currentView === 'dashboard' && !selectedRoom && (
+            {tr(currentView === 'dashboard' && !selectedRoom && (
               <DashboardModule
                 rooms={rooms}
                 roomsLoaded={roomsLoaded}
@@ -772,29 +765,28 @@ const AppContent: React.FC = () => {
                 } : undefined}
                 onNavigate={handleNavigate}
               />
-            )}
+            ))}
 
             {/* Tok pacienta — živý monitorovací modul */}
-            {currentView === 'flow' && (
+            {tr(currentView === 'flow' && (
               <div className="app-module-shell app-module-fill w-full h-full overflow-hidden p-0">
                 <FlowMonitorModule rooms={rooms} />
               </div>
-            )}
+            ))}
 
             {/* Timeline */}
             {/* Pozn.: BEZ `pb-mobile-nav` — třída je definovaná mimo Tailwind vrstvy,
                 takže přebíjela i spodní odsazení na desktopu a modul nedosahoval na
                 spodní okraj obrazovky. Na desktopu ho určuje `app-module-fill`.
-                Mobilní odsazení řeší `pb-20` na <main> + interní spodní padding
-                v MobileTimelineView. */}
-            {currentView === 'timeline' && (
+                Mobilní odsazení řeší interní spodní padding v MobileTimelineView. */}
+            {tr(currentView === 'timeline' && (
               <div className="app-module-shell app-module-fill w-full h-full overflow-hidden p-0" inert={acuteRoomEnabled} aria-hidden={acuteRoomEnabled || undefined}>
-                <TimelineModule rooms={rooms} onRefresh={refreshRooms} onOpenAcuteRequests={() => handleNavigate('acute-requests')}
+                <TimelineModule rooms={rooms} onNavigate={handleNavigate} onRefresh={refreshRooms} onOpenAcuteRequests={() => handleNavigate('acute-requests')}
                   onOpenAcuteRoom={hasModuleAccess('dashboard') ? handleOpenAcuteRoom : undefined} />
               </div>
-            )}
+            ))}
 
-            {currentView === 'acute-requests' && (
+            {tr(currentView === 'acute-requests' && (
               <div className="acute-mobile-shell w-full h-full overflow-y-auto hide-scrollbar">
                 <div className="mobile-module-container app-module-shell w-full px-4 sm:px-6 md:pl-32 md:pr-10 py-6 md:py-10 pb-mobile-nav md:pb-10 mobile-safe-top">
                   <div className="app-module-content">
@@ -802,10 +794,10 @@ const AppContent: React.FC = () => {
                   </div>
                 </div>
               </div>
-            )}
+            ))}
 
             {/* Statistics */}
-            {currentView === 'statistics' && (
+            {tr(currentView === 'statistics' && (
               <div className="mobile-secondary-host w-full h-full overflow-y-auto hide-scrollbar">
                 <div className="mobile-module-container app-module-shell w-full px-4 sm:px-6 md:pl-32 md:pr-10 py-6 md:py-10 pb-mobile-nav md:pb-10 mobile-safe-top">
                   <div className="app-module-content">
@@ -813,10 +805,10 @@ const AppContent: React.FC = () => {
                   </div>
                 </div>
               </div>
-            )}
+            ))}
 
   {/* Staff */}
-  {currentView === 'staff' && (
+  {tr(currentView === 'staff' && (
   <div className="mobile-secondary-host w-full h-full overflow-y-auto hide-scrollbar">
   <div className="mobile-module-container app-module-shell w-full px-4 sm:px-6 md:pl-32 md:pr-10 py-6 md:py-10 pb-mobile-nav md:pb-10 mobile-safe-top">
   <div className="app-module-content">
@@ -824,20 +816,17 @@ const AppContent: React.FC = () => {
   </div>
   </div>
   </div>
-  )}
+  ))}
 
   {/* Alerts */}
-            {currentView === 'alerts' && (
+            {tr(currentView === 'alerts' && (
               <div className="mobile-alerts-host w-full h-full">
-                <PlaceholderView
-                  title="Upozornění"
-                  description="Centrální upozornění a notifikace z operačních sálů budou zobrazeny zde."
-                />
+                <PushNotificationSettings key={`${user?.id}:${activeHospitalId}`} rooms={rooms} />
               </div>
-            )}
+            ))}
 
             {/* Settings */}
-            {currentView === 'settings' && (
+            {tr(currentView === 'settings' && (
               <div className="h-full min-h-0 w-full overflow-hidden">
                 <SettingsPage 
                   rooms={rooms} 
@@ -845,21 +834,23 @@ const AppContent: React.FC = () => {
                   onRoomsChange={setRooms} 
                   onScheduleUpdate={handleUpdateWeeklySchedule}
                   onStaffChange={handleStaffChange}
-                  resetTrigger={settingsResetTrigger} 
+                  resetTrigger={settingsResetTrigger}
+                  planningRequest={planningRequest}
                   onOpenDashboard={hasModuleAccess('dashboard') ? () => handleNavigate('dashboard') : undefined}
                 />
               </div>
-            )}
+            ))}
 
-            {currentView === 'no-access' && (
+            {tr(currentView === 'no-access' && (
               <div className="flex h-full w-full items-center justify-center px-6 text-center">
-                <div className="max-w-md rounded-2xl border border-amber-300/15 bg-amber-300/[0.04] p-8">
+                <p className="md:hidden text-sm text-white/60">{tr("Zobrazení není dostupné. Obraťte se na správce zařízení.")}</p>
+                <div className="hidden md:block max-w-md rounded-2xl border border-amber-300/15 bg-amber-300/[0.04] p-8">
                   <AlertTriangle className="mx-auto h-8 w-8 text-amber-300/70" />
-                  <p className="mt-4 text-base font-semibold text-white/85">Nemáte přidělený žádný modul.</p>
-                  <p className="mt-2 text-sm leading-6 text-white/45">Přístup k modulům pro toto zdravotnické zařízení nastavuje superadministrátor.</p>
+                  <p className="mt-4 text-base font-semibold text-white/85">{tr("Nemáte přidělený žádný modul.")}</p>
+                  <p className="mt-2 text-sm leading-6 text-white/45">{tr("Přístup k modulům pro toto zdravotnické zařízení nastavuje superadministrátor.")}</p>
                 </div>
               </div>
-            )}
+            ))}
 
           </ErrorBoundary>
         </main>
@@ -875,7 +866,10 @@ interface AppProps {
 }
 
 const App: React.FC<AppProps> = ({ initialUser }) => {
+  useAppLanguage();
+  useEffect(syncAppThemeAcrossTabs, []);
   return (
+  <LanguageProvider>
   <ErrorBoundary>
   <SWRConfig value={SWR_OPTIONS}>
   <AuthProvider initialUser={initialUser}>
@@ -892,6 +886,7 @@ const App: React.FC<AppProps> = ({ initialUser }) => {
   </AuthProvider>
   </SWRConfig>
   </ErrorBoundary>
+  </LanguageProvider>
   );
   };
 

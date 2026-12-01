@@ -72,7 +72,7 @@
   min-height: 112px;
   padding: 12px;
   border: 1px solid var(--stats-border);
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--stats-surface);
   color: var(--stats-text);
   text-align: left;

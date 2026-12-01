@@ -1,4 +1,9 @@
 'use client';
+// i18n-presentation-enabled
+import { tr } from '../../lib/i18n/translate';
+import { getAppLocale, getAppLanguage } from '../../lib/i18n/language';
+import { useAppLanguage } from '../../contexts/LanguageContext';
+
 
 import React from 'react';
 import { motion } from 'framer-motion';
@@ -27,6 +32,7 @@ export const ImportConfirmModal: React.FC<ImportConfirmModalProps> = ({
   onConfirm,
   onClose,
 }) => {
+  useAppLanguage();
   const accent = '#0EA5E9';
 
   return (
@@ -52,60 +58,58 @@ export const ImportConfirmModal: React.FC<ImportConfirmModalProps> = ({
             <HardDriveUpload className="w-6 h-6" style={{ color: accent }} />
           </div>
           <div>
-            <h3 className="text-lg font-bold text-white">Obnovit data ze zálohy</h3>
-            <p className="text-xs text-white/40">Tuto akci nelze vrátit</p>
+            <h3 className="text-lg font-bold text-white">{tr("Obnovit data ze zálohy")}</h3>
+            <p className="text-xs text-white/40">{tr("Tuto akci nelze vrátit")}</p>
           </div>
         </div>
 
         <p className="text-sm text-white/60 leading-relaxed mb-4">
-          Stávající obsah databáze bude <strong className="text-white/80">smazán</strong> a nahrazen daty ze zálohy.
-          Uživatelské účty zůstanou zachovány.
-        </p>
+          {tr("Stávající obsah databáze bude ")}<strong className="text-white/80">{tr("smazán")}</strong>{tr(" a nahrazen daty ze zálohy. Uživatelské účty zůstanou zachovány.")}</p>
 
         {/* Preview summary */}
         <div className="mb-4 p-3 rounded-xl bg-white/[0.03] border border-white/10 space-y-1.5">
           <div className="flex justify-between text-xs">
-            <span className="text-white/40">Tabulek v záloze:</span>
-            <span className="text-white font-mono">{preview.tableCount}</span>
+            <span className="text-white/40">{tr("Tabulek v záloze:")}</span>
+            <span className="text-white font-mono">{tr(preview.tableCount)}</span>
           </div>
           <div className="flex justify-between text-xs">
-            <span className="text-white/40">Celkem záznamů:</span>
-            <span className="text-white font-mono">{preview.totalRows.toLocaleString('cs-CZ')}</span>
+            <span className="text-white/40">{tr("Celkem záznamů:")}</span>
+            <span className="text-white font-mono">{tr(preview.totalRows.toLocaleString(getAppLocale()))}</span>
           </div>
           {preview.hospital?.name && (
             <div className="flex justify-between text-xs">
-              <span className="text-white/40">Zdroj:</span>
+              <span className="text-white/40">{tr("Zdroj:")}</span>
               <span className="text-white truncate">{preview.hospital.name}</span>
             </div>
           )}
         </div>
 
         <label className="mb-2 block text-[8px] font-bold uppercase tracking-[0.16em] text-white/38">
-          Pro potvrzení zadejte přesně: <span className="text-white">OBNOVIT DATA</span>
+          {tr("Pro potvrzení zadejte přesně: ")}<span className="text-white">{tr("OBNOVIT DATA")}</span>
         </label>
         <input
           type="text"
           value={confirmText}
           onChange={e => onConfirmTextChange(e.target.value)}
           disabled={loading || !!result?.success}
-          placeholder="OBNOVIT DATA"
+          placeholder={tr("OBNOVIT DATA")}
           className="w-full bg-white/[0.04] border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-white/20 focus:outline-none transition-all disabled:opacity-50 font-mono tracking-widest"
           style={{ borderColor: confirmText === 'OBNOVIT DATA' ? accent : undefined }}
         />
 
-        {result && !result.success && (
+        {tr(result && !result.success && (
           <div className="mt-3 flex items-center gap-2 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-sm">
             <AlertTriangle className="w-4 h-4" />
-            <span>{result.message}</span>
+            <span>{tr(result.message)}</span>
           </div>
-        )}
+        ))}
 
-        {result?.success && (
+        {tr(result?.success && (
           <div className="mt-3 flex items-center gap-2 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-sm">
             <Check className="w-4 h-4" />
-            <span>{result.message}</span>
+            <span>{tr(result.message)}</span>
           </div>
-        )}
+        ))}
 
         <div className="flex gap-3 mt-5">
           <button
@@ -113,19 +117,19 @@ export const ImportConfirmModal: React.FC<ImportConfirmModalProps> = ({
             disabled={loading}
             className="flex-1 py-3 rounded-xl bg-white/5 border border-white/10 text-white font-medium hover:bg-white/10 transition-colors disabled:opacity-50"
           >
-            {result?.success ? 'Zavřít' : 'Zrušit'}
+            {tr(result?.success ? 'Zavřít' : 'Zrušit')}
           </button>
-          {!result?.success && (
+          {tr(!result?.success && (
             <button
               onClick={onConfirm}
               disabled={loading || confirmText !== 'OBNOVIT DATA'}
               className="flex-1 py-3 rounded-xl text-white font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
               style={{ background: accent }}
             >
-              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RotateCcw className="w-4 h-4" />}
-              <span>Obnovit nyní</span>
+              {tr(loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RotateCcw className="w-4 h-4" />)}
+              <span>{tr("Obnovit nyní")}</span>
             </button>
-          )}
+          ))}
         </div>
       </motion.div>
     </motion.div>

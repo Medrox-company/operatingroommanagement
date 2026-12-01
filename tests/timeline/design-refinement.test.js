@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -49,7 +50,7 @@ function load(path, dependencies = {}) {
     fileName: path, compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React, esModuleInterop: true },
   });
   const module = { exports: {} };
-  new Function('require', 'module', 'exports', outputText)(name => {
+  new LocalizedFunction('require', 'module', 'exports', outputText)(name => {
     assert.ok(Object.hasOwn(dependencies, name), `Unexpected runtime dependency: ${name}`);
     return dependencies[name];
   }, module, module.exports);
@@ -59,6 +60,7 @@ function load(path, dependencies = {}) {
 const constants = load('components/timeline/constants.ts');
 const { TimelineAxisHeader } = load('components/timeline/TimelineAxisHeader.tsx', {
   react: React, './constants': constants,
+  '../LiveClock': { __esModule: true, default: () => null },
   './utils': { hourLabelCompact: hour => `${(constants.TIMELINE_START_HOUR + hour) % 24}:00` },
 });
 
@@ -74,12 +76,31 @@ function text(node) {
 }
 
 function axis(overrides = {}) {
+  const start = new Date(2026, 10, 29, 7);
   return TimelineAxisHeader({
     zoom: 1, TIME_MARKERS: constants.TIME_MARKERS, TIMELINE_HOURS: constants.TIMELINE_HOURS,
-    axisWidth: 1200, currentHour: 9, statusFilter: 'all', setStatusFilter: () => {},
+    axisWidth: 1200, windowStartMs: start.getTime(), nowMs: new Date(2026, 10, 29, 9, 56).getTime(),
+    statusFilter: 'all', setStatusFilter: () => {},
     timelineRef: { current: null }, ...overrides,
   });
 }
+
+test('each live instant highlights only its own interval, even if the same hour appears on both dates', () => {
+  const start = new Date(2026, 10, 29, 7).getTime();
+  const hourMs = 3_600_000;
+  const duration = 28;
+  const ruler = {
+    windowStartMs: start, TIMELINE_HOURS: duration,
+    TIME_MARKERS: Array.from({ length: duration + 1 }, (_, index) => index),
+  };
+  const active = nowMs => elements(axis({ ...ruler, nowMs }), node => node.props['aria-current'] === 'time')
+    .map(node => node.props.style.left);
+  const beforeTen = start + (2 * 60 + 56) * 60_000;
+  assert.deepEqual(active(beforeTen), [`${200 / duration}%`]);
+  assert.deepEqual(active(start + 3 * hourMs), [`${300 / duration}%`]);
+  assert.deepEqual(active(beforeTen + 24 * hourMs), [`${2600 / duration}%`]);
+  assert.deepEqual(active(undefined), []);
+});
 
 test('the design adapter belongs only to the existing desktop Timeline, not dialogs, phone or another module', () => {
   const workspaces = descendants(timeline, node => ts.isJsxElement(node)
@@ -101,13 +122,22 @@ test('the design adapter belongs only to the existing desktop Timeline, not dial
   assert.ok(rules > 0);
 });
 
-test('polish never distorts timestamp positions, duration widths, phase colors or scheduler row geometry', () => {
+test('polish preserves timestamp positions, duration widths and phase colors with a readable row minimum', () => {
   assert.equal(constants.ROOM_LABEL_WIDTH, 320);
-  assert.equal(constants.MIN_ROW_HEIGHT, 24);
+  assert.equal(constants.MIN_ROW_HEIGHT, 60);
   assert.equal(constants.TIMELINE_START_HOUR, 7);
   assert.equal(constants.TIMELINE_HOURS, 24);
   const geometry = /^(?:width|height|min-width|min-height|max-width|max-height|aspect-ratio|position|inset(?:-.+)?|top|right|bottom|left|transform|translate|scale|rotate|padding(?:-.+)?|margin(?:-.+)?|gap|flex(?:-.+)?|grid-.+|order)$/;
   presentationStylesheet().walkRules(rule => {
+    // The separator is painted outside layout and cannot shift timestamps.
+    if (rule.selector === `${scope} .timeline-room-row::after`) {
+      const values = Object.fromEntries(rule.nodes.filter(node => node.type === 'decl').map(node => [node.prop, node.value]));
+      assert.equal(values.position, 'absolute');
+      assert.equal(values.inset, 'auto 0 0');
+      assert.equal(values.height, '1px');
+      assert.equal(values['pointer-events'], 'none');
+      return;
+    }
     const timelineGeometry = /timeline-(?:operation|phase|room-row|room-label|axis-header|scheduler-shell|rows|track)/.test(rule.selector);
     rule.walkDecls(declaration => {
       if (timelineGeometry) {
@@ -127,18 +157,19 @@ test('polish never distorts timestamp positions, duration widths, phase colors o
 });
 
 test('native filters have legible complete labels, selected evidence and their original callbacks', () => {
-  for (const selected of ['all', 'active', 'free', 'attention']) {
+  // Živý den má tři filtry, „Pozor" byl odebrán (27. 11. 2026).
+  for (const selected of ['all', 'active', 'free']) {
     const calls = [];
     const buttons = elements(axis({ statusFilter: selected, setStatusFilter: value => calls.push(value) }), node => node.type === 'button');
-    assert.equal(buttons.length, 4);
+    assert.equal(buttons.length, 3);
     assert.equal(buttons.filter(button => button.props['aria-pressed']).length, 1);
     assert.doesNotMatch(buttons.map(text).join(' '), /(?:Akt\.|Vol\.|Poz\.)/);
     assert.ok(buttons.every(button => text(button).trim().length >= 3), 'Visible text must not be reduced to symbols');
-    ['all', 'active', 'free', 'attention'].forEach((key, index) => {
+    ['all', 'active', 'free'].forEach((key, index) => {
       assert.equal(buttons[index].props['aria-pressed'], key === selected);
       buttons[index].props.onClick();
     });
-    assert.deepEqual(calls, ['all', 'active', 'free', 'attention']);
+    assert.deepEqual(calls, ['all', 'active', 'free']);
   }
 });
 
@@ -172,8 +203,8 @@ test('axis markers retain the real 24-hour coordinates, zoom width and current-t
       && node.props.style?.width !== undefined && node.props.style?.background === 'transparent');
     assert.equal(markers.length, constants.TIME_MARKERS.length);
     markers.forEach((marker, index) => {
-      assert.equal(marker.props.style.left, `${index * (100 / constants.TIMELINE_HOURS)}%`);
-      assert.equal(marker.props.style.width, index === markers.length - 1 ? 0 : `${100 / constants.TIMELINE_HOURS}%`);
+      assert.ok(Math.abs(Number.parseFloat(marker.props.style.left) - index * 100 / constants.TIMELINE_HOURS) < 1e-10);
+      assert.ok(Math.abs(Number.parseFloat(marker.props.style.width) - (index === markers.length - 1 ? 0 : 100 / constants.TIMELINE_HOURS)) < 1e-10);
       assert.equal(marker.props['aria-current'], index === 2 ? 'time' : undefined);
     });
     assert.ok(elements(tree).some(node => node.props.style?.width === `${zoom * 100}%`));

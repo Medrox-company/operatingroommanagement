@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -35,7 +36,7 @@ function evaluate(expression, dependencies) {
   const { outputText } = ts.transpileModule(`module.exports = (${expression});`, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   });
-  new Function('module', ...Object.keys(dependencies), outputText)(module, ...Object.values(dependencies));
+  new LocalizedFunction('module', ...Object.keys(dependencies), outputText)(module, ...Object.values(dependencies));
   return module.exports;
 }
 

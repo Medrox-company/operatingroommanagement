@@ -1,6 +1,12 @@
+
+// i18n-presentation-enabled
+import { t, tr } from '../lib/i18n/translate';
+import { getAppLocale, getAppLanguage, weekdayLabel } from '../lib/i18n/language';
+import { useAppLanguage } from '../contexts/LanguageContext';
 import React, { useState, useMemo, useEffect, useCallback, useRef, memo } from 'react';
 import dynamic from 'next/dynamic';
-import { Activity, Clock, Layers, BarChart3, Printer, FileDown, Sheet, ChevronLeft } from 'lucide-react';
+import * as Dialog from '@radix-ui/react-dialog';
+import { BarChart3, Printer, FileDown, Sheet, LayoutGrid, PieChart, Clock3, ClipboardList, Gauge, DoorOpen, TriangleAlert, Building2, CalendarDays, Hourglass, SlidersHorizontal, RefreshCw, Activity, BookOpen, Bell, List, Smartphone, Cpu, Globe, ChartColumn, ListChecks } from 'lucide-react';
 import { OperatingRoom, RoomStatus } from '../types';
 // Step durations now calculated from real database history
 import { useWorkflowStatusesContext } from '../contexts/WorkflowStatusesContext';
@@ -11,39 +17,111 @@ import { scopeStatisticsRooms, statisticsDayWindow, statisticsPeriodWindow, STAT
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import {
   MobileCard,
-  MobileHeaderMetrics,
   MobileModuleHeader,
   MobilePillTabs,
   MobileSectionLabel,
 } from './mobile/MobileShell';
 // Čitelné grafy v jazyce aplikace (náhrada nečitelných recharts vizualizací)
-import { BarList, ColumnChart, ScatterGrid, GaugeRing, RingRow, InsightPanel, StatSectionLabel, DayNavigator, OrbitRings, GlassCalendar, PhasePanel } from './statistics/AppCharts';
+import { ScatterGrid, GlassCalendar } from './statistics/AppCharts';
 import type { InsightItem, OrbitItem } from './statistics/AppCharts';
 import ModulePageHeading from './ModulePageHeading';
+import LiveClock from './LiveClock';
 import './mobile/mobile-settings-orbit.css';
 import './mobile/mobile-secondary-orbit.css';
-import { StatisticsNavigation, type StatisticsTab } from './statistics/StatisticsNavigation';
+import { StatisticsNavigation, statisticsNavigationTab, type StatisticsTab } from './statistics/StatisticsNavigation';
 import { StatisticsReportContext } from './statistics/StatisticsReportContext';
 import { openStatisticsPrintReport, type StatisticsReport } from '../lib/statistics-print';
 import { downloadStatisticsCsv } from '../lib/statistics-csv';
 import StatisticsTrendStrip from './StatisticsTrendStrip';
 import { useHospital } from '../contexts/HospitalContext';
+import { useRoomSpecialtySchedule } from '../hooks/useRoomSpecialtySchedule';
+import { useNowMinuteMs } from '../hooks/useSharedClock';
+import { roomScheduleSlotAt } from '../lib/room-specialty';
+import { getPeriodStart } from '../lib/statistics-room-activity';
+import { countOperationsByScheduledSpecialty } from '../lib/statistics-scheduled-specialties';
 import './mobile/mobile-statistics.css';
 import './statistics/statistics-toolbar.css';
-import { Period, getRoomWorkingHours, getRoomWorkingMinutes, calculateAvgStepDurations, calculateWorkflowDistribution, calculateRoomWorkflowDistribution, getRoomTotalWorkingMinutes, countOperationsInWorkingHours, calculateRoomUtilization, dayBounds, operationalToday, operationalDayKey, weekdayIndex, getRoomWorkingMinutesForDate, calculateActiveMinutesForDay, countOperationsForDay, calculateRoomUtilizationForDay, calculatePausedMinutesForDay, calculateOvertimeMinutesForDay, isIdleStatusName, fmtDurationMin, formatDayLabel, formatRoomWorkingHours, Seg } from '../lib/statistics-room-activity';
-import { C, DEPT_COLORS } from './statistics/statistics-theme';
-import { roomStatusColor, roomStatusLabel, Card, SectionLabel, EmptyState } from './statistics/StatisticsPrimitives';
+import './statistics/statistics-astra.css';
+import './statistics/statistics-astra-dark.css';
+import './statistics/statistics-glass.css';
+import { AstraToneSwitch, useAstraTone } from './statistics/AstraAppearance';
+import { Period, getRoomWorkingHours, getRoomWorkingMinutes, calculateAvgStepDurations, calculateWorkflowDistribution, calculateRoomWorkflowDistribution, getRoomTotalWorkingMinutes, countOperationsInWorkingHours, calculateRoomUtilization, dayBounds, operationalToday, operationalDayKey, weekdayIndex, getRoomWorkingMinutesForDate, buildDayOperationIntervals, calculateActiveMinutesForDay, countOperationsForDay, calculateRoomUtilizationForDay, calculatePausedMinutesForDay, calculateOvertimeMinutesForDay, isIdleStatusName, fmtDurationMin, formatDayLabel, formatRoomWorkingHours, Seg } from '../lib/statistics-room-activity';
+import { elapsedShiftMetrics } from '../lib/room-daily-metrics';
+import { timelineDateFromKey, timelineDateKey } from '../lib/timeline-day';
+import { C } from './statistics/statistics-theme';
+import { roomCurrentState, roomStatusColor, Card, SectionLabel } from './statistics/StatisticsPrimitives';
 import { RoomDetailPanel } from './statistics/RoomActivityPanels';
-import { RoomMetricsTable } from './statistics/RoomMetricsTable';
+import { RoomMetricsTable, type RoomMetricsRow } from './statistics/RoomMetricsTable';
+import { OverviewRoomCards } from './statistics/OverviewRoomCards';
 import { OverviewMetricList } from './statistics/OverviewMetricList';
+import { OverviewDayCourse, type DayCourseRoom } from './statistics/OverviewDayCourse';
+import { workingSpan } from '../lib/statistics-day-course';
+import { buildStatisticsDayReport, type StatisticsDayReportView, type StatisticsDayView } from '../lib/statistics-day-report';
+import { OverviewDaySeries, OverviewMeasures, OverviewMeter, OverviewRoomBars, OverviewRoomTicks, OverviewStartHours } from './statistics/OverviewDayMetrics';
+import { OverviewPhaseTable } from './statistics/OverviewPhaseTable';
+import { OverviewRoomOperations, type RoomOperation } from './statistics/OverviewRoomOperations';
+import { OverviewEntryErrors } from './statistics/OverviewEntryErrors';
+import type { FinanceHeader, FinanceSection } from './statistics/FinanceDashboard';
+import type { TabHeader } from './statistics/tab-dashboard';
+import overviewStyles from './statistics/overview-calendar.module.css';
 import { OverviewWorkingHours } from './statistics/OverviewWorkingHours';
 import StatisticsExportDialog from './statistics/StatisticsExportDialog';
+import { StatisticsDayExportDialog } from './statistics/StatisticsDayExportDialog';
 import { StatisticsPhaseFilterContext } from './statistics/StatisticsPhaseFilterContext';
 import { filterStatisticsPhaseDurations, statisticsPhaseFilterNote } from '../lib/statistics-phase-filter';
 import { StatisticsPreloader } from './statistics/StatisticsPreloader';
 import { aggregateStatisticsProgress } from '../lib/statistics-loading-progress';
-import { statisticsDayPhaseSummary } from '../lib/statistics-day-phases';
-const loadingStatisticsTab = () => <StatisticsPreloader label="Připravuji záložku…" hint="Načítám její grafické prvky. Počet datových záznamů se teprve zjišťuje." />;
+import { statisticsDayPhaseSummary, statisticsDayPhasesByRoom } from '../lib/statistics-day-phases';
+import { roomEntryErrors } from '../lib/statistics-entry-errors';
+import { PAUSE_LABEL, UNKNOWN_PHASE_COLOR, UNRECORDED_LABEL, roomPauseIntervals, splitPhasesByPauses, phaseColumns, statusColorLookup, type PhaseSegment } from '../lib/statistics-room-operations';
+/** Vytížení dnů v kalendáři je neutrální, barvu si nechávají jen statusy a stavy. */
+const FINANCE_SECTIONS = [
+  { value: 'rooms', label: 'Sály', Icon: LayoutGrid },
+  { value: 'phases', label: 'Fáze', Icon: PieChart },
+  { value: 'losses', label: 'Prostoje', Icon: Hourglass },
+  { value: 'departments', label: 'Oddělení', Icon: Building2 },
+  { value: 'days', label: 'Denní vývoj', Icon: CalendarDays },
+] as const;
+const DAY_REPORT_VIEWS: Record<StatisticsDayView, string> = {
+  rooms: 'Sály', summary: 'Souhrn dne', metrics: 'Časové metriky', errors: 'Chybné zadání',
+};
+/** Sekce ostatních záložek ve vzhledu Přehledu; přepíná je hlavička, počty hlásí záložka. */
+const TAB_SECTIONS = {
+  saly: { label: 'Sály', group: 'Sekce sálů', sections: [
+    { value: 'rooms', label: 'Sály', Icon: LayoutGrid },
+    { value: 'phases', label: 'Fáze', Icon: Hourglass },
+    { value: 'live', label: 'Živý stav', Icon: Activity },
+  ] },
+  vykonnost: { label: 'Výkonnost', group: 'Sekce výkonnosti', sections: [
+    { value: 'trend', label: 'Vývoj', Icon: ChartColumn },
+    { value: 'rooms', label: 'Sály', Icon: LayoutGrid },
+    { value: 'quality', label: 'Kvalita měření', Icon: ListChecks },
+    { value: 'definitions', label: 'Definice', Icon: BookOpen },
+  ] },
+  faze: { label: 'Fáze', group: 'Sekce fází', sections: [
+    { value: 'cycle', label: 'Cyklus', Icon: RefreshCw },
+    { value: 'rooms', label: 'Sály', Icon: LayoutGrid },
+    { value: 'live', label: 'Živý stav', Icon: Activity },
+    { value: 'reference', label: 'Referenční praxe', Icon: BookOpen },
+  ] },
+  notifikace: { label: 'Notifikace', group: 'Sekce notifikací', sections: [
+    { value: 'types', label: 'Typy', Icon: Bell },
+    { value: 'rooms', label: 'Sály', Icon: LayoutGrid },
+    { value: 'departments', label: 'Obory', Icon: Building2 },
+    { value: 'days', label: 'Vývoj', Icon: CalendarDays },
+    { value: 'log', label: 'Evidence', Icon: List },
+  ] },
+  zarizeni: { label: 'Zařízení', group: 'Sekce zařízení', sections: [
+    { value: 'log', label: 'Evidence', Icon: List },
+    { value: 'types', label: 'Typy', Icon: Smartphone },
+    { value: 'platforms', label: 'Platformy', Icon: Cpu },
+    { value: 'browsers', label: 'Prohlížeče', Icon: Globe },
+  ] },
+} as const;
+type SectionTab = keyof typeof TAB_SECTIONS;
+const isSectionTab = (tab: string): tab is SectionTab => Object.hasOwn(TAB_SECTIONS, tab);
+const OVERVIEW_CALENDAR_ACCENT = '#1c1c1e';
+const loadingStatisticsTab = () => <StatisticsPreloader label={tr("Připravuji záložku…")} hint="Načítám její grafické prvky. Počet datových záznamů se teprve zjišťuje." />;
 const FinanceTab = dynamic(() => import('./statistics/FinanceTab').then((module) => module.FinanceTab), { ssr: false, loading: loadingStatisticsTab });
 const RoomsTab = dynamic(() => import('./statistics/RoomsTab').then((module) => module.RoomsTab), { ssr: false, loading: loadingStatisticsTab });
 const PhasesTab = dynamic(() => import('./statistics/PhasesTab').then((module) => module.PhasesTab), { ssr: false, loading: loadingStatisticsTab });
@@ -60,11 +138,14 @@ type Tab = StatisticsTab;
 // MAIN MODULE
 // ══════════════════════════════════════════════════════════════════════════════
 const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms }) => {
+  useAppLanguage();
   const isMobileDark = useIsMobileDark();
   const { activeHospital, activeHospitalId } = useHospital();
   const isMobileViewport = useMediaQuery('(max-width: 767px)');
+  const { tone, switchTone } = useAstraTone();
+  const nowMinuteMs = useNowMinuteMs();
   // Get workflow statuses from database context - already filtered and sorted
-  const { workflowStatuses, loading: workflowLoading, error: workflowError, refreshStatuses } = useWorkflowStatusesContext();
+  const { statuses: allStatuses, workflowStatuses, loading: workflowLoading, error: workflowError, refreshStatuses } = useWorkflowStatusesContext();
   
   // workflowStatuses is already filtered (active, non-special) and sorted by context
   // Map to WORKFLOW_STEPS format
@@ -76,26 +157,32 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
       organizer: s.name,
       status: s.is_active ? 'Active' : 'Inactive',
     })),
-    [workflowStatuses]
+    [workflowStatuses, getAppLanguage()]
   );
   
   const allRooms = propRooms ?? EMPTY_ROOMS;
-  const [period, setPeriod] = useState<Period>('den');
+  const [selectedPeriod, setPeriod] = useState<Period>('den');
   const [tab,    setTab]    = useState<Tab>('prehled');
-  const [excludeShortPhases, setExcludeShortPhases] = useState(false);
+  // Přehled na počítači nemá výběr období: volba z jiné záložky se do něj nesmí skrytě přenést.
+  const period: Period = tab === 'prehled' && !isMobileViewport ? 'den' : selectedPeriod;
+  const [selectedExcludeShortPhases, setExcludeShortPhases] = useState(false);
+  // Přehled na počítači filtr krátkých fází nemá; volba z jiné záložky se do něj nesmí skrytě přenést.
+  const excludeShortPhases = tab === 'prehled' && !isMobileViewport ? false : selectedExcludeShortPhases;
   const [exportOpen, setExportOpen] = useState(false);
+  const [dayExportDate, setDayExportDate] = useState<string | null>(null);
   const [roomSelection, setRoomSelection] = useState<{ id: string; day: Date | null; hospitalId: string | null } | null>(null);
   const selectedRoom = roomSelection?.hospitalId === activeHospitalId
     ? allRooms.find(room => room.id === roomSelection?.id) : undefined;
   const selectRoom = useCallback((room: OperatingRoom, day: Date | null) => {
     setRoomSelection({ id: room.id, day, hospitalId: activeHospitalId });
   }, [activeHospitalId]);
+  const navigationTab = statisticsNavigationTab(tab);
   const performance = useStatisticsPerformance(tab === 'vykonnost');
   const { statusHistory: allStatusHistory, dayHistory: allDayHistory, notifications, devices, reportSourceErrors, dayHistoryCoverageStart, progressBySource, reportSourceLoading, refresh: refreshStatistics } = useStatisticsData(period);
-  const periodScope = useMemo(() => scopeStatisticsRooms(allRooms, allStatusHistory, statisticsPeriodWindow(period)), [allRooms, allStatusHistory, period]);
+  const periodScope = useMemo(() => scopeStatisticsRooms(allRooms, allStatusHistory, statisticsPeriodWindow(period)), [allRooms, allStatusHistory, period, getAppLanguage()]);
   const rooms = periodScope.rooms;
-  const statusHistory = useMemo(() => filterStatisticsPhaseDurations(periodScope.history, excludeShortPhases), [periodScope.history, excludeShortPhases]);
-  const dbStats = useMemo(() => aggregateRoomStatistics(statusHistory), [statusHistory]);
+  const statusHistory = useMemo(() => filterStatisticsPhaseDurations(periodScope.history, excludeShortPhases), [periodScope.history, excludeShortPhases, getAppLanguage()]);
+  const dbStats = useMemo(() => aggregateRoomStatistics(statusHistory), [statusHistory, getAppLanguage()]);
   // A failure in a module the user is not printing must not block an otherwise
   // complete report (e.g. a missing Devices permission must not block Rates).
   const reportSources: Record<Tab, Array<keyof typeof reportSourceErrors>> = {
@@ -115,7 +202,7 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
     ...reportSources[tab].map(source => progressBySource[source]),
     ...(needsWorkflow ? [{ loaded: workflowLoading ? 0 : workflowStatuses.length, total: workflowLoading ? null : workflowStatuses.length, complete: !workflowLoading && !workflowError }] : []),
   ]);
-  const statisticsLoadError = statisticsError ? <Card className="p-6"><p role="alert" style={{ color: C.red }}>{statisticsError}</p><button type="button" className="mt-3 min-h-11 rounded-lg px-4 py-2 text-sm" style={{ color: C.accent, border: `1px solid ${C.border}` }} onClick={() => { void refreshStatistics(); if (needsWorkflow) void refreshStatuses(); }}>Zkusit načtení znovu</button></Card> : null;
+  const statisticsLoadError = statisticsError ? <Card className="p-6"><p role="alert" style={{ color: C.red }}>{tr(statisticsError)}</p><button type="button" className="mt-3 min-h-11 rounded-lg px-4 py-2 text-sm" style={{ color: C.accent, border: `1px solid ${C.border}` }} onClick={() => { void refreshStatistics(); if (needsWorkflow) void refreshStatuses(); }}>{tr("Zkusit načtení znovu")}</button></Card> : null;
 
   /* ── Provozní metriky sálů po dnech ────────────────────────────────────────
      Sekce „Jednotlivé sály" umí listovat po dnech dozadu, proto potřebuje
@@ -123,11 +210,18 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
      období, u „den" tedy pouhých 24 h). */
   // Výchozí den = aktuálně běžící PROVOZNÍ den (před 7:00 ještě včerejšek)
   const [metricsDay, setMetricsDay] = useState<Date>(() => operationalToday());
-  const dayScope = useMemo(() => scopeStatisticsRooms(allRooms, allDayHistory, statisticsDayWindow(metricsDay)), [allRooms, allDayHistory, metricsDay]);
+  const dayScope = useMemo(() => scopeStatisticsRooms(allRooms, allDayHistory, statisticsDayWindow(metricsDay)), [allRooms, allDayHistory, metricsDay, getAppLanguage()]);
   const dayRooms = dayScope.rooms;
-  const dayHistory = useMemo(() => filterStatisticsPhaseDurations(dayScope.history, excludeShortPhases), [dayScope.history, excludeShortPhases]);
-  /** Režim hero panelu: primárně orbitální rozpad po sálech, souhrn dne na klik */
-  const [heroMode, setHeroMode] = useState<'summary' | 'orbit'>('orbit');
+  // Denní přehled i úplný export potřebují všechny fáze, včetně chybných zadání.
+  const dayHistory = useMemo(() => filterStatisticsPhaseDurations(dayScope.history, tab !== 'prehled' && excludeShortPhases),
+    [dayScope.history, tab, excludeShortPhases]);
+  // Finance: sekci drží hlavička, den a počty hlásí záložka; návrat na období zruší vybraný den.
+  const [financeSection, setFinanceSection] = useState<FinanceSection>('rooms');
+  const [financeHeader, setFinanceHeader] = useState<FinanceHeader>({ day: null, counts: null });
+  const [financePeriodKey, setFinancePeriodKey] = useState(0);
+  const [tabSections, setTabSections] = useState<Record<SectionTab, string>>({ saly: 'rooms', vykonnost: 'trend', faze: 'cycle', notifikace: 'types', zarizeni: 'log' });
+  const [tabHeader, setTabHeader] = useState<TabHeader>({ day: null, counts: null });
+  const [dayView, setDayView] = useState<StatisticsDayView>('rooms');
   // Each mounted tab publishes its own already-filtered data. A report is a
   // frozen snapshot, independent of the app's dark, scroll-clipped DOM.
   const reportData = useRef<Partial<Record<Tab, StatisticsReport | null>>>({});
@@ -142,6 +236,7 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
     setRoomSelection(null);
     setPrintError(null);
     setExportOpen(false);
+    setDayExportDate(null);
   }, [activeHospitalId]);
 
   // Lokalizovaný popis aktuálního období pro print-only hlavičku reportu
@@ -151,16 +246,32 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
     'měsíc': 'Posledních 30 dní',
     'rok':   'Posledních 365 dní',
   };
+  const financeScopeLabel = financeHeader.day
+    ? financeHeader.day.toLocaleDateString(getAppLocale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+    : tr(periodLabelMap[period]);
+  const financeDashboard = { section: financeSection, periodKey: financePeriodKey, scopeLabel: financeScopeLabel, onHeader: setFinanceHeader };
+  // Registr zařízení na období nezávisí, ostatní záložky ukazují vybraný den nebo období.
+  const tabScopeLabel = tab === 'zarizeni' ? tr('Evidence všech zařízení') : tab === 'vykonnost' && !tabHeader.day ? tabHeader.title ?? tr('Posledních 12 kalendářních měsíců') : tabHeader.day
+    ? tabHeader.day.toLocaleDateString(getAppLocale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+    : tr(periodLabelMap[period]);
+  const tabDashboard = (value: SectionTab) => ({ section: tabSections[value], periodKey: financePeriodKey, scopeLabel: tabScopeLabel, onHeader: setTabHeader });
+  const sectionTab = isSectionTab(tab) ? TAB_SECTIONS[tab] : null;
   const tabLabelMap: Record<Tab, string> = {
 'prehled':    'Přehled',
 'finance':    'Finance',
-'sazby':      'Sazby',
+'sazby':      'Nastavení sazby',
 'saly':       'Sály',
 'faze':       'Fáze',
 'vykonnost':  'Výkonnost',
 'notifikace': 'Notifikace',
 'zarizeni':   'Zařízení',
   };
+  const activeReportView = isMobileViewport ? undefined
+    : tab === 'prehled' ? { value: dayView, label: DAY_REPORT_VIEWS[dayView] }
+      : tab === 'finance' ? FINANCE_SECTIONS.find(section => section.value === financeSection)
+        : isSectionTab(tab) ? TAB_SECTIONS[tab].sections.find(section => section.value === tabSections[tab]) : undefined;
+  const activeReportLabel = [tabLabelMap[tab], activeReportView?.label]
+    .filter((label, index, labels) => label && labels.indexOf(label) === index).map(label => tr(label)).join(' · ');
 
   // Per-room utilization calculated from measured operation intervals and configured schedules.
   const utilData = useMemo(() => {
@@ -172,17 +283,17 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
       hasCapacity: getRoomTotalWorkingMinutes(room, period) > 0,
       cap: 100,
     }));
-  }, [statusHistory, period, rooms]);
+  }, [statusHistory, period, rooms, getAppLanguage()]);
 
   // Calculate average step durations from real history data
   const avgStepDurations = useMemo(() => {
     return calculateAvgStepDurations(statusHistory, WORKFLOW_STEPS);
-  }, [statusHistory, WORKFLOW_STEPS]);
+  }, [statusHistory, WORKFLOW_STEPS, getAppLanguage()]);
 
   // Calculate total operations within working hours across all rooms
   const totalOpsInWorkingHours = useMemo(() => {
     return rooms.reduce((sum, r) => sum + countOperationsInWorkingHours(r, statusHistory, period), 0);
-  }, [rooms, statusHistory, period]);
+  }, [rooms, statusHistory, period, getAppLanguage()]);
   
   // Calculate average utilization based on working hours
   const avgUtilFromWorkingHours = useMemo(() => {
@@ -190,7 +301,7 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
     if (capacityRooms.length === 0) return 0;
     const totalUtil = capacityRooms.reduce((sum, r) => sum + calculateRoomUtilization(r, statusHistory, period), 0);
     return Math.round(totalUtil / capacityRooms.length);
-  }, [rooms, statusHistory, period]);
+  }, [rooms, statusHistory, period, getAppLanguage()]);
   
   const avgUtil   = avgUtilFromWorkingHours;
   const hasPeriodCapacity = rooms.some(room => getRoomTotalWorkingMinutes(room, period) > 0);
@@ -233,7 +344,13 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
       activeRooms,
       openRooms,
     };
-  }, [dayRooms, dayHistory, metricsDay]);
+  }, [dayRooms, dayHistory, metricsDay, getAppLanguage()]);
+
+  /** Které sály měly ve vybraném dni provoz; stejné pravidlo jako počet v `dayStats.activeRooms`. */
+  const dayRoomActivity = useMemo(() => dayRooms.map(r => ({
+    id: r.id, name: r.name,
+    active: countOperationsForDay(r, dayHistory, metricsDay) > 0 || calculateRoomUtilizationForDay(r, dayHistory, metricsDay) > 0,
+  })), [dayRooms, dayHistory, metricsDay]);
 
   /** Intenzita provozu po dnech pro kalendář (0–1 dle počtu zahájených výkonů). */
   const dayActivityHeat = useMemo<Record<string, number>>(() => {
@@ -250,21 +367,10 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
     const out: Record<string, number> = {};
     Object.entries(counts).forEach(([k, v]) => { out[k] = v / max; });
     return out;
-  }, [allDayHistory]);
+  }, [allDayHistory, getAppLanguage()]);
 
-  /* ── Drill-down: kliknutím na sál se orbit přepne na jeho výkony ──────────
-     Každý satelit = jeden operační výkon, jeho prstenec = fáze cyklu
-     (bez klidového stavu „Sál připraven"). */
-  const [orbitRoomId, setOrbitRoomId] = useState<string | null>(null);
-  /** Vybraný výkon v drill-downu (pro panel s rozpadem fází vpravo) */
   const [selectedOpId, setSelectedOpId] = useState<string | null>(null);
-  const orbitRoom = useMemo(
-    () => (orbitRoomId ? dayRooms.find(r => r.id === orbitRoomId) ?? null : null),
-    [orbitRoomId, dayRooms],
-  );
-  // Při změně dne se vracíme na přehled sálů
-  useEffect(() => { setOrbitRoomId(null); setSelectedOpId(null); }, [metricsDay]);
-  useEffect(() => { setSelectedOpId(null); }, [orbitRoomId]);
+  useEffect(() => { setSelectedOpId(null); }, [metricsDay]);
 
   /**
    * Výkony vybraného sálu v daném dni rozpadlé na fáze cyklu.
@@ -277,17 +383,17 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
    * SKONČILA, a `duration_seconds` je její trvání (`step_index` je už nová
    * fáze). Barvu proto hledáme podle názvu, ne podle indexu.
    */
-  const roomOperationRings = useMemo<OrbitItem[]>(() => {
-    if (!orbitRoom) return [];
+  const operationsByRoom = useMemo<Map<string, RoomOperation[]>>(() => {
     const { start, end } = dayBounds(metricsDay);
     const now = Date.now();
     const isCurrentDay = metricsDay.getTime() === operationalToday().getTime();
 
-    const colorByName = (name: string) =>
-      WORKFLOW_STEPS.find(s => s.title === name)?.color || C.accent;
+    // Barvy výhradně ze statusů nemocnice, včetně pauzy a vypnutých statusů.
+    const statusColor = statusColorLookup(allStatuses);
 
-    type Seg = { value: number; color: string; label: string };
-    type Acc = { startMs: number; endMs: number | null; segs: Seg[] };
+    type Acc = { startMs: number; endMs: number | null; recordedEndMs?: number; segs: PhaseSegment[]; zero: { name: string; startMs: number }[]; missingStart?: boolean };
+
+    const operationsFor = (orbitRoom: OperatingRoom): RoomOperation[] => {
 
     /* Události sálu se NEOŘEZÁVAJÍ na okno dne — výkon zahájený večer může
        skončit až po 7:00 druhého dne a jeho `operation_end` by se ztratil,
@@ -322,20 +428,27 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
       if (e.event_type === 'operation_start') {
         if (cur && Math.abs(t - cur.startMs) <= 120_000) continue;
         if (cur) ops.push(cur); // předchozí zůstal bez `operation_end`
-        cur = { startMs: t, endMs: null, segs: [] };
+        cur = { startMs: t, endMs: null, segs: [], zero: [] };
         continue;
       }
 
       if (e.event_type === 'operation_end') {
-        if (cur) { cur.endMs = t; ops.push(cur); cur = null; }
+        if (cur) { cur.endMs = t; cur.recordedEndMs = t; ops.push(cur); cur = null; }
         continue;
       }
 
-      if (e.event_type === 'step_change' && e.duration_seconds) {
-        const name = e.step_name || '';
+      if (e.event_type === 'step_change' && typeof e.duration_seconds === 'number') {
+        const previous = e.metadata?.previous_step;
+        const name = (typeof previous === 'string' && previous.trim()) || e.step_name || '';
         if (!name || isIdleStatusName(name)) continue; // klidový stav vynecháváme
         const ms = e.duration_seconds * 1000;
-        const seg: Seg = { value: ms, color: colorByName(name), label: `${name} · ${fmtDurationMin(ms / 60000)}` };
+        // Fáze s nulovou délkou nemá v průběhu šířku; jen se eviduje u svého výkonu jako chybné zadání.
+        if (ms <= 0) {
+          const owner = cur ?? ops[ops.length - 1];
+          if (ms === 0 && owner && (owner.endMs === null || t - owner.endMs <= 120_000)) owner.zero.push({ name, startMs: t });
+          continue;
+        }
+        const seg: PhaseSegment = { name, startMs: t - ms, endMs: t };
 
         if (cur) {
           cur.segs.push(seg);
@@ -347,22 +460,24 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
             last.segs.push(seg);
             last.endMs = Math.max(last.endMs, t);
           } else {
-            ops.push({ startMs: t - ms, endMs: t, segs: [seg] });
+            ops.push({ startMs: t - ms, endMs: t, segs: [seg], zero: [], missingStart: true });
           }
         }
       }
     }
     if (cur) ops.push(cur); // stále otevřený výkon
 
-    const fmtT = (ms: number) => new Date(ms).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
-    const fmtD = (ms: number) => new Date(ms).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric' });
+    const pauses = roomPauseIntervals(rawEvents, now, orbitRoom.isPaused === true);
+
+    const fmtT = (ms: number) => new Date(ms).toLocaleTimeString(getAppLocale(), { hour: '2-digit', minute: '2-digit' });
+    const fmtD = (ms: number) => new Date(ms).toLocaleDateString(getAppLocale(), { day: 'numeric', month: 'numeric' });
 
     return ops
       // Do dne patří výkony ZAHÁJENÉ v jeho okně (7:00–7:00)
       .filter(op => op.startMs >= start.getTime() && op.startMs < end.getTime())
       .filter(op => op.segs.length > 0 || op.endMs !== null)
       .map((op, i, arr) => {
-        const segTotal = op.segs.reduce((a, x) => a + x.value, 0);
+        const segTotal = op.segs.reduce((a, x) => a + (x.endMs - x.startMs), 0);
         // Skutečně běžící výkon = otevřený, poslední v pořadí, dnešní provozní
         // den a sál je reálně v nějaké fázi cyklu.
         const isRunning = op.endMs === null
@@ -375,9 +490,18 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
         const crossesDay = endMs >= end.getTime();
 
         const segs = op.segs.length > 0
-          ? op.segs
-          : [{ value: Math.max(1, endMs - op.startMs), color: C.accent, label: 'Výkon' }];
+          ? splitPhasesByPauses(op.segs, pauses).map(phase => {
+              const value = phase.endMs - phase.startMs;
+              return {
+                value,
+                startMs: phase.startMs,
+                color: phase.name === PAUSE_LABEL ? statusColor.pause : statusColor.phase(phase.name),
+                label: `${phase.name} · ${fmtDurationMin(value / 60000)}`,
+              };
+            })
+          : [{ value: Math.max(1, endMs - op.startMs), startMs: op.startMs, color: UNKNOWN_PHASE_COLOR, label: UNRECORDED_LABEL }];
         const totalMs = segs.reduce((a, x) => a + x.value, 0);
+        const phaseCount = new Set(op.segs.map(phase => phase.name)).size;
 
         const label = isRunning
           ? `${fmtT(op.startMs)} – probíhá`
@@ -391,99 +515,143 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
             ? 'neukončeno v datech'
             : crossesDay
               ? 'přesah do dalšího dne'
-              : `${segs.length} ${segs.length === 1 ? 'fáze' : segs.length <= 4 ? 'fáze' : 'fází'}`;
+              : op.segs.length === 0
+                ? UNRECORDED_LABEL
+                : `${phaseCount} ${phaseCount <= 4 ? 'fáze' : 'fází'}`;
 
         return {
-          id: `op-${i}-${op.startMs}`,
+          id: `${orbitRoom.id}-op-${i}-${op.startMs}`,
           label,
           percent: 100,
           detail,
-          color: isUnterminated ? C.faint : crossesDay ? C.orange : (segs[0]?.color || C.accent),
+          note: isRunning ? undefined : isUnterminated || crossesDay || op.segs.length === 0 ? detail : undefined,
+          color: isUnterminated ? C.faint : crossesDay ? C.orange : (segs[0]?.color || UNKNOWN_PHASE_COLOR),
           segments: segs,
           centerLabel: fmtDurationMin(totalMs / 60000),
           dimmed: isUnterminated,
+          running: isRunning || undefined,
+          zeroPhases: op.zero.length > 0 ? op.zero : undefined,
+          missingStart: op.missingStart,
+          recordedEndMs: op.recordedEndMs,
           startMs: op.startMs,
           endMs,
-        } satisfies OrbitItem;
+        } satisfies RoomOperation;
       });
-  }, [orbitRoom, metricsDay, dayHistory, WORKFLOW_STEPS]);
+    };
 
-  /** Vybraný výkon v drill-downu (fallback = nejdelší výkon dne). */
-  const selectedOp = useMemo(() => {
-    if (roomOperationRings.length === 0) return null;
-    if (selectedOpId) {
-      const found = roomOperationRings.find(o => o.id === selectedOpId);
-      if (found) return found;
-    }
-    return null;
-  }, [roomOperationRings, selectedOpId]);
+    return new Map(dayRooms.map(room => [room.id, operationsFor(room)]));
+  }, [dayRooms, metricsDay, dayHistory, allStatuses, getAppLanguage()]);
 
-  /** Fáze vybraného výkonu pro panel vpravo (název, čas, barva) + pauza. */
-  const selectedOpPhases = useMemo(() => {
-    if (!selectedOp) return [];
+  /** Začátky výkonů vybraného dne. */
+  const dayStarts = useMemo(
+    () => [...operationsByRoom.values()].flat().flatMap(operation => operation.startMs === undefined ? [] : [operation.startMs]),
+    [operationsByRoom],
+  );
 
-    const phases = (selectedOp.segments || []).map(sgm => ({
-      label: (sgm.label || '').split(' · ')[0] || 'Fáze',
-      ms: sgm.value,
-      color: sgm.color,
-    }));
+  /** Hodina, ve které začalo nejvíc výkonů; při shodě ta dřívější. */
+  const dayPeakHour = useMemo(() => {
+    const counts = new Map<number, number>();
+    for (const start of dayStarts) { const hour = Math.floor(start / 3_600_000); counts.set(hour, (counts.get(hour) ?? 0) + 1); }
+    const [peak] = [...counts].sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+    const clock = (hour: number) => `${new Date(hour * 3_600_000).getHours()}:00`;
+    return peak ? `${clock(peak[0])}–${clock(peak[0] + 1)} · ${peak[1]}` : null;
+  }, [dayStarts]);
+  const dayIdleRooms = dayRoomActivity.filter(room => !room.active).map(room => room.name.trim());
 
-    // Pauza není `step_change`, ale samostatné události pause/resume —
-    // spočítáme její překryv s časovým oknem vybraného výkonu.
-    if (orbitRoom && selectedOp.startMs !== undefined && selectedOp.endMs !== undefined) {
-      const winStart = selectedOp.startMs;
-      const winEnd = selectedOp.endMs;
-      const now = Date.now();
+  /** Sloupce fází v tabulce výkonů; klidový stav sálu fází výkonu není. */
+  const operationPhaseColumns = useMemo(() => phaseColumns(
+    WORKFLOW_STEPS.map(step => step.title).filter(title => !isIdleStatusName(title)),
+    allStatuses, [...operationsByRoom.values()].flat(),
+  ), [WORKFLOW_STEPS, allStatuses, operationsByRoom]);
 
-      const evts = dayHistory
-        .filter(e => e.operating_room_id === orbitRoom.id
-          && (e.event_type === 'pause' || e.event_type === 'resume')
-          && e.timestamp)
-        .sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+  /** Chybná zadání dne po sálech; součet je stejný ve všech sekcích Přehledu. */
+  const dayEntryErrors = useMemo(
+    () => dayRooms.map(room => roomEntryErrors(room, operationsByRoom.get(room.id) ?? [], operationPhaseColumns)),
+    [dayRooms, operationsByRoom, operationPhaseColumns],
+  );
+  const dayShortEntries = dayEntryErrors.map(room => ({ id: room.id, name: room.name, count: room.phaseErrors }));
+  const dayEntryErrorCount = dayEntryErrors.reduce((sum, room) => sum + room.phaseErrors + room.cycleErrors, 0);
 
-      let pausedMs = 0;
-      let open: number | null = null;
-      for (const e of evts) {
-        const t = new Date(e.timestamp).getTime();
-        if (!Number.isFinite(t)) continue;
-        if (e.event_type === 'pause') {
-          if (open === null) open = t;
-        } else if (open !== null) {
-          const s = Math.max(open, winStart);
-          const x = Math.min(t, winEnd);
-          if (x > s) pausedMs += x - s;
-          open = null;
-        }
+  /** Průběh dne: linka každého sálu s pracovní dobou a výkony. */
+  const dayCourseBounds = useMemo(() => {
+    const { start, end } = dayBounds(metricsDay);
+    return { startMs: start.getTime(), endMs: end.getTime() };
+  }, [metricsDay]);
+  const courseMeasuredThrough = nowMinuteMs >= dayCourseBounds.startMs ? Math.min(nowMinuteMs, dayCourseBounds.endMs) : null;
+  const showCourseMetrics = tab === 'prehled' && (dayView === 'summary' || dayExportDate !== null);
+  const dayCourseRooms = useMemo<DayCourseRoom[]>(() => {
+    return dayRooms.map(room => {
+      const working = workingSpan(metricsDay, getRoomWorkingHours(room, weekdayIndex(metricsDay)));
+      const operations = operationsByRoom.get(room.id) ?? [];
+      const courseRoom = { id: room.id, name: room.name, working, operations };
+      if (!showCourseMetrics || courseMeasuredThrough === null || !dayHistoryCoverageStart
+        || !(Date.parse(dayHistoryCoverageStart) <= dayCourseBounds.startMs)) return courseRoom;
+
+      const pausedMinutes = calculatePausedMinutesForDay(room, dayHistory, metricsDay);
+      let elapsed: { efficiency: number | null; idleMinutes: number | null } = { efficiency: null, idleMinutes: null };
+      if (working && working.startMs < dayCourseBounds.endMs && working.endMs > dayCourseBounds.startMs) {
+        const start = Math.max(working.startMs, dayCourseBounds.startMs);
+        const end = Math.min(working.endMs, courseMeasuredThrough);
+        const intervals = buildDayOperationIntervals(room, dayHistory, metricsDay);
+        // A legacy archived cycle can prove the same interval even when its event log has gaps.
+        const incomplete = operations.some(operation => {
+          const started = operation.startMs;
+          return (operation.missingStart || operation.dimmed) && started !== undefined && started < end
+            && !intervals.some(span => span.startMs <= started && started < span.endMs);
+        });
+        if (!incomplete) elapsed = elapsedShiftMetrics(start, end, intervals);
       }
-      if (open !== null) {
-        const s = Math.max(open, winStart);
-        const x = Math.min(now, winEnd);
-        if (x > s) pausedMs += x - s;
-      }
-
-      if (pausedMs > 0) phases.push({ label: 'Pauza', ms: pausedMs, color: C.yellow });
-    }
-
-    return phases;
-  }, [selectedOp, orbitRoom, dayHistory]);
-
-  /** Legenda fází pro drill-down (barvy + souhrnný čas napříč výkony). */
-  const roomPhaseLegend = useMemo(() => {
-    const agg: Record<string, { ms: number; color: string }> = {};
-    roomOperationRings.forEach(op => {
-      (op.segments || []).forEach(sgm => {
-        const name = (sgm.label || '').split(' · ')[0];
-        if (!name) return;
-        if (!agg[name]) agg[name] = { ms: 0, color: sgm.color };
-        agg[name].ms += sgm.value;
-      });
+      return { ...courseRoom, metrics: { ...elapsed, pausedMinutes } };
     });
-    return Object.entries(agg)
-      .map(([name, v]) => ({ name, ms: v.ms, color: v.color }))
-      .sort((a, b) => b.ms - a.ms);
-  }, [roomOperationRings]);
+  }, [dayRooms, metricsDay, operationsByRoom, dayHistory, dayHistoryCoverageStart, dayCourseBounds, courseMeasuredThrough, showCourseMetrics]);
 
-  /** Sály pro orbitální zobrazení — vytížení a počet výkonů ve vybraném dni. */
+  const selectOperation = useCallback((_roomId: string, operationId: string) => {
+    setSelectedOpId(current => current === operationId ? null : operationId);
+  }, []);
+
+  /** Metriky sálů vybraného dne: řádky Časových metrik i karty v Souhrnu dne. */
+  const dayMetricsRows = (): RoomMetricsRow[] => dayRooms.map(r => {
+    const dayIdx = weekdayIndex(metricsDay);
+    const opsInHours = countOperationsForDay(r, dayHistory, metricsDay);
+    const util = calculateRoomUtilizationForDay(r, dayHistory, metricsDay);
+    const activeMins = Math.round(calculateActiveMinutesForDay(r, dayHistory, metricsDay));
+    const totalMins = Math.round(getRoomWorkingMinutesForDate(r, metricsDay));
+    const dayHoursLabel = formatRoomWorkingHours(r, dayIdx);
+    const dayHours = getRoomWorkingHours(r, dayIdx);
+    // Skutečně odpauzovaný čas sálu (události pause/resume), ne
+    // plánovaná přestávka z rozvrhu.
+    const pausedMins = calculatePausedMinutesForDay(r, dayHistory, metricsDay);
+    const closed = !dayHours.enabled;
+    // Přesah = odoperováno nad rámec plánované kapacity dne
+    const overtimeMins = calculateOvertimeMinutesForDay(r, dayHistory, metricsDay);
+    const utilColor = util >= 80 ? C.green
+      : util >= 50 ? C.yellow
+      : util > 0 ? C.orange : C.muted;
+
+    // Nouze, uzamčení a pauza jsou přímo stav; septický režim platí vedle něj.
+    const state = roomCurrentState(r);
+    const flags = r.isSeptic ? ['SEPT'] : [];
+    return {
+      id: r.id,
+      name: r.name,
+      statusKind: state.kind,
+      statusLabel: state.label,
+      statusColor: state.color,
+      flags,
+      flagsColor: C.red,
+      utilization: totalMins > 0 ? util : null,
+      utilizationColor: utilColor,
+      operations: opsInHours,
+      workingHours: dayHoursLabel,
+      closed,
+      pausedMinutes: pausedMins,
+      activeMinutes: activeMins,
+      capacityMinutes: totalMins > 0 ? totalMins : null,
+      overtimeMinutes: totalMins > 0 ? overtimeMins : null,
+    };
+  });
+
+  /** Vytížení a počet výkonů jednotlivých sálů ve vybraném dni. */
   const orbitRooms = useMemo<OrbitItem[]>(() => {
     return dayRooms.map(r => {
       const util = calculateRoomUtilizationForDay(r, dayHistory, metricsDay);
@@ -500,7 +668,7 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
         label: r.name,
         percent: util,
         centerLabel: closed ? '—' : undefined,
-        detail: closed && ops === 0 ? 'bez plánované kapacity' : `${ops} ${ops === 1 ? 'výkon' : ops >= 2 && ops <= 4 ? 'výkony' : 'výkonů'}`,
+        detail: `${ops} ${ops === 1 ? 'výkon' : ops >= 2 && ops <= 4 ? 'výkony' : 'výkonů'}`,
         color,
         dimmed: closed,
       };
@@ -508,15 +676,25 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
   }, [dayRooms, dayHistory, metricsDay]);
 
   /** Selected day's measured cycle time, separate from utilization/capacity. */
+  const dayPhasePauses = useMemo(() => {
+    const now = Date.now();
+    return {
+      byRoom: new Map(dayRooms.map(room => [room.id, roomPauseIntervals(
+        dayHistory.filter(event => event.operating_room_id === room.id), now, room.isPaused === true,
+      )])),
+      label: PAUSE_LABEL, color: statusColorLookup(allStatuses).pause,
+    };
+  }, [dayHistory, dayRooms, allStatuses]);
   const dayPhaseSummary = useMemo(() => statisticsDayPhaseSummary(
-    dayHistory, dayRooms, WORKFLOW_STEPS, dayBounds(metricsDay),
-  ), [dayHistory, dayRooms, metricsDay, WORKFLOW_STEPS]);
+    dayHistory, dayRooms, WORKFLOW_STEPS, dayBounds(metricsDay), { pauses: dayPhasePauses },
+  ), [dayHistory, dayRooms, metricsDay, WORKFLOW_STEPS, dayPhasePauses, getAppLanguage()]);
   const dayPhaseRings = useMemo(() => dayPhaseSummary.phases.map(phase => ({
     label: phase.label, percent: phase.percent, color: phase.color,
     detail: fmtDurationMin(phase.milliseconds / 60000),
-  })), [dayPhaseSummary]);
+  })), [dayPhaseSummary, getAppLanguage()]);
   const dayPhaseNote = 'Podíly doložených dokončených fází ve vybraném pracovním dni. '
     + 'Bez stavu Sál připraven; při známém rozvrhu pouze průnik s pracovní dobou sálu. '
+    + 'Pauza se z fází odečítá a uvádí se zvlášť. '
     + 'Procenta jsou zaokrouhlena tak, aby měla součet 100 %. '
     + (dayPhaseSummary.withoutWorkingHours
       ? 'U sálů bez určené pracovní doby je zachován skutečně zaznamenaný čas pouze ve vybraném provozním dni.' : '');
@@ -548,7 +726,7 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
     }
 
     // Nejdelší fáze dne — kandidát na zkrácení
-    const longest = dayPhaseRings[0];
+    const longest = dayPhaseRings.find(phase => phase.label !== PAUSE_LABEL);
     if (longest && longest.percent >= 10) {
       out.push({ tone: 'info', title: `Nejdelší fáze: ${longest.label}`,
         text: `Status „${longest.label}“ zabral ${longest.detail} (${longest.percent} % naměřeného času cyklu ve vybraném dni). Podíl fáze není vytížení sálu vůči pracovní kapacitě.` });
@@ -563,22 +741,39 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
     }
 
     return out.slice(0, 3);
-  }, [dayRooms.length, dayStats, dayPhaseRings, metricsDay, emergCnt]);
+  }, [dayRooms.length, dayStats, dayPhaseRings, metricsDay, emergCnt, getAppLanguage()]);
 
 
-  const deptMap = useMemo(()=>{
-    const m:Record<string,number>={};
-    rooms.forEach(r=>{
-      const operations = countOperationsInWorkingHours(r, statusHistory, period);
-      m[r.department]=(m[r.department]??0)+operations;
-    });
-    return Object.entries(m).sort((a,b)=>b[1]-a[1]);
-  },[rooms,statusHistory,period]);
+  const { from, to } = useMemo(() => {
+    const now = new Date(nowMinuteMs);
+    return { from: roomScheduleSlotAt(getPeriodStart(period, now)).date, to: roomScheduleSlotAt(now).date };
+  }, [period, nowMinuteMs]);
+  const { data: specialtySchedule, error: specialtyScheduleError, refresh: refreshSpecialtySchedule } =
+    useRoomSpecialtySchedule(from, to, tab === 'prehled' && isMobileViewport);
+  const specialtyCounts = useMemo(() => specialtySchedule
+    ? countOperationsByScheduledSpecialty(rooms, statusHistory, period, specialtySchedule.allocations, specialtySchedule.departments)
+    : [], [rooms, statusHistory, period, specialtySchedule, nowMinuteMs]);
+  const specialtyBreakdown = specialtySchedule ? (
+    <OverviewMetricList title={tr('Výkony podle oborů')}
+      items={specialtyCounts.map(({ label, count, color }) => ({ label, value: count, color }))}
+      emptyText={tr('Ve zvoleném období nejsou evidované výkony.')}
+    />
+  ) : (
+    <Card className="p-5">
+      <SectionLabel>{tr('Výkony podle oborů')}</SectionLabel>
+      {specialtyScheduleError ? (
+        <div role="alert" className="mt-2 text-sm">
+          <p>{tr('Rozpis oborů se nepodařilo načíst.')}</p>
+          <button type="button" className="mt-2 min-h-11 underline" onClick={refreshSpecialtySchedule}>{tr('Zkusit načtení znovu')}</button>
+        </div>
+      ) : <p role="status" className="mt-2 text-sm">{tr('Načítám rozpis oborů…')}</p>}
+    </Card>
+  );
 
   // Per-room status utilisation from real status history (must be defined before roomBarData)
   const roomDistributions = useMemo(() => {
     return calculateRoomWorkflowDistribution(statusHistory, rooms, WORKFLOW_STEPS);
-  }, [statusHistory, rooms, WORKFLOW_STEPS]);
+  }, [statusHistory, rooms, WORKFLOW_STEPS, getAppLanguage()]);
 
   // Room bar data using real status history for utilization within working hours
   const roomBarData = useMemo(() => rooms.map(r => {
@@ -591,14 +786,19 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
     const workingHoursStr = formatRoomWorkingHours(r, todayIndex);
     
     return {
-      name: r.name.replace('Sál č. ', 'S'),
+      name: r.name,
       ops: opsInWorkingHours,
       util: utilPct,
       color: roomStatusColor(r),
       workingHours: workingHoursStr,
       totalWorkingMinutes: getRoomTotalWorkingMinutes(r, period),
     };
-  }), [rooms, statusHistory, period]);
+  }), [rooms, statusHistory, period, getAppLanguage()]);
+
+  const overviewPeriodRoomRows = tab === 'prehled' && isMobileViewport ? rooms.map(room => ({
+    id: room.id, name: room.name, operations: countOperationsInWorkingHours(room, statusHistory, period),
+    utilization: getRoomTotalWorkingMinutes(room, period) > 0 ? calculateRoomUtilization(room, statusHistory, period) : null,
+  })) : [];
 
   // Generate opsTrend from real DB data only
   const opsTrend = useMemo(() => {
@@ -606,13 +806,17 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
       const days = Object.entries(dbStats.operationsByDay)
         .sort(([a], [b]) => a.localeCompare(b))
         .slice(-7);
-      return days.map(([date, count], i) => ({
-        t: i === days.length - 1 ? 'Dnes' : `T-${days.length - 1 - i}`,
-        v: count,
-      }));
+      return days.map(([date, count]) => {
+        const day = new Date(date + 'T12:00:00');
+        return {
+          label: day.toLocaleDateString(getAppLocale(), { day: 'numeric', month: 'numeric' }),
+          fullLabel: day.toLocaleDateString(getAppLocale(), { dateStyle: 'long' }),
+          value: count,
+        };
+      });
     }
     return [];
-  }, [dbStats]);
+  }, [dbStats, getAppLanguage()]);
 
   // Status pie data
   const statusPie=[
@@ -625,7 +829,7 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
   // Aggregate workflow utilisation from real status history data
   const workflowAgg = useMemo(() => {
     return calculateWorkflowDistribution(statusHistory, WORKFLOW_STEPS);
-  }, [statusHistory, WORKFLOW_STEPS]);
+  }, [statusHistory, WORKFLOW_STEPS, getAppLanguage()]);
 
   // Utilisation per interval for comparison bar - use real data if available
   const intervalCompare = useMemo(() => {
@@ -650,7 +854,7 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
     }
     
     return [];
-  }, [dbStats]);
+  }, [dbStats, getAppLanguage()]);
 
   // Scatter: ops vs utilPct per room using real data within working hours
   const scatterData = useMemo(() => rooms.map(r => {
@@ -666,7 +870,7 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
       workingHours: formatRoomWorkingHours(r, todayIndex),
       workingMinutes: getRoomWorkingMinutes(r, todayIndex),
     };
-  }), [rooms, statusHistory, period]);
+  }), [rooms, statusHistory, period, getAppLanguage()]);
 
   // Per-room status bar (stacked bar) using roomDistributions defined above
   const roomStatusBar = useMemo(() => rooms.map((r, i) => {
@@ -676,89 +880,83 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
       base[step.title] = dist[step.title] ?? 0;
     });
     return base;
-  }), [rooms, roomDistributions, WORKFLOW_STEPS]);
+  }), [rooms, roomDistributions, WORKFLOW_STEPS, getAppLanguage()]);
 
   const buildOverviewReport = (): StatisticsReport => {
-    const dayLabel = metricsDay.toLocaleDateString('cs-CZ', { dateStyle: 'long' });
+    const periodLabel = periodLabelMap[period];
+    const dailyCounts = Object.entries(dbStats.operationsByDay).sort(([a], [b]) => a.localeCompare(b));
+    const date = (day: string) => new Date(`${day}T12:00:00`);
     return {
-      periodLabel: `${periodLabelMap[period]} · denní detail: ${dayLabel}`,
-      requiredHistoryFrom: dayBounds(metricsDay).start.toISOString(),
-      context: `Vybraný provozní den: ${dayLabel}, 07:00 až 06:59 následujícího dne. Souhrn dne a denní metriky respektují kalendář. Samostatná tabulka za období používá filtr ${periodLabelMap[period].toLowerCase()}.${orbitRoom ? ` Detail sálu: ${orbitRoom.name}.` : ''} ${STATISTICS_ROOM_SCOPE_NOTE} ${statisticsPhaseFilterNote(excludeShortPhases)}`,
+      periodLabel,
+      context: [STATISTICS_ROOM_SCOPE_NOTE, statisticsPhaseFilterNote(excludeShortPhases)].join(' '),
       metrics: [
-        { label: 'Výkony ve vybraném dni', value: dayStats.totalOps },
-        { label: 'Průměrné vytížení dne', value: dayStats.openRooms > 0 ? `${dayStats.avgUtil} %` : '—', detail: 'Z provozně otevřených sálů' },
-        { label: 'Sály s provozem', value: `${dayStats.activeRooms} / ${dayRooms.length}` },
-        { label: 'Plánovaně otevřeno', value: dayStats.openRooms, detail: dayLabel },
+        { label: 'Výkony', value: totalOps },
+        { label: 'Využití', value: hasPeriodCapacity ? `${avgUtil} %` : '—' },
+        { label: 'Obsazeno', value: `${busyCount} / ${rooms.length}`, detail: 'Aktuální stav' },
+        { label: 'Volno', value: freeCount, detail: 'Aktuální stav' },
       ],
       sections: [
         {
-          title: 'Provozní metriky jednotlivých sálů',
-          description: `Provozní den ${dayLabel}. Časy jsou uvedeny v minutách; kapacita vychází z nastavené pracovní doby.`,
-          columns: [{ label: 'Operační sál' }, { label: 'Pracovní doba' }, { label: 'Využití', align: 'right' }, { label: 'Výkony', align: 'right' }, { label: 'Aktivní / kapacita (min)', align: 'right' }, { label: 'Pauza (min)', align: 'right' }, { label: 'Přesah (min)', align: 'right' }],
-          rows: dayRooms.map(room => [
-            room.name,
-            formatRoomWorkingHours(room, weekdayIndex(metricsDay)),
-            getRoomWorkingMinutesForDate(room, metricsDay) > 0 ? `${calculateRoomUtilizationForDay(room, dayHistory, metricsDay)} %` : '—',
-            countOperationsForDay(room, dayHistory, metricsDay),
-            `${Math.round(calculateActiveMinutesForDay(room, dayHistory, metricsDay))} / ${getRoomWorkingMinutesForDate(room, metricsDay) > 0 ? Math.round(getRoomWorkingMinutesForDate(room, metricsDay)) : '—'}`,
-            Math.round(calculatePausedMinutesForDay(room, dayHistory, metricsDay)),
-            getRoomWorkingMinutesForDate(room, metricsDay) > 0 ? Math.round(calculateOvertimeMinutesForDay(room, dayHistory, metricsDay)) : '—',
-          ]),
-        },
-        {
-          title: 'Fáze operačního cyklu ve vybraném dni',
-          description: dayPhaseNote,
-          columns: [{ label: 'Fáze' }, { label: 'Naměřený čas', align: 'right' }, { label: 'Podíl času', align: 'right' }],
-          rows: dayPhaseRings.map(phase => [phase.label, phase.detail, `${phase.percent.toLocaleString('cs-CZ', { maximumFractionDigits: 1 })} %`]),
-        },
-        ...(orbitRoom ? [{
-          title: `Výkony vybraného sálu: ${orbitRoom.name}`,
-          description: `Zaznamenané výkony pro provozní den ${dayLabel}. Výkony bez doloženého konce jsou výslovně označeny; živý stav rozpracovaných výkonů se netiskne.`,
-          columns: [{ label: 'Čas výkonu' }, { label: 'Naměřená délka' }, { label: 'Stav záznamu' }],
-          rows: roomOperationRings.filter(operation => operation.detail !== 'právě běží').map(operation => [operation.label, operation.centerLabel ?? '', operation.detail ?? '']),
-        }] : []),
-        ...(selectedOp && selectedOp.detail !== 'právě běží' ? [{
-          title: `Fáze vybraného výkonu: ${selectedOp.label}`,
-          columns: [{ label: 'Fáze' }, { label: 'Doba trvání' }],
-          rows: selectedOpPhases.map(phase => [phase.label, fmtDurationMin(phase.ms / 60000)]),
-        }] : []),
-        {
-          title: `Souhrn za období: ${periodLabelMap[period]}`,
-          description: `Výkony v pracovní době za zvolené období. ${period === 'den' ? 'Využití v denním režimu se vztahuje k aktuálnímu provoznímu dni od 07:00, nikoli k posuvným 24 hodinám.' : 'Využití odpovídá zvolenému období.'}`,
+          title: 'Souhrn za období',
+          description: period === 'den'
+            ? 'Počty výkonů používají posledních 24 hodin; využití se vztahuje k aktuálnímu provoznímu dni od 07:00.'
+            : 'Výkony a využití v pracovní době za vybrané období.',
+          chart: { kind: 'bars', unit: '%', description: 'Vytížení sálů', points: overviewPeriodRoomRows.map(room => ({ label: room.name, value: room.utilization })) },
           columns: [{ label: 'Operační sál' }, { label: 'Výkony', align: 'right' }, { label: 'Využití', align: 'right' }],
-          rows: rooms.map(room => [room.name, countOperationsInWorkingHours(room, statusHistory, period), getRoomTotalWorkingMinutes(room, period) > 0 ? `${calculateRoomUtilization(room, statusHistory, period)} %` : '—']),
+          rows: overviewPeriodRoomRows.map(room => [room.name, room.operations, room.utilization === null ? '—' : `${room.utilization} %`]),
         },
         {
-          title: 'Výkony podle oddělení',
-          description: `Součet výkonů v pracovní době za období ${periodLabelMap[period].toLowerCase()}. Zahrnuta jsou všechna oddělení.`,
-          columns: [{ label: 'Oddělení' }, { label: 'Výkony', align: 'right' }],
-          rows: deptMap,
+          title: 'Výkony podle oborů',
+          description: 'Výkony v pracovní době přiřazené podle společného rozpisu a času zahájení výkonu.',
+          chart: { kind: 'bars', unit: '', points: specialtyCounts.map(({ label, count, color }) => ({ label, value: count, color })) },
+          columns: [{ label: 'Operační obor' }, { label: 'Výkony', align: 'right' }],
+          rows: specialtyCounts.map(({ label, count }) => [label, count]),
         },
         {
           title: 'Dokončené výkony podle dne',
-          description: 'Všechna dostupná denní měření v načteném období; stejně jako zdroj trendového grafu.',
           columns: [{ label: 'Datum' }, { label: 'Dokončené výkony', align: 'right' }],
-          rows: Object.entries(dbStats.operationsByDay).sort(([a], [b]) => a.localeCompare(b)).map(([day, count]) => [new Date(`${day}T12:00:00`).toLocaleDateString('cs-CZ'), count]),
+          rows: dailyCounts.map(([day, count]) => [date(day).toLocaleDateString(getAppLocale()), count]),
         },
         {
           title: 'Průměrný počet výkonů podle dne v týdnu',
-          description: 'Z dostupných denních měření v načteném období, shodně s grafem v přehledu.',
+          chart: { kind: 'bars', unit: '', points: intervalCompare.map(day => ({ label: day.t, value: day.v })) },
           columns: [{ label: 'Den v týdnu' }, { label: 'Průměr výkonů', align: 'right' }],
           rows: intervalCompare.map(day => [day.t, day.v]),
-        },
-        {
-          title: 'Provozní doporučení',
-          columns: [{ label: 'Zjištění' }, { label: 'Doporučení pro vybraný den' }],
-          rows: [
-            ...overviewInsights.filter(insight => !insight.title.startsWith('Nouzový režim:') && insight.title !== 'Bez mimořádností').map(insight => [insight.title, insight.text]),
-          ],
         },
       ],
     };
   };
 
+  const buildDayViewReport = (view: StatisticsDayReportView = dayView): StatisticsReport => {
+    const dayLabel = metricsDay.toLocaleDateString(getAppLocale(), { dateStyle: 'long' });
+    return buildStatisticsDayReport({
+      view,
+      day: dayCourseBounds,
+      dayLabel,
+      context: [
+        t('Provozní den {0}, od 07:00 do 07:00 následujícího dne.', dayLabel),
+        STATISTICS_ROOM_SCOPE_NOTE,
+      ].join(' '),
+      metrics: [
+        { label: 'Výkony ve vybraném dni', value: dayStats.totalOps },
+        { label: 'Průměrné vytížení dne', value: dayStats.openRooms > 0 ? `${dayStats.avgUtil} %` : '—', detail: 'Z provozně otevřených sálů' },
+        { label: 'Sály s provozem', value: `${dayStats.activeRooms} / ${dayRooms.length}` },
+        { label: 'Plánovaně otevřeno', value: dayStats.openRooms },
+      ],
+      rooms: dayCourseRooms,
+      roomMetrics: view === 'errors' ? [] : dayMetricsRows(),
+      phaseShares: dayPhaseRings,
+      roomPhaseShares: view === 'rooms' || view === 'all'
+        ? statisticsDayPhasesByRoom(dayHistory, dayRooms, WORKFLOW_STEPS, dayBounds(metricsDay), { pauses: dayPhasePauses })
+        : undefined,
+      phaseNote: dayPhaseNote,
+      errors: dayEntryErrors,
+      columns: operationPhaseColumns,
+    });
+  };
+
   // Připravenost dat řeší tisk i export stejně — jedna kontrola pro obojí.
-  const resolveReport = (action: 'tisk' | 'export'): StatisticsReport | null => {
+  const resolveReport = (action: 'tisk' | 'export', fullDay = false): StatisticsReport | null => {
     const reportLoading = tab === 'vykonnost' ? performance.isLoading || performance.isRefreshing : isStatisticsLoading;
     const reportError = tab === 'vykonnost' ? performance.error : statisticsError;
     if (reportLoading || reportError) {
@@ -767,8 +965,14 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
         : `Statistiky se ještě načítají. Počkejte na dokončení načítání a zkuste ${action} znovu.`);
       return null;
     }
-    const report = tab === 'prehled' ? buildOverviewReport() : reportData.current[tab];
-    if (!report) {
+    if (tab === 'prehled' && isMobileViewport && !fullDay && !specialtySchedule) {
+      setPrintError(specialtyScheduleError ? 'Rozpis oborů se nepodařilo načíst.' : 'Načítám rozpis oborů…');
+      return null;
+    }
+    const report = tab === 'prehled'
+      ? (fullDay ? buildDayViewReport('all') : isMobileViewport ? buildOverviewReport() : buildDayViewReport())
+      : reportData.current[tab];
+    if (!report || (!fullDay && activeReportView && report.view !== activeReportView.value)) {
       setPrintError('Data vybrané záložky ještě nejsou připravena. Počkejte na jejich načtení, případně zkontrolujte zvolený filtr.');
       return null;
     }
@@ -780,13 +984,17 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
     return report;
   };
 
-  const reportMetadata = (generatedAt: Date, report?: StatisticsReport) => ({
-    tabLabel: tabLabelMap[tab],
-    periodLabel: report?.periodLabel ?? (tab === 'vykonnost' ? 'Posledních 12 kalendářních měsíců' : periodLabelMap[period]),
-    hospitalName: activeHospital?.hospital_name ?? activeHospital?.hospital_short_name ?? undefined,
-    generatedAt,
-    filename: `Statistiky_${tab}_${generatedAt.toISOString().slice(0, 10)}`,
-  });
+  const reportMetadata = (generatedAt: Date, report?: StatisticsReport) => {
+    const fullDay = tab === 'prehled' && report?.view === 'all';
+    const fileDate = tab === 'prehled' && report?.view ? operationalDayKey(new Date(dayCourseBounds.startMs)) : generatedAt.toISOString().slice(0, 10);
+    return {
+      tabLabel: fullDay ? tr('Statistiky dne') : activeReportLabel,
+      periodLabel: report?.periodLabel ?? (tab === 'vykonnost' ? 'Posledních 12 kalendářních měsíců' : periodLabelMap[period]),
+      hospitalName: activeHospital?.hospital_name ?? activeHospital?.hospital_short_name ?? undefined,
+      generatedAt,
+      filename: fullDay ? `Statistiky_dne_${fileDate}` : `Statistiky_${tab}${report?.view ? `_${report.view}` : ''}_${fileDate}`,
+    };
+  };
 
   const handleExportCsv = () => {
     const report = resolveReport('export');
@@ -810,6 +1018,32 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
   };
   const handleExportPdf = handlePrint;
 
+  const setDayExportOpen = (open: boolean) => {
+    setPrintError(null);
+    setDayExportDate(open ? timelineDateKey(metricsDay) : null);
+  };
+  const selectExportDay = (value: string) => {
+    setDayExportDate(value);
+    setPrintError(null);
+    const date = timelineDateFromKey(value);
+    if (date) {
+      date.setHours(0, 0, 0, 0);
+      setMetricsDay(date);
+    }
+  };
+  const handleDayExport = (format: 'pdf' | 'csv') => {
+    if (tab !== 'prehled' || dayExportDate !== timelineDateKey(metricsDay)) return;
+    const report = resolveReport('export', true);
+    if (!report) return;
+    try {
+      const metadata = reportMetadata(new Date(), report);
+      if (format === 'pdf') openStatisticsPrintReport(report, metadata);
+      else downloadStatisticsCsv(report, metadata);
+    } catch (error) {
+      setPrintError(error instanceof Error ? error.message : 'Export se nepodařilo vytvořit.');
+    }
+  };
+
   const printHandlerRef = useRef(handlePrint);
   useEffect(() => { printHandlerRef.current = handlePrint; });
   useEffect(() => {
@@ -826,8 +1060,11 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
   return(
     <StatisticsPhaseFilterContext.Provider value={excludeShortPhases}>
     <StatisticsReportContext.Provider value={registerReport}>
+    <Dialog.Root open={dayExportDate !== null} onOpenChange={setDayExportOpen}>
+      <StatisticsDayExportDialog date={dayExportDate ?? ''} canExport={dayExportDate === timelineDateKey(metricsDay)}
+        onDateChange={selectExportDay} onExport={handleDayExport} error={printError} />
       <StatisticsExportDialog open={exportOpen} onClose={() => setExportOpen(false)} rooms={allRooms} hospitalId={activeHospitalId} hospitalName={activeHospital?.hospital_name ?? activeHospital?.hospital_short_name ?? undefined} excludeShortPhases={excludeShortPhases} />
-      {printError && <div role="alert" className="fixed bottom-20 right-6 z-50 max-w-md rounded-xl border border-red-300/30 bg-slate-900 p-4 text-sm text-white shadow-xl"><p>{printError}</p><button type="button" onClick={() => setPrintError(null)} className="mt-2 underline">Zavřít upozornění</button></div>}
+      {tr(printError && dayExportDate === null && <div role="alert" className="fixed bottom-20 right-6 z-50 max-w-md rounded-xl border border-red-300/30 bg-slate-900 p-4 text-sm text-white shadow-xl"><p>{tr(printError)}</p><button type="button" onClick={() => setPrintError(null)} className="mt-2 underline">{tr("Zavřít upozornění")}</button></div>)}
       {/* Mobile background — unified with RoomDetail / Timeline / Staff */}
       <div
         aria-hidden
@@ -838,7 +1075,7 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
       />
 
       {/* ========== MOBILE (md:hidden) ========== */}
-      {isMobileViewport && (
+      {tr(isMobileViewport && (
       <div
         className={`statistics-module statistics-settings mobile-statistics mobile-unified-statistics ${isMobileDark ? 'is-dark' : 'is-light'} md:hidden w-full relative`}
         style={{ zIndex: 1 }}
@@ -846,77 +1083,13 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
       >
         <div className="flex flex-col gap-3 print-section">
           <div className="print-hide">
-            <MobileModuleHeader kicker="Statistiky" title="Provozní přehled">
-              <MobileHeaderMetrics
-                items={[
-                  {
-                    label: 'Využití',
-                    value: avgUtil,
-                    suffix: '%',
-                    color: C.green,
-                    icon: <Activity className="w-5 h-5" strokeWidth={2.2} />,
-                  },
-                  {
-                    label: 'Výkony',
-                    value: totalOps,
-                    suffix: 'celkem',
-                    color: C.accent,
-                    icon: <BarChart3 className="w-5 h-5" strokeWidth={2.2} />,
-                  },
-                ]}
-              />
-            </MobileModuleHeader>
+            <MobileModuleHeader kicker={tr("Statistiky")} title={tr("Provozní přehled")} />
+            <StatisticsNavigation value={navigationTab} onChange={setTab} compact />
           </div>
-
-          {/* Export buttons (mobile) */}
-          <div className="flex items-center gap-2 print-hide">
-            <button
-              onClick={handlePrint}
-              title={`Vytisknout report záložky ${tabLabelMap[tab]} v novém okně`}
-              className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-xs font-bold uppercase tracking-widest"
-              style={{
-                background: C.surface,
-                color: C.text,
-                border: `1px solid ${C.border}`,
-              }}>
-              <Printer className="w-4 h-4" />
-              Tisk
-            </button>
-            <button
-              onClick={handleExportPdf}
-              title={`PDF report záložky ${tabLabelMap[tab]} – v dialogu zvolte Uložit jako PDF`}
-              className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-xs font-bold uppercase tracking-widest"
-              style={{
-                background: C.surface,
-                color: C.text,
-                border: `1px solid ${C.border}`,
-              }}>
-              <FileDown className="w-4 h-4" />
-              PDF
-            </button>
-            <button
-              onClick={handleExportCsv}
-              title={`Stáhnout data záložky ${tabLabelMap[tab]} jako CSV`}
-              className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-xs font-bold uppercase tracking-widest"
-              style={{
-                background: C.surface,
-                color: C.text,
-                border: `1px solid ${C.border}`,
-              }}>
-              <Sheet className="w-4 h-4" />
-              CSV
-            </button>
-          </div>
-
-          <button type="button" onClick={() => setExportOpen(true)} className="min-h-11 rounded-xl px-4 py-2 text-sm font-medium" style={{ background: C.surface, color: C.text, border: `1px solid ${C.border}` }}><FileDown className="mr-2 inline h-4 w-4" />Export všech statistik za období</button>
-          <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-4 py-2 text-sm" style={{ color: C.text, background: C.surface }}>
-            <input type="checkbox" checked={excludeShortPhases} onChange={event => setExcludeShortPhases(event.target.checked)} className="h-4 w-4 accent-cyan-400" />
-            Vynechat fáze kratší než 1 minutu
-          </label>
 
           {/* Period toggle */}
-          {tab !== 'vykonnost' && <div className="print-hide">
-            <MobileSectionLabel className="mb-2">Období</MobileSectionLabel>
+          {tr(tab !== 'vykonnost' && <div className="print-hide">
+            <MobileSectionLabel className="mb-2">{tr("Období")}</MobileSectionLabel>
             <MobilePillTabs<Period>
               tabs={[
                 { id: 'den', label: 'Den' },
@@ -927,74 +1100,89 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
               value={period}
               onChange={setPeriod}
             />
-          </div>}
+          </div>)}
 
-          {/* Tab toggle */}
-          <div className="print-hide">
-            <StatisticsNavigation value={tab} onChange={setTab} compact />
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-4 py-2 text-sm" style={{ color: C.text, background: C.surface }}>
+            <input type="checkbox" checked={excludeShortPhases} onChange={event => setExcludeShortPhases(event.target.checked)} className="h-4 w-4 accent-cyan-400" />
+            {tr("Vynechat fáze kratší než 1 minutu")}</label>
+
+          {/* Export buttons (mobile) */}
+          <div className="flex items-center gap-2 print-hide">
+            <button
+              onClick={handlePrint}
+              title={t("Vytisknout report záložky {0} v novém okně", tr(tabLabelMap[tab]))}
+              className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-xs font-bold uppercase tracking-widest"
+              style={{
+                background: C.surface,
+                color: C.text,
+                border: `1px solid ${C.border}`,
+              }}>
+              <Printer className="w-4 h-4" />
+              {tr("Tisk")}</button>
+            <button
+              onClick={handleExportPdf}
+              title={t("PDF report záložky {0} – v dialogu zvolte Uložit jako PDF", tr(tabLabelMap[tab]))}
+              className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-xs font-bold uppercase tracking-widest"
+              style={{
+                background: C.surface,
+                color: C.text,
+                border: `1px solid ${C.border}`,
+              }}>
+              <FileDown className="w-4 h-4" />
+              {tr("PDF")}</button>
+            <button
+              onClick={handleExportCsv}
+              title={t("Stáhnout data záložky {0} jako CSV", tr(tabLabelMap[tab]))}
+              className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-xs font-bold uppercase tracking-widest"
+              style={{
+                background: C.surface,
+                color: C.text,
+                border: `1px solid ${C.border}`,
+              }}>
+              <Sheet className="w-4 h-4" />
+              {tr("CSV")}</button>
           </div>
 
-          <div key={activeHospitalId ?? 'none'} id={`statistics-panel-${tab}`} role="tabpanel" aria-labelledby={`statistics-tab-${tab}`} tabIndex={0} className="stats-tab-panel min-w-0">
-          {tab !== 'vykonnost' && statisticsError ? statisticsLoadError : tab !== 'vykonnost' && isStatisticsLoading ? <StatisticsPreloader progress={statisticsProgress} label={`Načítání: ${tabLabelMap[tab]}`} /> : <>
+          {tab === 'prehled' && <Dialog.Trigger asChild>
+            <button type="button" className="print-hide min-h-11 rounded-xl px-4 py-2 text-sm font-medium" style={{ background: C.surface, color: C.text, border: `1px solid ${C.border}` }}>
+              <ClipboardList className="mr-2 inline h-4 w-4" aria-hidden="true" />{tr('Export dne')}
+            </button>
+          </Dialog.Trigger>}
+          <button type="button" onClick={() => setExportOpen(true)} className="min-h-11 rounded-xl px-4 py-2 text-sm font-medium" style={{ background: C.surface, color: C.text, border: `1px solid ${C.border}` }}><FileDown className="mr-2 inline h-4 w-4" />{tr("Export všech statistik za období")}</button>
+
+          <div key={activeHospitalId ?? 'none'} id={`statistics-panel-${navigationTab}`} role="tabpanel" aria-labelledby={`statistics-tab-${navigationTab}`} tabIndex={0} className="stats-tab-panel min-w-0">
+          {tr(tab !== 'vykonnost' && statisticsError ? statisticsLoadError : tab !== 'vykonnost' && isStatisticsLoading ? <StatisticsPreloader progress={statisticsProgress} label={t("Načítání: {0}", tr(tabLabelMap[tab]))} /> : <>
           {/* ── Přehled ── (vždy renderováno při tisku, bez page-breaks) */}
-          {(tab === 'prehled') && (
+          {tr((tab === 'prehled') && (
             <div className="flex flex-col gap-3 print-section">
 
-              <div className="grid grid-cols-2 gap-2.5">
-                {[
-                  { l: 'Obsazeno', v: `${busyCount}/${rooms.length}`, c: C.orange },
-                  { l: 'Volno', v: `${freeCount}/${rooms.length}`, c: C.green },
-                  { l: `Výkony (${period})`, v: totalOps, c: C.accent },
-                  { l: `Využití (${period})`, v: hasPeriodCapacity ? `${avgUtil}%` : '—', c: C.text },
-                ].map(k => (
-                  <div
-                    key={k.l}
-                    className="statistics-kpi-card m-unified-card p-4"
-                  >
-                    <p className="m-unified-card-title stats-card-title">
-                      {k.l}
-                    </p>
-                    <p className="text-2xl font-semibold mt-2 tabular-nums" style={{ color: k.c }}>
-                      {k.v}
-                    </p>
-                  </div>
-                ))}
-              </div>
+              <OverviewMeasures items={[
+                { label: 'Obsazeno', value: `${busyCount}/${rooms.length}`, color: C.orange },
+                { label: 'Volno', value: freeCount, color: C.green },
+                { label: `Výkony (${period})`, value: totalOps },
+                { label: `Využití (${period})`, value: hasPeriodCapacity ? `${avgUtil} %` : '—' },
+              ]} />
 
               {/* Srovnání období */}
               <MobileCard className="m-unified-card">
                 <div className="m-unified-card-header mb-3">
-                  <h2 className="m-unified-card-title stats-card-title">Srovnání období</h2>
+                  <h2 className="m-unified-card-title stats-card-title">{tr("Srovnání období")}</h2>
                 </div>
                 <StatisticsTrendStrip period={period} palette={C} />
               </MobileCard>
 
-              {/* Mini trend chart */}
-              <MobileCard className="m-unified-card">
-                <div className="m-unified-card-header mb-3">
-                  <h2 className="m-unified-card-title stats-card-title">Využití jednotlivých sálů</h2>
-                </div>
-                <BarList
-                  max={100}
-                  barHeight={7}
-                  items={utilData.map(d => ({
-                    label: d.full,
-                    value: d.v,
-                    display: `${d.v}%`,
-                    color: d.v >= 80 ? C.green : d.v >= 50 ? C.yellow : d.v > 0 ? C.orange : C.red,
-                  }))}
-                  emptyText="Žádné sály k zobrazení."
-                />
-                <div className="flex items-center justify-between text-[11px] mt-3 px-1" style={{ color: C.muted }}>
-                  <span>Nejvyšší: <span className="font-semibold" style={{ color: C.text }}>{hasPeriodCapacity ? `${peakUtil}%` : '—'}</span></span>
-                  <span>Nejnižší: <span className="font-semibold" style={{ color: C.text }}>{hasPeriodCapacity ? `${minUtil}%` : '—'}</span></span>
-                </div>
-              </MobileCard>
+              {specialtyBreakdown}
+
+              <OverviewWorkingHours rows={overviewPeriodRoomRows} />
+              <p className="flex flex-wrap justify-between gap-2 px-1 text-xs" style={{ color: C.muted }}>
+                <span>{tr("Nejvyšší: ")}{hasPeriodCapacity ? `${peakUtil} %` : '—'}</span>
+                <span>{tr("Nejnižší: ")}{hasPeriodCapacity ? `${minUtil} %` : '—'}</span>
+              </p>
             </div>
-          )}
+          ))}
 
           {/* ── Sály ── (propracovaný RoomsTab) */}
-          {(tab === 'saly') && (
+          {tr((tab === 'saly') && (
             <div className="flex flex-col gap-3 print-section">
 
               <RoomsTab
@@ -1010,10 +1198,10 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
                 workflowSteps={WORKFLOW_STEPS}
               />
             </div>
-          )}
+          ))}
 
           {/* ── Fáze — propracovaný PhasesTab ── */}
-          {(tab === 'faze') && (
+          {tr((tab === 'faze') && (
             <div className="flex flex-col gap-3 print-section">
 
               <PhasesTab
@@ -1026,9 +1214,9 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
                 workflowAgg={workflowAgg}
               />
             </div>
-          )}
+          ))}
 
-          {(tab === 'vykonnost') && (
+          {tr((tab === 'vykonnost') && (
             <div className="flex flex-col gap-3 print-section">
               <PerformanceTab
                 rooms={allRooms}
@@ -1042,10 +1230,20 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
                 onRefresh={() => { void performance.refresh(); }}
               />
             </div>
-          )}
+          ))}
+
+          {tr((navigationTab === 'finance') && (
+            <div className="mb-3 print-hide">
+            <MobilePillTabs<'finance' | 'sazby'>
+              tabs={[{ id: 'finance', label: 'Finance' }, { id: 'sazby', label: 'Nastavení sazby' }]}
+              value={tab === 'sazby' ? 'sazby' : 'finance'}
+              onChange={setTab}
+            />
+            </div>
+          ))}
 
           {/* ── Finance & náklady (z hourly_operating_cost × historie) ── */}
-          {(tab === 'finance') && (
+          {tr((tab === 'finance') && (
             <div className="flex flex-col gap-3 print-section">
 
               <FinanceTab
@@ -1058,10 +1256,10 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
                 notifications={notifications}
               />
             </div>
-          )}
+          ))}
 
-          {/* ── Hodinové sazby — samostatná správa nákladových sazeb ── */}
-          {(tab === 'sazby') && (
+          {/* ── Hodinové sazby — sekce Financí se správou nákladových sazeb ── */}
+          {tr((tab === 'sazby') && (
             <div className="flex flex-col gap-3 print-section">
 
               <FinanceTab
@@ -1074,13 +1272,13 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
                 view="rates"
               />
             </div>
-          )}
+          ))}
 
           {/* ── Notifikace ── */}
-          {(tab === 'notifikace') && (
+          {tr((tab === 'notifikace') && (
             <div className="flex flex-col gap-3 print-section">
 
-              <MobileSectionLabel>Přehled notifikací</MobileSectionLabel>
+              <MobileSectionLabel>{tr("Přehled notifikací")}</MobileSectionLabel>
               <NotificationsTab
                 notifications={notifications}
                 statusHistory={allStatusHistory}
@@ -1089,477 +1287,221 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
                 periodLabel={periodLabelMap[period]}
               />
             </div>
-          )}
+          ))}
 
 
           {/* ── Zařízení ── */}
-          {(tab === 'zarizeni') && (
+          {tr((tab === 'zarizeni') && (
             <div className="flex flex-col gap-3 print-section">
 
-              <MobileSectionLabel>Připojená zařízení</MobileSectionLabel>
+              <MobileSectionLabel>{tr("Připojená zařízení")}</MobileSectionLabel>
               <DevicesTab
                 devices={devices}
                 periodLabel={periodLabelMap[period]}
               />
             </div>
-          )}
-          </>}
+          ))}
+          </>)}
           </div>
         </div>
       </div>
-      )}
+      ))}
 
       {/* ========== DESKTOP (hidden md:block) ========== */}
-      {!isMobileViewport && (
-      <div className="statistics-module statistics-settings statistics-desktop hidden md:block w-full" data-print-area="statistics">
-      {/* ── Module header — stejný vzor jako ostatní desktopové moduly ── */}
-      <header className="mb-7 print-hide">
-        <ModulePageHeading
+      {tr(!isMobileViewport && (
+      <div className="statistics-module statistics-settings statistics-desktop hidden md:block w-full" data-print-area="statistics"
+        data-stats-design={tab === 'prehled' || navigationTab === 'finance' || sectionTab ? 'astra' : undefined} data-astra-tone={tone}>
+      <header className="statistics-page-header mb-7 print-hide">
+        <ModulePageHeading showClock={false}
           icon={BarChart3}
-          kicker="OPERATINGROOM CONTROL"
-          title="STATISTIKY"
+          kicker={tr("OPERATINGROOM CONTROL")}
+          title={tr("STATISTIKY")}
         />
+        <div className="astra-header-nav">
+          <StatisticsNavigation value={navigationTab} onChange={setTab} />
+          <AstraToneSwitch tone={tone} onSwitch={switchTone} />
+        </div>
+        <LiveClock />
       </header>
 
-      {/* Sdílená ovládací lišta ve stylu Nastavení; na menší šířce se zalomí. */}
-      <div
-        className="statistics-tabs stats-commandbar print-hide mb-4"
-        style={{ border: `1px solid ${C.border}` }}
-      >
-        {/* Záložky */}
-        <div className="stats-commandbar-nav">
-          <StatisticsNavigation value={tab} onChange={setTab} />
+      <div className="statistics-tabs stats-commandbar print-hide mb-4" style={{ border: `1px solid ${C.border}` }}>
+        <div className="stats-commandbar-filters">
+          {/* Přehled je vždy za provozní den, místo období má přepínač sekcí dne; číslo je počet sálů nebo fází v tabulce sekce. */}
+          {navigationTab === 'finance' && (
+            <>
+            <div className="stats-day-title">
+              <p>{tr('Finance')} <span aria-hidden="true">/</span> <b>{tr(tab === 'sazby' ? 'Nastavení sazby' : FINANCE_SECTIONS.find(section => section.value === financeSection)?.label)}</b></p>
+              <h2>{tab === 'sazby' ? tr('Hodinové sazby operačních sálů') : financeScopeLabel}</h2>
+            </div>
+            <div className="print-hide" role="group" aria-label={tr('Sekce financí')}>
+              {FINANCE_SECTIONS.map(({ value, label, Icon }) => <button key={value} type="button" aria-pressed={tab === 'finance' && financeSection === value} onClick={() => { setTab('finance'); setFinanceSection(value); }}>
+                <Icon size={16} aria-hidden="true" />{tr(label)}<span aria-hidden="true">{financeHeader.counts?.[value] || '—'}</span></button>)}
+              {/* Sazby jsou nastavení všech sálů, na období ani na načtené historii nezávisí. */}
+              <button type="button" aria-pressed={tab === 'sazby'} onClick={() => setTab('sazby')}>
+                <SlidersHorizontal size={16} aria-hidden="true" />{tr('Nastavení sazby')}<span aria-hidden="true">{allRooms.length || '—'}</span></button>
+            </div>
+            </>
+          )}
+          {sectionTab && isSectionTab(tab) && (
+            <>
+            <div className="stats-day-title">
+              <p>{tr(sectionTab.label)} <span aria-hidden="true">/</span> <b>{tr(sectionTab.sections.find(section => section.value === tabSections[tab])?.label)}</b></p>
+              <h2>{tabScopeLabel}</h2>
+            </div>
+            <div className="print-hide" role="group" aria-label={tr(sectionTab.group)}>
+              {sectionTab.sections.map(({ value, label, Icon }) => <button key={value} type="button" aria-pressed={tabSections[tab] === value} onClick={() => setTabSections(current => ({ ...current, [tab]: value }))}>
+                <Icon size={16} aria-hidden="true" />{tr(label)}<span aria-hidden="true">{tabHeader.counts?.[value] || '—'}</span></button>)}
+            </div>
+            </>
+          )}
+          {tab === 'prehled' ? (
+            <>
+            <div className="stats-day-title">
+              <p>{tr('Přehled')} <span aria-hidden="true">/</span> <b>{tr(DAY_REPORT_VIEWS[dayView])}</b></p>
+              <h2>{metricsDay.toLocaleDateString(getAppLocale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</h2>
+            </div>
+            <div className={`${overviewStyles.switch} print-hide`} role="group" aria-label={tr("Provozní přehled")}>
+              <button type="button" aria-pressed={dayView === 'rooms'} onClick={() => setDayView('rooms')}><LayoutGrid size={16} aria-hidden="true" />{tr("Sály")}<span aria-hidden="true">{dayRooms.length}</span></button>
+              <button type="button" aria-pressed={dayView === 'summary'} onClick={() => setDayView('summary')}><PieChart size={16} aria-hidden="true" />{tr("Souhrn dne")}<span aria-hidden="true">{dayPhaseSummary.phases.length}</span></button>
+              <button type="button" aria-pressed={dayView === 'metrics'} onClick={() => setDayView('metrics')}><Clock3 size={16} aria-hidden="true" />{tr("Časové metriky")}<span aria-hidden="true">{dayRooms.length}</span></button>
+              <button type="button" aria-pressed={dayView === 'errors'} onClick={() => setDayView('errors')}><TriangleAlert size={16} aria-hidden="true" />{tr("Chybné zadání")}<span aria-hidden="true">{dayStarts.length > 0 ? dayEntryErrorCount : '—'}</span></button>
+            </div>
+            </>
+          ) : (
+            <div className="stats-commandbar-period">
+              {/* Výkonnost má vlastní výběr měsíce a sálu vedle kalendáře. */}
+              {tab !== 'vykonnost' && tab !== 'sazby' && tab !== 'zarizeni' && (
+                <div role="group" aria-label={tr("Období")} className="flex items-center gap-1 rounded-lg"
+                  style={{ background: C.surface, border: `1px solid ${C.border}` }}>
+                  {(['den', 'týden', 'měsíc', 'rok'] as Period[]).map(p => (
+                    <button key={p} type="button" onClick={() => { setPeriod(p); setFinancePeriodKey(key => key + 1); }} aria-pressed={period === p && !(tab === 'finance' && financeHeader.day) && !(sectionTab && tabHeader.day)}
+                      style={{ background: period === p ? C.surfaceActive : 'transparent', color: period === p ? C.text : C.muted }}>
+                      {tr(p.charAt(0).toUpperCase() + p.slice(1))}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          {/* Notifikace a zařízení z délek fází nevycházejí. */}
+          {tab !== 'prehled' && tab !== 'sazby' && tab !== 'notifikace' && tab !== 'zarizeni' && (
+            <>
+              <label className="stats-phase-filter" title={tr("Filtr nemění počty výkonů ani uložené záznamy.")}>
+                <input type="checkbox" checked={excludeShortPhases} onChange={event => setExcludeShortPhases(event.target.checked)}
+                  aria-describedby="stats-phase-filter-note" className="h-4 w-4 shrink-0 accent-cyan-400" />
+                {tr("Vynechat fáze kratší než 1 minutu")}
+              </label>
+              <span className="sr-only" id="stats-phase-filter-note">{tr("Filtr nemění počty výkonů ani uložené záznamy.")}</span>
+            </>
+          )}
         </div>
-
-        {/* Období a export vpravo, oddělené svislou linkou */}
-        <div className="stats-commandbar-actions">
-          <span aria-hidden className="h-6 w-px" style={{ background: C.border }} />
-
-          <div className="stats-commandbar-period">
-          {tab === 'vykonnost' ? (
-            <span className="px-3 py-1.5 text-[12px] font-medium whitespace-nowrap" style={{ color: C.muted }}>
-              12 kalendářních měsíců
-            </span>
-          ) : <div className="flex items-center gap-1 p-1 rounded-lg"
-            style={{ background: C.surface, border: `1px solid ${C.border}` }}>
-            {(['den','týden','měsíc','rok'] as Period[]).map(p=>(
-              <button key={p} onClick={()=>setPeriod(p)} aria-pressed={period === p}
-                className="px-3 py-1.5 rounded-md text-[12px] font-medium whitespace-nowrap"
-                style={{
-                  background: period === p ? C.surfaceActive : 'transparent',
-                  color: period === p ? C.text : C.muted,
-                }}>
-                {p.charAt(0).toUpperCase() + p.slice(1)}
-              </button>
-            ))}
-          </div>}
-          </div>
-
-          <span aria-hidden className="h-6 w-px" style={{ background: C.border }} />
-
-          <button
-            onClick={handlePrint}
-            title={`Vytisknout report záložky ${tabLabelMap[tab]} v novém okně`}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium whitespace-nowrap"
-            style={{ color: C.muted, border: `1px solid ${C.border}` }}>
-            <Printer className="w-4 h-4" />
-            Tisk
+        <div className="stats-commandbar-actions" role="group" aria-label={tr("Tisk a export")}>
+          <button type="button" onClick={handlePrint} title={t("Vytisknout report záložky {0} v novém okně", activeReportLabel)}>
+            <Printer size={16} aria-hidden="true" />{tr("Tisk")}
           </button>
-          <button
-            onClick={handleExportPdf}
-            title={`PDF report záložky ${tabLabelMap[tab]} – v dialogu zvolte Uložit jako PDF`}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium whitespace-nowrap"
-            style={{ color: C.muted, border: `1px solid ${C.border}` }}>
-            <FileDown className="w-4 h-4" />
-            PDF
+          <button type="button" onClick={handleExportPdf} title={t("PDF report záložky {0} – v dialogu zvolte Uložit jako PDF", activeReportLabel)}>
+            <FileDown size={16} aria-hidden="true" />{tr("PDF")}
           </button>
-          <button
-            onClick={handleExportCsv}
-            title={`Stáhnout data záložky ${tabLabelMap[tab]} jako CSV pro tabulkový procesor`}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium whitespace-nowrap"
-            style={{ color: C.muted, border: `1px solid ${C.border}` }}>
-            <Sheet className="w-4 h-4" />
-            CSV
+          <button type="button" onClick={handleExportCsv} title={t("Stáhnout data záložky {0} jako CSV pro tabulkový procesor", activeReportLabel)}>
+            <Sheet size={16} aria-hidden="true" />{tr("CSV")}
           </button>
-          <button type="button" onClick={() => setExportOpen(true)} className="flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-[12px] font-medium" style={{ color: C.text, background: C.surface, border: `1px solid ${C.border}` }}><FileDown className="h-4 w-4" />Export období</button>
+          {tab === 'prehled' && <Dialog.Trigger asChild>
+            <button type="button" data-day-export><ClipboardList size={16} aria-hidden="true" />{tr('Export dne')}</button>
+          </Dialog.Trigger>}
+          <button type="button" onClick={() => setExportOpen(true)} className="stats-period-export" title={tr('Export všech statistik za období')}>
+            <FileDown size={16} aria-hidden="true" />{tr("Export období")}
+          </button>
         </div>
-      </div>
-
-      <div className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-2 print-hide">
-        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm" style={{ color: C.text }}>
-          <input type="checkbox" checked={excludeShortPhases} onChange={event => setExcludeShortPhases(event.target.checked)} className="h-4 w-4 accent-cyan-400" />
-          Vynechat fáze kratší než 1 minutu
-        </label>
-        <span className="text-xs" style={{ color: C.muted }}>Filtr nemění počty výkonů ani uložené záznamy.</span>
+        {/* Srovnání se počítá za posledních 24 hodin, ne za vybraný den. */}
+        {tab === 'prehled' && <StatisticsTrendStrip period={period} palette={C} windowLabel="24 h" />}
       </div>
 
       {/* ── Tab content ──
           Obrazovka zůstává nezávislá na samostatném tiskovém reportu. */}
-      <div key={activeHospitalId ?? 'none'} id={`statistics-panel-${tab}`} role="tabpanel" aria-labelledby={`statistics-tab-${tab}`} tabIndex={0} className="stats-tab-panel min-w-0">
-        {tab !== 'vykonnost' && statisticsError ? statisticsLoadError : tab !== 'vykonnost' && isStatisticsLoading ? <StatisticsPreloader progress={statisticsProgress} label={`Načítání: ${tabLabelMap[tab]}`} /> : <>
-        {(tab==='prehled') && (
-          <div key="prehled" className="space-y-5 print-section">
-
-            {/* ── Hero panel — velký prstenec vytížení, doporučení a stavy sálů.
-                   Stejný vizuální jazyk jako režim „Fáze" v Toku pacienta. ── */}
-            <Card className="p-4 sm:p-6">
-              {/* Listování po dnech / kalendář — stejný styl jako v Toku pacienta */}
-              <div className="flex flex-wrap items-center justify-between gap-3 mb-7 print-hide">
-                <div>
-                  <p className="text-lg font-semibold" style={{ color: C.text }}>
-                    {formatDayLabel(metricsDay)}
-                  </p>
-                  <p className="text-[12px] capitalize" style={{ color: C.muted }}>
-                    {metricsDay.toLocaleDateString('cs-CZ', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
-                  </p>
-                  <p className="text-[11px] mt-0.5" style={{ color: C.faint }}>
-                    Provozní den 7:00 – 6:59 (noční výkony patří do dne zahájení)
-                  </p>
-                </div>
-                {/* Přepínač: souhrn dne ↔ rozpad po sálech (orbit).
-                    Výběr data řeší glassmorph kalendář pod panelem doporučení. */}
-                <button
-                  onClick={() => setHeroMode(m => (m === 'orbit' ? 'summary' : 'orbit'))}
-                  aria-pressed={heroMode === 'summary'}
-                  title={heroMode === 'orbit'
-                    ? 'Přepnout na souhrn dne (fáze operačního cyklu)'
-                    : 'Přepnout na rozpad po sálech'}
-                  className="h-10 px-4 rounded-lg text-xs font-semibold flex items-center gap-2"
-                  style={heroMode === 'summary'
-                    ? { background: C.surfaceActive, color: C.accent, border: `1px solid ${C.border}` }
-                    : { background: C.surface, color: C.text, border: `1px solid ${C.border}` }}
-                >
-                  {heroMode === 'orbit'
-                    ? <BarChart3 className="w-4 h-4" />
-                    : <Layers className="w-4 h-4" />}
-                  {heroMode === 'orbit' ? 'Souhrn dne' : 'Rozpad po sálech'}
-                </button>
-              </div>
-
-              {/* Mřížka: vlevo prstenec + fáze pod ním (společně vycentrované),
-                  vpravo panel doporučení. Malé prstence tak sedí přesně
-                  pod středem velkého grafu. */}
-              {/* V rozpadu po sálech přibývá prostřední sloupec s fázemi
-                  vybraného výkonu — vlevo od doporučení a kalendáře. */}
-              <div
-                className={`grid grid-cols-1 gap-8 items-start ${
-                  heroMode === 'orbit' && orbitRoom
-                    ? '2xl:grid-cols-[minmax(0,1fr)_minmax(0,260px)_minmax(0,300px)]'
-                    : 'xl:grid-cols-[minmax(0,1fr)_minmax(0,320px)]'
-                }`}
-              >
-                <div className="flex flex-col items-center">
-                  {heroMode === 'orbit' ? (
-                    /* Orbit — sály, po kliknutí rozpad výkonů vybraného sálu */
-                    orbitRoom ? (
-                      <>
-                        {/* Drobečková navigace zpět na přehled sálů */}
-                        <div className="w-full flex items-center justify-between gap-3 mb-4">
-                          <button
-                            onClick={() => setOrbitRoomId(null)}
-                            className="h-9 px-3 rounded-xl text-[12px] font-semibold flex items-center gap-1.5 transition-colors"
-                            style={{ background: C.surface, color: C.text, border: `1px solid ${C.border}` }}
-                          >
-                            <ChevronLeft className="w-4 h-4" /> Všechny sály
-                          </button>
-                          <p className="text-[13px] font-bold truncate" style={{ color: C.text }}>
-                            {orbitRoom.name}
-                            <span className="font-medium" style={{ color: C.muted }}> · výkony dne</span>
-                          </p>
-                        </div>
-
-                        <OrbitRings
-                          center={{
-                            value: calculateRoomUtilizationForDay(orbitRoom, dayHistory, metricsDay),
-                            color: C.accent,
-                            kicker: 'Vytížení sálu',
-                          }}
-                          items={roomOperationRings}
-                          onSelect={(id) => setSelectedOpId(cur => (cur === id ? null : id))}
-                          selectedId={selectedOpId}
-                          emptyText="V tento den nemá sál žádný zaznamenaný výkon."
-                        />
-
-                        {/* Legenda fází cyklu */}
-                        {roomPhaseLegend.length > 0 && (
-                          <div className="w-full mt-5 pt-4" style={{ borderTop: `1px solid ${C.border}` }}>
-                            <StatSectionLabel className="mb-3">Fáze cyklu</StatSectionLabel>
-                            <div className="flex flex-wrap justify-center gap-x-5 gap-y-2">
-                              {roomPhaseLegend.map(p => (
-                                <span key={p.name} className="flex items-center gap-1.5 text-[12px]" style={{ color: C.muted }}>
-                                  <span className="w-2.5 h-2.5 rounded-full" style={{ background: p.color }} />
-                                  {p.name}
-                                  <span className="font-bold tabular-nums" style={{ color: C.text }}>
-                                    {fmtDurationMin(p.ms / 60000)}
-                                  </span>
-                                </span>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-
-                        {roomOperationRings.length > 0 && (
-                          <p className="text-[12px] mt-4 text-center" style={{ color: C.muted }}>
-                            {roomOperationRings.length}{' '}
-                            {roomOperationRings.length === 1
-                              ? 'výkon'
-                              : roomOperationRings.length <= 4 ? 'výkony' : 'výkonů'} ·
-                            <span style={{ color: C.faint }}> každý prstenec je jeden operační cyklus</span>
-                          </p>
-                        )}
-                      </>
-                    ) : (
-                      <>
-                        <OrbitRings
-                          center={{
-                            value: dayStats.avgUtil,
-                            valueLabel: dayStats.openRooms > 0 ? undefined : '—',
-                            color: dayStats.avgUtil >= 80 ? C.green : dayStats.avgUtil >= 50 ? C.accent : dayStats.avgUtil > 0 ? C.orange : C.red,
-                            kicker: 'Průměr',
-                          }}
-                          items={orbitRooms}
-                          onSelect={(id) => setOrbitRoomId(id)}
-                        />
-                        <p className="text-[12px] mt-4 text-center" style={{ color: C.muted }}>
-                          Vytížení jednotlivých sálů · {dayStats.totalOps} výkonů celkem ·
-                          <span style={{ color: C.faint }}> klikni na sál pro rozpad výkonů</span>
-                        </p>
-                      </>
-                    )
-                  ) : (
-                    <>
-                      <GaugeRing
-                        value={dayStats.avgUtil}
-                        valueLabel={dayStats.openRooms > 0 ? undefined : '—'}
-                        size={340}
-                        color={dayStats.avgUtil >= 80 ? C.green : dayStats.avgUtil >= 50 ? C.accent : dayStats.avgUtil > 0 ? C.orange : C.red}
-                        kicker="Vytížení sálů"
-                        sublabel={`${dayStats.totalOps} výkonů · ${dayStats.activeRooms}/${dayRooms.length} sálů v provozu`}
-                      />
-
-                      {/* Fáze operačního cyklu — podíl času jednotlivých statusů */}
-                      <div className="w-full mt-8 pt-7" style={{ borderTop: `1px solid ${C.border}` }}>
-                        <StatSectionLabel className="mb-3">Fáze operačního cyklu</StatSectionLabel>
-                        {dayPhaseRings.length > 0 && (
-                          <p className="mb-6 text-center text-[12px] leading-relaxed" style={{ color: C.muted }}>
-                            {dayPhaseNote}
-                          </p>
-                        )}
-                        <RingRow
-                          items={dayPhaseRings}
-                          emptyText="Pro vybraný den nejsou zaznamenané fáze."
-                        />
-                      </div>
-                    </>
-                  )}
-                </div>
-
-                {/* Prostřední sloupec — fáze vybraného výkonu (jen v rozpadu) */}
-                {heroMode === 'orbit' && orbitRoom && (
-                  <PhasePanel
-                    title="Fáze výkonu"
-                    subtitle={selectedOp?.label}
-                    items={selectedOpPhases}
-                    emptyText="Klikni na výkon v grafu a zobrazí se rozpad jeho fází."
-                  />
-                )}
-
-                {/* Pravý sloupec — doporučení a kalendář */}
-                <div className="flex flex-col gap-4">
-                  <InsightPanel
-                    accent={dayStats.avgUtil >= 80 ? C.green : C.accent}
-                    items={overviewInsights}
-                  />
-
-                  <div className="print-hide">
-                    <GlassCalendar
-                      value={metricsDay}
-                      onChange={setMetricsDay}
-                      heat={dayActivityHeat}
-                      accent={C.accent}
-                      today={operationalToday()}
-                    />
+      <div key={activeHospitalId ?? 'none'} id={`statistics-panel-${navigationTab}`} role="tabpanel" aria-labelledby={`statistics-tab-${navigationTab}`} tabIndex={0} className="stats-tab-panel min-w-0">
+        {tr(tab !== 'vykonnost' && statisticsError ? statisticsLoadError : tab !== 'vykonnost' && isStatisticsLoading ? <StatisticsPreloader progress={statisticsProgress} label={t("Načítání: {0}", tr(tabLabelMap[tab]))} /> : <>
+        {tr((tab==='prehled') && (
+          <div key="prehled" className={`${overviewStyles.overview} print-section`}>
+            <div className={overviewStyles.dayLayout}>
+              <section className={overviewStyles.dayPanel} aria-label={tr("Provozní den")}>
+                {/* Jeden box: den s ukazateli a data; den se vybírá v kalendáři vedle. Společný všem sekcím Přehledu. */}
+                <div className={overviewStyles.tableCard}>
+                  <div className={overviewStyles.dayHeader}>
+                    <OverviewMeasures inline items={[
+                      { label: 'Výkony', hint: 'Začátky po hodinách', icon: <ClipboardList size={17} />, value: dayStats.totalOps,
+                        graphic: dayStarts.length > 0 && <OverviewStartHours starts={dayStarts} />,
+                        foot: dayPeakHour ? { tone: 'info', label: 'Nejvíc začátků', text: dayPeakHour } : { tone: 'info', label: 'Bez výkonu' } },
+                      { label: 'Vytížení sálů', hint: 'Průměr plánovaně otevřených sálů', icon: <Gauge size={17} />,
+                        value: dayStats.openRooms > 0 ? `${dayStats.avgUtil} %` : '—',
+                        graphic: dayStats.openRooms > 0 && <OverviewMeter percent={dayStats.avgUtil} label="Vytížení sálů" />,
+                        foot: overviewInsights[0] && { tone: overviewInsights[0].tone, label: overviewInsights[0].title, text: t('Otevřeno {0}', dayStats.openRooms) } },
+                      { label: 'Sály s provozem', hint: 'Plný dílek je sál s provozem', icon: <LayoutGrid size={17} />,
+                        value: `${dayStats.activeRooms} / ${dayRooms.length}`,
+                        graphic: dayRooms.length > 0 && <OverviewRoomTicks rooms={dayRoomActivity} />,
+                        foot: dayIdleRooms.length > 0
+                          ? { tone: 'warn', label: 'Bez provozu', text: dayIdleRooms.join(', ') }
+                          : { tone: 'good', label: 'Všechny sály v provozu' } },
+                    ]} />
                   </div>
-                </div>
-              </div>
-            </Card>
 
-            {/* KPI strip */}
-            <div className="stats-overview-metrics"
-              style={{border:`1px solid ${C.border}`}}>
-              {[
-                {l:'Sálů celkem',      v:rooms.length,                          c:C.text},
-                {l:'Obsazeno',         v:`${busyCount} / ${rooms.length}`,       c:C.orange},
-                {l:'Volno',            v:`${freeCount} / ${rooms.length}`,       c:C.green},
-                {l:'Úklid + Údržba',  v:`${cleanCount+maintCount}`,             c:C.accent},
-                {l:`Využití (${period})`,v:hasPeriodCapacity ? `${avgUtil}%` : '—', c:C.text},
-                {l:'Nejvyšší využití sálu', v:hasPeriodCapacity ? `${peakUtil}%` : '—', c:peakUtil>90?C.red:C.orange},
-                {l:'Nejnižší využití sálu', v:hasPeriodCapacity ? `${minUtil}%` : '—', c:C.muted},
-                {l:`Výkony (${period})`,v:totalOps,                             c:C.accent},
-              ].map((k,i)=>(
-                <div key={i} className="flex flex-col justify-between px-4 py-3"
-                  style={{background:C.surface,borderRight:i<7?`1px solid ${C.border}`:undefined}}>
-                  <p className="text-[9px] font-semibold uppercase tracking-[0.12em] mb-2.5" style={{color:C.muted}}>{k.l}</p>
-                  <p className="text-2xl font-light leading-none" style={{color:k.c}}>{k.v}</p>
-                </div>
-              ))}
-            </div>
-
-            {/* Srovnání období — trend klíčových metrik proti minulému období a loňsku */}
-            <div className="space-y-2">
-              <SectionLabel>Srovnání období</SectionLabel>
-              <StatisticsTrendStrip period={period} palette={C} />
-            </div>
-
-            {/* Per-room KPI strips — provozní metriky s listováním po dnech */}
-            <div className="space-y-3">
-              {/* Hlavička sekce + navigace po dnech */}
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <SectionLabel>
-                  Jednotlivé sály — provozní metriky ({formatDayLabel(metricsDay)})
-                </SectionLabel>
-                <div className="print-hide">
-                  <DayNavigator value={metricsDay} onChange={setMetricsDay} today={operationalToday()} />
-                </div>
-              </div>
-
-              <RoomMetricsTable rows={dayRooms.map(r => {
-                const dayIdx = weekdayIndex(metricsDay);
-                const opsInHours = countOperationsForDay(r, dayHistory, metricsDay);
-                const util = calculateRoomUtilizationForDay(r, dayHistory, metricsDay);
-                const activeMins = Math.round(calculateActiveMinutesForDay(r, dayHistory, metricsDay));
-                const totalMins = Math.round(getRoomWorkingMinutesForDate(r, metricsDay));
-                const dayHoursLabel = formatRoomWorkingHours(r, dayIdx);
-                const dayHours = getRoomWorkingHours(r, dayIdx);
-                // Skutečně odpauzovaný čas sálu (události pause/resume), ne
-                // plánovaná přestávka z rozvrhu.
-                const pausedMins = calculatePausedMinutesForDay(r, dayHistory, metricsDay);
-                const closed = !dayHours.enabled;
-                // Přesah = odoperováno nad rámec plánované kapacity dne
-                const overtimeMins = calculateOvertimeMinutesForDay(r, dayHistory, metricsDay);
-                const utilColor = util >= 80 ? C.green
-                  : util >= 50 ? C.yellow
-                  : util > 0 ? C.orange : C.muted;
-
-                const flags: string[] = [];
-                if (r.isEmergency) flags.push('EMERG');
-                if (r.isSeptic)    flags.push('SEPT');
-                const flagsColor = r.isEmergency ? C.orange : r.isSeptic ? C.red : C.faint;
-                return {
-                  id: r.id,
-                  name: r.name,
-                  statusLabel: roomStatusLabel(r),
-                  statusColor: flags.length > 0 ? flagsColor : roomStatusColor(r),
-                  flags,
-                  flagsColor,
-                  utilization: totalMins > 0 ? util : null,
-                  utilizationColor: utilColor,
-                  operations: opsInHours,
-                  workingHours: dayHoursLabel,
-                  closed,
-                  pausedMinutes: pausedMins,
-                  activeMinutes: activeMins,
-                  capacityMinutes: totalMins > 0 ? totalMins : null,
-                  overtimeMinutes: totalMins > 0 ? overtimeMins : null,
-                };
-              })} />
-            </div>
-
-            {/* Row 1 odstraněna — „Využití jednotlivých sálů" i „Stav sálů — podíl"
-                duplikovaly údaje z KPI pásu a provozních metrik sálů výše. */}
-
-            {/* Row 2: Ops per room + Dept + 7-day trend */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-              <OverviewMetricList title="Výkony / sál (24 h)"
-                  ranked
-                  items={[...roomBarData]
-                    .sort((a, b) => b.ops - a.ops)
-                    .slice(0, 8)
-                    .map(d => ({ label: d.name, value: d.ops, color: d.color }))}
-                  emptyText="Za posledních 24 h bez výkonů."
-                />
-              <OverviewMetricList title="Oddělení — výkony / 24 h"
-                  items={deptMap.slice(0, 7).map(([dept, count]) => ({
-                    label: dept,
-                    value: count,
-                    color: DEPT_COLORS[dept] ?? C.accent,
-                  }))}
-                  emptyText="Za posledních 24 h bez výkonů."
-                />
-              <Card className="p-5">
-                <SectionLabel>Trend výkonů — 7 dní</SectionLabel>
-                {opsTrend.length > 0 ? (
-                  <ColumnChart
-                    items={opsTrend.map((d, i) => ({
-                      label: d.t,
-                      value: d.v,
-                      color: C.accent,
-                      highlight: i === opsTrend.length - 1,
+                {dayView === 'metrics' ? (
+                  <div>
+                    <RoomMetricsTable key={metricsDay.getTime()} title="Provozní metriky jednotlivých sálů" rows={dayMetricsRows()} />
+                  </div>
+                ) : dayView === 'errors' ? (
+                  <OverviewEntryErrors key={metricsDay.getTime()} rooms={dayEntryErrors} columns={operationPhaseColumns}
+                    selectedId={selectedOpId} onSelect={selectOperation} />
+                ) : dayView === 'summary' ? (
+                  <>
+                  <OverviewDayCourse key={`course-${metricsDay.getTime()}`} rooms={dayCourseRooms} phases={operationPhaseColumns}
+                    day={dayCourseBounds} isCurrentDay={metricsDay.getTime() === operationalToday().getTime()}
+                    selectedId={selectedOpId} onSelect={selectOperation} roomIcon={<DoorOpen size={14} />} />
+                  <OverviewRoomCards rows={dayMetricsRows()} operationsByRoom={operationsByRoom}
+                    showStatus={metricsDay.getTime() === operationalToday().getTime()} />
+                  <OverviewPhaseTable key={metricsDay.getTime()} title="Fáze operačního cyklu" phases={dayPhaseSummary.phases} totalMilliseconds={dayPhaseSummary.totalMilliseconds}
+                    pause={dayPhasePauses} note={dayPhaseNote} emptyText="Pro vybraný den nejsou zaznamenané fáze." />
+                  </>
+                ) : (
+                  <OverviewRoomOperations key={metricsDay.getTime()} title="Výkony jednotlivých sálů" selectedId={selectedOpId} columns={operationPhaseColumns}
+                    rooms={orbitRooms.map(room => ({
+                      id: room.id, name: room.label,
+                      utilization: room.centerLabel ?? `${room.percent} %`,
+                      percent: room.percent, color: room.color, closed: room.dimmed === true,
+                      operations: operationsByRoom.get(room.id) ?? [],
                     }))}
-                    height={140}
-                  />
-                ) : <EmptyState title="Bez historických dat" desc="Pro zvolené období nejsou zaznamenané výkony." />}
-              </Card>
-            </div>
+                    onSelect={selectOperation}
+                    emptyText="Žádné sály k zobrazení." />
+                )}
+                </div>
+              </section>
 
-            {/* Row 3: Scatter + Interval compare + Queue */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-              <Card className="p-5">
-                <SectionLabel>Výkony vs. využití — srovnání sálů</SectionLabel>
-                <ScatterGrid
-                  xLabel="Výkony / 24 h"
-                  yLabel="Využití %"
-                  points={scatterData.map(d => ({
-                    label: d.name ?? '—',
-                    x: d.ops,
-                    y: d.util,
-                    size: d.queue,
-                    color: d.util >= 80 ? C.green : d.util >= 50 ? C.yellow : d.util > 0 ? C.orange : C.red,
-                  }))}
-                />
-              </Card>
-              <Card className="p-5">
-                <SectionLabel>Průměrný počet výkonů dle dne v týdnu</SectionLabel>
-                {intervalCompare.length > 0 ? (
-                  <ColumnChart
-                    items={intervalCompare.map(d => ({
-                      label: d.t,
-                      value: d.v,
-                      color: d.v >= 80 ? C.green : d.v >= 60 ? C.accent : d.v >= 40 ? C.yellow : C.orange,
-                    }))}
-                    height={140}
-                  />
-                ) : <EmptyState title="Bez historických dat" desc="Pro zvolené období nejsou zaznamenané výkony." />}
-              </Card>
+              <aside className={overviewStyles.daySidebar} aria-label={tr("Vybraný provozní den")}>
+                <GlassCalendar className={`${overviewStyles.calendar} print-hide`}
+                  value={metricsDay} onChange={setMetricsDay} heat={dayActivityHeat}
+                  accent={OVERVIEW_CALENDAR_ACCENT} today={operationalToday()} browseFuture />
+                <OverviewMeasures inline className={overviewStyles.sideMeasure} items={[{
+                  label: 'Počet chybných zadání (fáze kratší než 1 min)', icon: <TriangleAlert size={17} />,
+                  // Den bez jediného výkonu nemá co kontrolovat, není to nula.
+                  value: dayStarts.length > 0 ? dayShortEntries.reduce((sum, room) => sum + room.count, 0) : '—',
+                  graphic: dayStarts.length > 0 && <OverviewRoomBars rooms={dayShortEntries} label="Chybná zadání po sálech" />,
+                }]} />
+                <section className={overviewStyles.insights}>
+                  <h3>{tr("Doporučení pro vybraný den")}</h3>
+                  <ul>{overviewInsights.map(item => <li key={item.title} data-tone={item.tone}>
+                    <div><strong>{tr(item.title)}</strong><p>{tr(item.text)}</p></div>
+                  </li>)}</ul>
+                </section>
+              </aside>
             </div>
-
-            {/* Row 4: Working hours overview per room */}
-            <div className="space-y-3">
-              <SectionLabel>Přehled pracovních dob sálů (dnešní den)</SectionLabel>
-              <OverviewWorkingHours rows={rooms.map(r => {
-                  const todayIndex = new Date().getDay() === 0 ? 6 : new Date().getDay() - 1;
-                  const hours = getRoomWorkingHours(r, todayIndex);
-                  const workingMins = getRoomWorkingMinutes(r, todayIndex);
-                  const opsInHours = countOperationsInWorkingHours(r, statusHistory, period);
-                  const util = calculateRoomUtilization(r, statusHistory, period);
-                  
-                  return { id: r.id, name: r.name, department: r.department, statusColor: roomStatusColor(r), statusLabel: roomStatusLabel(r),
-                    enabled: hours.enabled,
-                    workingHours: hours.enabled
-                      ? `${hours.startHour.toString().padStart(2,'0')}:${hours.startMinute.toString().padStart(2,'0')} – ${hours.endHour.toString().padStart(2,'0')}:${hours.endMinute.toString().padStart(2,'0')}`
-                      : 'Zavřeno',
-                    workingMinutes: workingMins, operations: opsInHours,
-                    utilization: getRoomTotalWorkingMinutes(r, period) > 0 ? util : null, queue: r.queueCount };
-                })} />
-            </div>
-
           </div>
-        )}
+        ))}
 
         {/* ── Finance & náklady (z hourly_operating_cost × historie) ── */}
-        {(tab==='finance') && (
-          <div key="finance" className="space-y-5 print-section">
+        {tr((tab==='finance' || tab==='sazby') && (
+          <div key="finance">
           <FinanceTab
+              view={tab === 'sazby' ? 'rates' : 'finance'}
+              dashboard={financeDashboard}
               rooms={allRooms}
               totalOps={totalOps}
               avgUtilization={avgUtil}
@@ -1569,27 +1511,13 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
               notifications={notifications}
             />
           </div>
-        )}
-
-        {/* ── Hodinové sazby — samostatná záložka ── */}
-        {(tab==='sazby') && (
-          <div key="sazby" className="space-y-5 print-section">
-            <FinanceTab
-              rooms={allRooms}
-              totalOps={totalOps}
-              avgUtilization={avgUtil}
-              periodLabel={period}
-              statusHistory={allStatusHistory}
-              notifications={notifications}
-              view="rates"
-            />
-          </div>
-        )}
+        ))}
 
         {/* ── Sály — propracovaný RoomsTab ── */}
-        {(tab==='saly') && (
+        {tr((tab==='saly') && (
           <div key="saly" className="space-y-5 print-section">
             <RoomsTab
+              dashboard={tabDashboard('saly')}
               rooms={allRooms}
               statusHistory={allStatusHistory}
               calendarHistory={allDayHistory}
@@ -1602,12 +1530,13 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
               workflowSteps={WORKFLOW_STEPS}
             />
           </div>
-        )}
+        ))}
 
         {/* ── Fáze — propracovaný PhasesTab ── */}
-        {(tab==='faze') && (
+        {tr((tab==='faze') && (
           <div key="faze" className="space-y-5 print-section">
             <PhasesTab
+              dashboard={tabDashboard('faze')}
               rooms={allRooms}
               statusHistory={allStatusHistory}
               calendarHistory={allDayHistory}
@@ -1617,11 +1546,12 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
               workflowAgg={workflowAgg}
             />
           </div>
-        )}
+        ))}
 
-        {(tab==='vykonnost') && (
+        {tr((tab==='vykonnost') && (
           <div key="vykonnost" className="space-y-5 print-section">
             <PerformanceTab
+              dashboard={tabDashboard('vykonnost')}
               rooms={allRooms}
               history={performance.history}
               isLoading={performance.isLoading || performance.isRefreshing}
@@ -1633,12 +1563,13 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
               onRefresh={() => { void performance.refresh(); }}
             />
           </div>
-        )}
+        ))}
 
         {/* ── Notifikace ── (nový tab) */}
-        {(tab==='notifikace') && (
+        {tr((tab==='notifikace') && (
         <div key="notifikace" className="flex flex-col gap-5 print-section">
           <NotificationsTab
+            dashboard={tabDashboard('notifikace')}
             notifications={notifications}
             statusHistory={allStatusHistory}
             calendarHistory={allDayHistory}
@@ -1646,25 +1577,26 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
             periodLabel={periodLabelMap[period]}
           />
         </div>
-        )}
+        ))}
 
         {/* ── Zařízení ── (nový tab) */}
-        {(tab==='zarizeni') && (
+        {tr((tab==='zarizeni') && (
         <div key="zarizeni" className="flex flex-col gap-5 print-section">
           <DevicesTab
+            dashboard={tabDashboard('zarizeni')}
             devices={devices}
             periodLabel={periodLabelMap[period]}
           />
         </div>
-        )}
+        ))}
 
-        </>}
+        </>)}
         </div>
 
       </div>
-      )}
+      ))}
       {/* ── Room detail panel (shared mobile + desktop) �����─ */}
-      {selectedRoom&&(
+      {tr(selectedRoom&&(
         <RoomDetailPanel
           room={selectedRoom}
           onClose={() => setRoomSelection(null)}
@@ -1676,7 +1608,8 @@ const StatisticsModule: React.FC<StatisticsModuleProps> = ({ rooms: propRooms })
           loading={isStatisticsLoading}
           error={reportSourceErrors.statusHistory || reportSourceErrors.dayHistory}
         />
-      )}
+      ))}
+    </Dialog.Root>
     </StatisticsReportContext.Provider>
     </StatisticsPhaseFilterContext.Provider>
   );

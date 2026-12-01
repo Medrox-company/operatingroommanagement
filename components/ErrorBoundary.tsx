@@ -1,3 +1,6 @@
+
+// i18n-presentation-enabled
+import { tr } from '../lib/i18n/translate';
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { AlertTriangle, RefreshCw, Home, WifiOff } from 'lucide-react';
 
@@ -117,39 +120,38 @@ export class ErrorBoundary extends Component<Props, State> {
                 ? 'bg-amber-500/20 border-amber-500/40' 
                 : 'bg-red-500/20 border-red-500/40'
             }`}>
-              {isNetworkError ? (
+              {tr(isNetworkError ? (
                 <WifiOff className="w-12 h-12 text-amber-400" />
               ) : (
                 <AlertTriangle className="w-12 h-12 text-red-400" />
-              )}
+              ))}
             </div>
             
             {/* Title */}
             <h1 className="text-2xl font-bold uppercase tracking-tight">
-              {isNetworkError ? 'Problém s připojením' : 'Došlo k chybě'}
+              {tr(isNetworkError ? 'Problém s připojením' : 'Došlo k chybě')}
             </h1>
             
             {/* Error Message */}
             <p className="text-white/60 text-sm">
-              {isNetworkError 
+              {tr(isNetworkError
                 ? 'Zkontrolujte své internetové připojení a zkuste to znovu.'
-                : this.state.error.message}
+                : this.state.error.message)}
             </p>
             
             {/* Auto-retry indicator */}
-            {this.state.isRecovering && (
+            {tr(this.state.isRecovering && (
               <div className="flex items-center justify-center gap-2 text-white/40 text-sm">
                 <RefreshCw className="w-4 h-4 animate-spin" />
-                <span>Automatické obnovení... ({this.state.retryCount + 1}/{MAX_AUTO_RETRIES})</span>
+                <span>{tr("Automatické obnovení... (")}{tr(this.state.retryCount + 1)}/{tr(MAX_AUTO_RETRIES)})</span>
               </div>
-            )}
+            ))}
             
             {/* Retry count */}
-            {this.state.retryCount >= MAX_AUTO_RETRIES && (
+            {tr(this.state.retryCount >= MAX_AUTO_RETRIES && (
               <p className="text-white/40 text-xs">
-                Automatické obnovení selhalo. Zkuste ruční obnovení.
-              </p>
-            )}
+                {tr("Automatické obnovení selhalo. Zkuste ruční obnovení.")}</p>
+            ))}
             
             {/* Action Buttons */}
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
@@ -159,25 +161,22 @@ export class ErrorBoundary extends Component<Props, State> {
                 className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-white/10 border border-white/20 hover:bg-white/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <RefreshCw className={`w-4 h-4 ${this.state.isRecovering ? 'animate-spin' : ''}`} />
-                Zkusit znovu
-              </button>
+                {tr("Zkusit znovu")}</button>
               
               <button
                 onClick={this.handleReload}
                 className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-emerald-500/20 border border-emerald-500/40 hover:bg-emerald-500/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 transition-all"
               >
                 <Home className="w-4 h-4" />
-                Obnovit stránku
-              </button>
+                {tr("Obnovit stránku")}</button>
             </div>
             
             {/* Technical details (collapsible) */}
             <details className="mt-6 text-left">
               <summary className="text-white/30 text-xs cursor-pointer hover:text-white/50 transition-colors">
-                Technické detaily
-              </summary>
+                {tr("Technické detaily")}</summary>
               <pre className="mt-2 p-3 rounded-lg bg-black/50 text-[10px] text-white/40 overflow-x-auto max-h-32 overflow-y-auto">
-                {this.state.error.stack || this.state.error.message}
+                {tr(this.state.error.stack || this.state.error.message)}
               </pre>
             </details>
           </div>

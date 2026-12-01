@@ -1,4 +1,8 @@
 'use client';
+// i18n-presentation-enabled
+import { tr } from '../../lib/i18n/translate';
+import { useAppLanguage } from '../../contexts/LanguageContext';
+
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, Lock, MousePointerClick, X } from 'lucide-react';
@@ -183,6 +187,7 @@ function placeCard(rect: Rect | null, cardH: number, preferred?: TourStep['place
 }
 
 export default function GuidedTour({ steps, index, onIndex, onClose }: GuidedTourProps) {
+  useAppLanguage();
   const step = steps[index];
   const rect = useTargetRect(step?.target, step?.padding ?? 10);
   useLockTarget(step?.target, Boolean(step && !step.action));
@@ -281,8 +286,8 @@ export default function GuidedTour({ steps, index, onIndex, onClose }: GuidedTou
   furthestRef.current = reached;
 
   return (
-    <div className="tut-root" role="region" aria-label="Interaktivní nápověda">
-      {!fullScreenTarget && (
+    <div className="tut-root" role="region" aria-label={tr("Interaktivní nápověda")}>
+      {tr(!fullScreenTarget && (
         <div
           className="tut-veil"
           data-full={spot ? undefined : 'true'}
@@ -290,15 +295,15 @@ export default function GuidedTour({ steps, index, onIndex, onClose }: GuidedTou
             ? { top: spot.top, left: spot.left, width: spot.width, height: spot.height, ['--tut-radius' as string]: `${spot.radius}px` }
             : { top: '50%', left: '50%', width: 0, height: 0 }}
         />
-      )}
+      ))}
 
-      {spot && (
+      {tr(spot && (
         <>
           <div
             className="tut-halo"
             style={{ top: spot.top, left: spot.left, width: spot.width, height: spot.height, ['--tut-radius' as string]: `${spot.radius}px` }}
           />
-          {waiting && (
+          {tr(waiting && (
             <div
               className="tut-tap"
               style={{
@@ -309,39 +314,38 @@ export default function GuidedTour({ steps, index, onIndex, onClose }: GuidedTou
             >
               <MousePointerClick />
             </div>
-          )}
+          ))}
         </>
-      )}
+      ))}
 
       <button type="button" className="tut-close" onClick={onClose}>
-        <X aria-hidden /> Ukončit nápovědu
-      </button>
+        <X aria-hidden />{tr(" Ukončit nápovědu")}</button>
 
       <div
         ref={cardRef}
-        className={spot ? 'tut-card' : 'tut-card tut-card--corner'}
+        className={spot ? 'tut-card app-dialog-surface' : 'tut-card tut-card--corner app-dialog-surface'}
         style={spot ? { top: position.top, left: position.left } : undefined}
         role="dialog"
         aria-live="polite"
-        aria-label={step.title}
+        aria-label={tr(step.title)}
       >
         <div className="tut-card-top">
-          <span className="tut-chapter"><i aria-hidden />{step.chapter}</span>
-          <span className="tut-count">{index + 1} / {steps.length}</span>
+          <span className="tut-chapter"><i aria-hidden />{tr(step.chapter)}</span>
+          <span className="tut-count">{tr(index + 1)} / {tr(steps.length)}</span>
         </div>
 
-        <h3>{step.title}</h3>
+        <h3>{tr(step.title)}</h3>
 
-        {Array.isArray(step.body)
-          ? <ul className="tut-list">{step.body.map((line, i) => <li key={i}>{line}</li>)}</ul>
-          : <p>{step.body}</p>}
+        {tr(Array.isArray(step.body)
+          ? <ul className="tut-list">{tr(step.body.map((line, i) => <li key={i}>{tr(line)}</li>))}</ul>
+          : <p>{tr(step.body)}</p>)}
 
-        {step.action && (
+        {tr(step.action && (
           <div className={satisfied ? 'tut-do tut-done' : 'tut-do'}>
-            {satisfied ? <Check aria-hidden /> : <MousePointerClick aria-hidden />}
-            <span>{satisfied ? 'Hotovo — pokračujeme dál.' : step.action}</span>
+            {tr(satisfied ? <Check aria-hidden /> : <MousePointerClick aria-hidden />)}
+            <span>{tr(satisfied ? 'Hotovo — pokračujeme dál.' : step.action)}</span>
           </div>
-        )}
+        ))}
 
         <div className="tut-actions">
           <button
@@ -350,8 +354,7 @@ export default function GuidedTour({ steps, index, onIndex, onClose }: GuidedTou
             onClick={() => onIndex(index - 1)}
             disabled={index === 0}
           >
-            <ArrowLeft aria-hidden /> Zpět
-          </button>
+            <ArrowLeft aria-hidden />{tr(" Zpět")}</button>
           <span className="tut-spacer" />
           {/* Krok s úkolem se nedá obejít — nápověda se posune, až ho uživatel
               opravdu provede. Tlačítko proto zůstává zamčené. */}
@@ -360,16 +363,16 @@ export default function GuidedTour({ steps, index, onIndex, onClose }: GuidedTou
             className="tut-btn tut-btn--primary"
             onClick={goNext}
             disabled={waiting}
-            title={waiting ? 'Nejdřív proveďte úkol z nápovědy' : undefined}
+            title={tr(waiting ? 'Nejdřív proveďte úkol z nápovědy' : undefined)}
           >
-            {waiting ? 'Čekám na vás' : isLast ? 'Dokončit' : 'Další'}
-            {waiting ? <Lock aria-hidden /> : isLast ? <Check aria-hidden /> : <ArrowRight aria-hidden />}
+            {tr(waiting ? 'Čekám na vás' : isLast ? 'Dokončit' : 'Další')}
+            {tr(waiting ? <Lock aria-hidden /> : isLast ? <Check aria-hidden /> : <ArrowRight aria-hidden />)}
           </button>
         </div>
       </div>
 
-      <nav className="tut-rail" aria-label="Kapitoly nápovědy">
-        {chapters.map(chapter => {
+      <nav className="tut-rail" aria-label={tr("Kapitoly nápovědy")}>
+        {tr(chapters.map(chapter => {
           const first = steps.findIndex(item => item.chapter === chapter);
           const unlocked = first <= reached;
           return (
@@ -379,14 +382,14 @@ export default function GuidedTour({ steps, index, onIndex, onClose }: GuidedTou
               data-active={chapter === step.chapter ? 'true' : undefined}
               data-locked={unlocked ? undefined : 'true'}
               disabled={!unlocked}
-              title={unlocked ? undefined : 'Kapitola se odemkne, až sem nápověda dojde'}
+              title={tr(unlocked ? undefined : 'Kapitola se odemkne, až sem nápověda dojde')}
               onClick={() => onIndex(first)}
             >
-              {chapter}
+              {tr(chapter)}
             </button>
           );
-        })}
-        <span className="tut-rail-progress">{index + 1}/{steps.length}</span>
+        }))}
+        <span className="tut-rail-progress">{tr(index + 1)}/{tr(steps.length)}</span>
       </nav>
     </div>
   );

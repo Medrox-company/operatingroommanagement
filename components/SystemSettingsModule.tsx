@@ -1,4 +1,9 @@
 'use client';
+import { getAppLanguage } from '../lib/i18n/language';
+// i18n-presentation-enabled
+import { tr } from '../lib/i18n/translate';
+import { useAppLanguage } from '../contexts/LanguageContext';
+
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import ModulePageHeading from './ModulePageHeading';
@@ -17,6 +22,8 @@ import { AccessPanel } from './settings/AccessPanel';
 import { ModulesPanel } from './settings/ModulesPanel';
 import { ResetConfirmModal } from './settings/ResetConfirmModal';
 import { ImportConfirmModal } from './settings/ImportConfirmModal';
+import { useMediaQuery } from '../hooks/useMediaQuery';
+import { SystemSettingsDashboard } from './settings/desktop/SystemSettingsDashboard';
 import { TabId, SETTINGS_TAB_SUBMODULE } from './settings/settings-tabs';
 import './settings/system-settings.css';
 
@@ -29,7 +36,9 @@ const SETTINGS_TABS = [
 ];
 
 const SystemSettingsModule: React.FC = () => {
+  useAppLanguage();
   const reduceMotion = useReducedMotion();
+  const isMobileViewport = useMediaQuery('(max-width: 767px)');
   const { user, isAdmin, isSuperAdmin, canManageModuleRoles, logout, modules, submodules, toggleModule, toggleModuleRole, toggleSubmodule, toggleSubmoduleRole, hasSubmoduleAccess } = useAuth();
   const { hospitals, activeHospital, activeHospitalId, selectHospital, refreshHospitals, loading: hospitalsLoading } = useHospital();
   // Otevřený panel přežije i případné přemontování komponenty (např. když
@@ -53,7 +62,7 @@ const SystemSettingsModule: React.FC = () => {
 
   const availableTabs = useMemo(
     () => SETTINGS_TABS.filter(tab => (tab.id !== 'hospital' || isSuperAdmin) && hasSubmoduleAccess(tab.sub)),
-    [hasSubmoduleAccess, isSuperAdmin],
+    [hasSubmoduleAccess, isSuperAdmin, getAppLanguage()],
   );
   const availableTabsKey = availableTabs.map(tab => tab.id).join(',');
   const activeTabIsAvailable = availableTabs.some(tab => tab.id === activeTab);
@@ -346,7 +355,50 @@ const SystemSettingsModule: React.FC = () => {
       configuredRoles,
       pwa: isInstalled ? 1 : 0,
     };
-  }, [hospital.hospital_name, isInstalled, modules]);
+  }, [hospital.hospital_name, isInstalled, modules, getAppLanguage()]);
+
+  const requestReset = (mode: 'operational' | 'full') => {
+    setResetMode(mode);
+    setResetResult(null);
+    setResetConfirmText('');
+  };
+  const requestImport = () => {
+    setImportConfirmOpen(true);
+    setImportConfirmText('');
+    setImportResult(null);
+  };
+  const clearImport = () => {
+    setImportFile(null);
+    setImportPreview(null);
+    setImportResult(null);
+  };
+
+  // Počítač má vzhled Statistik; telefon dál používá původní panely.
+  if (!isMobileViewport) return (
+    <SystemSettingsDashboard
+      tabs={availableTabs}
+      activeTab={activeTab}
+      onTab={setActiveTab}
+      stats={systemStats}
+      isSuperAdmin={isSuperAdmin}
+      hospital={{
+        hospital, hospitals, activeHospitalId, onSelectHospital: selectHospital, onNewHospital: handleNewHospital,
+        loading: hospitalLoading, saving: hospitalSaving, message: hospitalMessage, onChange: handleHospitalChange, onSave: handleHospitalSave,
+        onRevert: () => { if (activeHospital) setHospital(activeHospital); setHospitalMessage(null); },
+        isAdmin: isSuperAdmin, isInstallable, isInstalled, onPWAInstall: handlePWAInstall, pwInstallLoading: installLoading,
+      }}
+      modules={{ isAdmin, canManageRoles: canManageModuleRoles, modules, submodules, onToggleModule: toggleModule, onToggleRole: toggleModuleRole, onToggleSubmodule: toggleSubmodule, onToggleSubmoduleRole: toggleSubmoduleRole }}
+      diagnostics={{ hospitalId: activeHospitalId, hospitalName: hospital.hospital_name }}
+      database={{
+        isAdmin, onRequestReset: requestReset, lastResult: resetResult, exportLoading, exportMessage, onExport: handleExport, importFile, importPreview,
+        importError: !importConfirmOpen && importResult && !importResult.success ? importResult.message : null,
+        onImportFile: handleImportFile, onRequestImport: requestImport, onClearImport: clearImport,
+      }}
+      access={{ user, isAdmin, isSuperAdmin, onLogout: logout, hospitalName: hospital.hospital_name, hospitalId: activeHospitalId }}
+      reset={resetMode ? { kind: resetMode, confirmText: resetConfirmText, onConfirmTextChange: setResetConfirmText, loading: resetLoading, result: resetResult, onConfirm: handleResetConfirm, onClose: closeResetDialog } : null}
+      restore={importConfirmOpen && importPreview ? { kind: 'import', preview: importPreview, confirmText: importConfirmText, onConfirmTextChange: setImportConfirmText, loading: importLoading, result: importResult, onConfirm: handleImportConfirm, onClose: closeImportDialog } : null}
+    />
+  );
 
   // ==========================================================================
   // RENDER
@@ -355,19 +407,19 @@ const SystemSettingsModule: React.FC = () => {
   return (
     <div className="statistics-module system-settings min-h-full w-full pb-10 font-sans">
       <header className="mb-7">
-        <ModulePageHeading icon={SettingsIcon} kicker="SYSTEM CONTROL" title="NASTAVENÍ" mutedTitle="SYSTÉMU" />
+        <ModulePageHeading icon={SettingsIcon} kicker={tr("SYSTEM CONTROL")} title={tr("NASTAVENÍ")} mutedTitle={tr("SYSTÉMU")} />
       </header>
 
       <div className="system-settings-workspace">
-        <aside className="system-settings-sections" aria-label="Přehled nastavení">
+        <aside className="system-settings-sections" aria-label={tr("Přehled nastavení")}>
           <div className="system-settings-intro">
-            <span className="system-settings-badge"><SettingsIcon size={14} aria-hidden="true" /> Konfigurace aplikace</span>
-            <h2>Vše na jednom místě</h2>
-            <p>Vyberte oblast, kterou chcete spravovat.</p>
+            <span className="system-settings-badge"><SettingsIcon size={14} aria-hidden="true" />{tr(" Konfigurace aplikace")}</span>
+            <h2>{tr("Vše na jednom místě")}</h2>
+            <p>{tr("Vyberte oblast, kterou chcete spravovat.")}</p>
           </div>
-          <nav className="system-settings-nav" aria-label="Sekce nastavení systému">
+          <nav className="system-settings-nav" aria-label={tr("Sekce nastavení systému")}>
             {/* Zachováváme oprávnění podmodulů; nepřístupné sekce se nenabízejí. */}
-            {availableTabs.map(tab => {
+            {tr(availableTabs.map(tab => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
               return (
@@ -382,13 +434,13 @@ const SystemSettingsModule: React.FC = () => {
                 >
                   <span className="system-settings-nav-icon"><Icon size={18} strokeWidth={1.5} aria-hidden="true" /></span>
                   <span className="system-settings-nav-copy">
-                    <span>{tab.label}</span>
-                    <small>{tab.description}</small>
+                    <span>{tr(tab.label)}</span>
+                    <small>{tr(tab.description)}</small>
                   </span>
                   <ChevronRight className="system-settings-nav-arrow" size={15} aria-hidden="true" />
                 </button>
               );
-            })}
+            }))}
           </nav>
         </aside>
 
@@ -396,11 +448,11 @@ const SystemSettingsModule: React.FC = () => {
         id="system-settings-content"
         className="system-settings-content"
         aria-labelledby={activeTabIsAvailable ? `system-settings-nav-${activeTab}` : undefined}
-        aria-label={activeTabIsAvailable ? undefined : 'Nastavení systému'}
+        aria-label={tr(activeTabIsAvailable ? undefined : 'Nastavení systému')}
       >
 
         <AnimatePresence mode="wait">
-          {activeTab === 'hospital' && isSuperAdmin && activeTabIsAvailable && (
+          {tr(activeTab === 'hospital' && isSuperAdmin && activeTabIsAvailable && (
             <motion.div
               key="hospital"
               initial={reduceMotion ? false : { opacity: 0, y: 8 }}
@@ -417,7 +469,7 @@ const SystemSettingsModule: React.FC = () => {
               onNewHospital={handleNewHospital}
           loading={hospitalLoading}
           saving={hospitalSaving}
-          message={hospitalMessage}
+          message={tr(hospitalMessage)}
           onChange={handleHospitalChange}
           onSave={handleHospitalSave}
           isAdmin={isSuperAdmin}
@@ -427,9 +479,9 @@ const SystemSettingsModule: React.FC = () => {
           pwInstallLoading={installLoading}
         />
             </motion.div>
-          )}
+          ))}
 
-          {activeTab === 'modules' && activeTabIsAvailable && (
+          {tr(activeTab === 'modules' && activeTabIsAvailable && (
             <motion.div
               key="modules"
               initial={reduceMotion ? false : { opacity: 0, y: 8 }}
@@ -449,7 +501,7 @@ const SystemSettingsModule: React.FC = () => {
                 onToggleSubmoduleRole={toggleSubmoduleRole}
               />
             </motion.div>
-          )}
+          ))}
 
           {activeTab === 'diagnostics' && activeTabIsAvailable && (
             <motion.div
@@ -467,7 +519,7 @@ const SystemSettingsModule: React.FC = () => {
             </motion.div>
           )}
 
-          {activeTab === 'database' && activeTabIsAvailable && (
+          {tr(activeTab === 'database' && activeTabIsAvailable && (
             <motion.div
               key="database"
               initial={reduceMotion ? false : { opacity: 0, y: 8 }}
@@ -478,11 +530,7 @@ const SystemSettingsModule: React.FC = () => {
             >
               <DatabasePanel
                 isAdmin={isAdmin}
-                onRequestReset={(m) => {
-                  setResetMode(m);
-                  setResetResult(null);
-                  setResetConfirmText('');
-                }}
+                onRequestReset={requestReset}
                 lastResult={resetResult}
                 exportLoading={exportLoading}
                 exportMessage={exportMessage}
@@ -490,19 +538,11 @@ const SystemSettingsModule: React.FC = () => {
                 importFile={importFile}
                 importPreview={importPreview}
                 onImportFile={handleImportFile}
-                onRequestImport={() => {
-                  setImportConfirmOpen(true);
-                  setImportConfirmText('');
-                  setImportResult(null);
-                }}
-                onClearImport={() => {
-                  setImportFile(null);
-                  setImportPreview(null);
-                  setImportResult(null);
-                }}
+                onRequestImport={requestImport}
+                onClearImport={clearImport}
               />
             </motion.div>
-  )}
+  ))}
   
   {activeTab === 'access' && activeTabIsAvailable && (
             <motion.div
@@ -517,20 +557,20 @@ const SystemSettingsModule: React.FC = () => {
             </motion.div>
           )}
         </AnimatePresence>
-        {availableTabs.length === 0 && (
+        {tr(availableTabs.length === 0 && (
           <div className="flex min-h-48 items-center justify-center rounded-xl border border-amber-300/15 bg-amber-300/[0.04] p-6 text-center">
             <div>
               <Lock className="mx-auto h-6 w-6 text-amber-300/70" />
-              <p className="mt-3 text-sm font-semibold text-white/80">Nemáte přidělenou žádnou část nastavení systému.</p>
-              <p className="mt-1 text-xs text-white/40">Přístup k jednotlivým podmodulům nastavuje superadministrátor.</p>
+              <p className="mt-3 text-sm font-semibold text-white/80">{tr("Nemáte přidělenou žádnou část nastavení systému.")}</p>
+              <p className="mt-1 text-xs text-white/40">{tr("Přístup k jednotlivým podmodulům nastavuje superadministrátor.")}</p>
             </div>
           </div>
-        )}
+        ))}
       </section>
-        <section className="system-settings-overview" aria-label="Souhrn konfigurace">
-          <h3>Souhrn konfigurace</h3>
+        <section className="system-settings-overview" aria-label={tr("Souhrn konfigurace")}>
+          <h3>{tr("Souhrn konfigurace")}</h3>
           <dl className="system-settings-metrics">
-            {[
+            {tr([
               ...(isSuperAdmin
                 ? [{ label: 'Zařízení', value: systemStats.hospital, suffix: 'konfigurace', color: systemStats.hospital ? COLORS.green : COLORS.amber, icon: Building2 }]
                 : []),
@@ -540,17 +580,17 @@ const SystemSettingsModule: React.FC = () => {
               { label: 'Instalace PWA', value: systemStats.pwa, suffix: systemStats.pwa ? 'aktivní' : 'prohlížeč', color: COLORS.violet, icon: Smartphone },
             ].map(({ label, value, suffix, color, icon: Icon }) => (
               <div key={label} className="system-settings-metric">
-                <dt><Icon size={14} strokeWidth={1.5} style={{ color }} aria-hidden="true" />{label}</dt>
-                <dd><span>{value}</span><small>{suffix}</small></dd>
+                <dt><Icon size={14} strokeWidth={1.5} style={{ color }} aria-hidden="true" />{tr(label)}</dt>
+                <dd><span>{tr(value)}</span><small>{tr(suffix)}</small></dd>
               </div>
-            ))}
+            )))}
           </dl>
         </section>
       </div>
 
       {/* Reset confirmation modal */}
       <AnimatePresence>
-        {resetMode && (
+        {tr(resetMode && (
           <ResetConfirmModal
             mode={resetMode}
             confirmText={resetConfirmText}
@@ -560,12 +600,12 @@ const SystemSettingsModule: React.FC = () => {
             onConfirm={handleResetConfirm}
             onClose={closeResetDialog}
           />
-        )}
+        ))}
       </AnimatePresence>
 
       {/* Import confirmation modal */}
       <AnimatePresence>
-        {importConfirmOpen && importPreview && (
+        {tr(importConfirmOpen && importPreview && (
           <ImportConfirmModal
             preview={importPreview}
             confirmText={importConfirmText}
@@ -575,7 +615,7 @@ const SystemSettingsModule: React.FC = () => {
             onConfirm={handleImportConfirm}
             onClose={closeImportDialog}
           />
-        )}
+        ))}
       </AnimatePresence>
     </div>
   );

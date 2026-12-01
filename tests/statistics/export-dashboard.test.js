@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -9,7 +10,7 @@ function load(path, imports = {}) {
   const compiled = ts.transpileModule(readFileSync(new URL(path, root), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  new Function('require', 'exports', 'module', compiled)(name => {
+  new LocalizedFunction('require', 'exports', 'module', compiled)(name => {
     assert.ok(Object.hasOwn(imports, name), `Unexpected ${path} dependency: ${name}`);
     return imports[name];
   }, module.exports, module);
@@ -51,6 +52,16 @@ test('historical PDF has a five-panel graphic dashboard with shared original cha
   assert.ok(!value.csvReport.sections.some(section => section.title === 'Zastoupení operačních fází'), 'CSV remains exact tabular evidence, not decorative dashboard sections');
 });
 
+test('a measured period features the trend beside the exact dated utilization and capacity data', () => {
+  const value = build({ range: helpers.exportDateRange('week', '2026-07-06'), generatedAt: new Date('2026-07-14T12:00:00Z') });
+  const trend = dashboardSection(value, 'Vývoj vytížení');
+  assert.equal(trend, value.report.sections.find(section => section.title === 'Vývoj vytížení'));
+  assert.equal(trend.chart.points.length, 7);
+  assert.equal(trend.rows.length, 7);
+  assert.deepEqual(trend.rows[0], ['2026-07-06', 0, 0, 7]);
+  assert.equal(trend.columns.at(-1).label, 'Kapacita (h)');
+});
+
 test('operations chart retains every real room, complete names, zero counts and historical archived rooms', () => {
   const rooms = Array.from({ length: 17 }, (_, index) => room(`room-${index}`));
   const history = [...cycle('one', '2026-07-06T06:00:00Z', '2026-07-06T07:00:00Z', 'room-0'),
@@ -77,10 +88,12 @@ test('phase composition uses exact hours after the requested filter and never in
   const section = dashboardSection(value, 'Zastoupení operačních fází');
   assert.equal(section.chart.unit, 'h');
   assert.deepEqual(section.chart.points.map(point => [point.label, point.value]), [['Chirurgický výkon', 1], ['Úklid', 1 / 6]]);
+  assert.deepEqual(section.chart.points.map(point => point.sharePercent), [3600 / 4200 * 100, 600 / 4200 * 100]);
   assert.match(section.description, /bez klidového stavu Sál připraven/);
   assert.match(section.description, /filtr/);
   const unfiltered = dashboardSection(build({ history }), 'Zastoupení operačních fází');
   assert.equal(unfiltered.chart.points.find(point => point.label === 'Krátká fáze').value, 1 / 120, 'Tiny measurements are not rounded to invented zero before charting');
+  assert.equal(unfiltered.chart.points.find(point => point.label === 'Krátká fáze').sharePercent, 30 / 4230 * 100);
 });
 
 test('roster versus ÚPS composition uses raw closed-cycle time from the same known-roster population', () => {

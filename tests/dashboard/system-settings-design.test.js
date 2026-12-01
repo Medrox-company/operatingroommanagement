@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -13,7 +14,7 @@ const load = (path, dependencies) => {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React, esModuleInterop: true },
   });
   const module = { exports: {} };
-  new Function('require', 'exports', 'module', outputText)(name => {
+  new LocalizedFunction('require', 'exports', 'module', outputText)(name => {
     assert.ok(name in dependencies, `Unexpected dependency: ${name}`);
     return dependencies[name];
   }, module.exports, module);
@@ -27,7 +28,7 @@ const StubPanel = name => () => React.createElement('div', { 'data-panel': name 
 const tabs = load('../../components/settings/settings-tabs.ts', {});
 const theme = load('../../components/settings/settings-theme.ts', {});
 
-function renderSettings({ superAdmin = true, allowed = Object.values(tabs.SETTINGS_TAB_SUBMODULE) } = {}) {
+function renderSettings({ superAdmin = true, allowed = Object.values(tabs.SETTINGS_TAB_SUBMODULE), mobile = true } = {}) {
   const Component = load('../../components/SystemSettingsModule.tsx', {
     react: React,
     'framer-motion': { motion: { div: Panel }, AnimatePresence: Panel, useReducedMotion: () => true },
@@ -50,6 +51,8 @@ function renderSettings({ superAdmin = true, allowed = Object.values(tabs.SETTIN
     './settings/ResetConfirmModal': { ResetConfirmModal: StubPanel('reset') },
     './settings/ImportConfirmModal': { ImportConfirmModal: StubPanel('import') },
     './settings/settings-tabs': tabs,
+    '../hooks/useMediaQuery': { useMediaQuery: () => mobile },
+    './settings/desktop/SystemSettingsDashboard': { SystemSettingsDashboard: props => React.createElement('div', { 'data-desktop': props.tabs.map(tab => tab.id).join(' '), 'data-tab': props.activeTab, 'data-dialogs': String(Boolean(props.reset || props.restore)) }) },
     './settings/system-settings.css': {},
   }).default;
   return renderToStaticMarkup(React.createElement(Component));
@@ -80,6 +83,14 @@ test('no permissions renders the existing empty state without any settings panel
   assert.match(html, /Nemáte přidělenou žádnou část nastavení systému/);
   assert.doesNotMatch(html, /data-panel=/);
   assert.doesNotMatch(html, /aria-labelledby="system-settings-nav-/);
+});
+
+test('desktop renders the statistics-style dashboard with permitted sections only and no open dialog', () => {
+  const html = renderSettings({ mobile: false });
+  assert.match(html, /data-desktop="hospital modules diagnostics database access"/);
+  assert.match(html, /data-tab="hospital" data-dialogs="false"/);
+  assert.doesNotMatch(html, /system-settings-nav-item/);
+  assert.match(renderSettings({ mobile: false, superAdmin: false, allowed: ['settings.hospital', 'settings.modules'] }), /data-desktop="modules"/);
 });
 
 const { Field } = load('../../components/settings/SettingsPrimitives.tsx', { react: React });

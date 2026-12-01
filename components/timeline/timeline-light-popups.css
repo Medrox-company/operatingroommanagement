@@ -1,0 +1,75 @@
+/* Obsah světlých dialogů časové osy, včetně kalendáře v portálu. */
+:root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass),
+:root[data-app-theme='light'] .timeline-module-root .timeline-popup-overlay > .timeline-popup-panel.timeline-detail-sheet,
+:root[data-app-theme='light'] .timeline-calendar-dialog {
+  --lp-ink: var(--dialog-ink); --lp-text: #1c2f40; --lp-muted: var(--dialog-muted); --lp-line: var(--dialog-line);
+  --lp-card: var(--dialog-card); --lp-edge: inset 0 0 0 1px rgb(255 255 255 / 55%), 0 1px 2px rgb(21 52 79 / 7%);
+  --lp-brand: var(--dialog-brand); --lp-danger: var(--dialog-danger);
+  text-shadow: none;
+  scrollbar-color: rgb(21 52 79 / 28%) transparent;
+}
+:root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass) * { text-shadow: none !important; }
+
+/* Hlavička: pevná, v barvě horního okraje okna. */
+:root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass) .timeline-popup-header { border-bottom: 1px solid var(--lp-line); background: #c6d4dc; }
+:root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass) .timeline-popup-header h2 { color: var(--lp-ink) !important; font-weight: 600; letter-spacing: -.02em; }
+:root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass) .timeline-popup-header p, :root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass) .timeline-detail-eyebrow { color: var(--lp-muted) !important; }
+:root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass) .timeline-popup-close { border: 1px solid var(--lp-line) !important; border-radius: 8px !important; background: rgb(255 255 255 / 60%) !important; box-shadow: none !important; color: var(--lp-ink); }
+:root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass) .timeline-popup-close:hover { background: #fff !important; border-color: rgb(29 47 59 / 30%) !important; }
+:root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass) .timeline-popup-close svg { color: var(--lp-ink) !important; }
+:root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass) :is(button, summary):focus-visible { outline: 2px solid var(--lp-brand); outline-offset: 2px; }
+:root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass) .timeline-detail-status { color: var(--lp-ink) !important; background: rgb(255 255 255 / 60%) !important; border-color: var(--lp-line) !important; }
+
+/* Bílý text z tmavé podoby → inkoust, poloprůhledný → tlumený. */
+:root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass) :is(.text-white, [class*='text-white/9'], [class*='text-white/8']) { color: var(--lp-ink) !important; }
+:root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass) [class*='text-white/']:not([class*='text-white/9'], [class*='text-white/8']) { color: var(--lp-muted) !important; }
+:root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass) [style*='color: rgba(255, 255, 255'], :root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass) [style*='color: rgba(255,255,255'] { color: var(--lp-muted) !important; }
+:root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass) :is(h2, strong)[style*='color: rgba(255, 255, 255, 0.95)'] { color: var(--lp-ink) !important; }
+:root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass) [class*='border-white'] { border-color: var(--lp-line) !important; }
+
+/* Karty jako dlaždice Statistik. */
+:root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass) :is(.timeline-popup-journey, .timeline-popup-facts, .timeline-popup-insights, .timeline-popup-card, .timeline-popup-chart, .timeline-popup-metric, .timeline-popup-row) {
+  border: 0 !important; border-radius: 10px !important; background: var(--lp-card) !important; box-shadow: var(--lp-edge) !important; }
+:root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass) .timeline-popup-journey-title { color: var(--lp-ink); font-weight: 600; }
+:root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass) :is(.timeline-popup-journey-count, .timeline-popup-section-title, .timeline-detail-chevron) { color: var(--lp-muted) !important; }
+:root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass) .timeline-popup-journey-summary { border-bottom-color: var(--lp-line); }
+:root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass) .timeline-popup-journey-summary strong { color: var(--lp-ink) !important; font-weight: 500 !important; }
+:root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass) .timeline-popup-journey-summary strong + span { color: var(--lp-ink) !important; }
+:root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass) .timeline-popup-journey-summary > div:first-child > p { color: var(--lp-muted) !important; }
+:root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass) .timeline-popup-data-bar { background: rgb(21 52 79 / 10%); }
+
+/* Fáze: značka nese barvu nemocnice, text zůstává v inkoustu. */
+:root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass) .timeline-popup-phase-roadmap-step + .timeline-popup-phase-roadmap-step { border-top-color: var(--lp-line); }
+:root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass) .timeline-popup-phase-roadmap-marker[style*='rgb(45, 57, 98)'] { background: rgb(255 255 255 / 70%) !important; border: 1px solid var(--lp-line) !important; color: var(--lp-muted) !important; }
+:root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass) :is(.timeline-popup-phase-roadmap-name, .timeline-popup-phase-roadmap-share) { color: var(--lp-ink) !important; }
+:root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass) :is(.timeline-popup-phase-roadmap-status, .timeline-popup-phase-roadmap-time) { color: var(--lp-muted) !important; }
+:root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass) .timeline-popup-phase-roadmap-step[aria-current='step'] .timeline-popup-phase-roadmap-name { color: var(--lp-ink); font-weight: 600; }
+
+/* Fakta a doporučení. */
+:root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass) .timeline-popup-fact { box-shadow: 1px 0 0 var(--lp-line), 0 1px 0 var(--lp-line) !important; }
+:root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass) .timeline-popup-fact dt { color: var(--lp-muted) !important; }
+:root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass) .timeline-popup-fact dd { color: var(--lp-ink) !important; }
+:root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass) :is(.timeline-detail-disclosure h3) { color: var(--lp-ink) !important; }
+:root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass) :is(.timeline-detail-disclosure p, .timeline-popup-insight p + p) { color: var(--lp-muted) !important; }
+:root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass) .timeline-popup-insight-list { border-color: var(--lp-line); }
+:root[data-app-theme='light'] .timeline-module-root .timeline-popup-panel:not(.timeline-tools-glass) .timeline-popup-insight + .timeline-popup-insight { border-top-color: var(--lp-line); }
+
+/* Kalendář jiného dne. */
+:root[data-app-theme='light'] .timeline-calendar-dialog .timeline-day-menu { color: var(--lp-ink); }
+:root[data-app-theme='light'] .timeline-calendar-dialog .timeline-day-menu__heading > div > span { color: var(--lp-muted); }
+:root[data-app-theme='light'] .timeline-calendar-dialog .timeline-day-menu__heading h2 { color: var(--lp-ink); font-weight: 600; letter-spacing: -.02em; }
+:root[data-app-theme='light'] .timeline-calendar-dialog .timeline-day-menu__mode { border-color: var(--lp-line); color: var(--lp-text); }
+:root[data-app-theme='light'] .timeline-calendar-dialog .timeline-day-menu__mode[data-live] { color: #17592a; }
+:root[data-app-theme='light'] .timeline-calendar-dialog .timeline-day-menu__selected button,
+:root[data-app-theme='light'] .timeline-calendar-dialog .timeline-day-menu__calendar > div:last-child button,
+:root[data-app-theme='light'] .timeline-calendar-dialog .timeline-day-menu__feedback button { border: 1px solid var(--lp-line) !important; background: rgb(255 255 255 / 60%) !important; color: var(--lp-ink) !important; }
+:root[data-app-theme='light'] .timeline-calendar-dialog .timeline-day-menu__calendar > div:first-child button { color: var(--lp-ink) !important; }
+:root[data-app-theme='light'] .timeline-calendar-dialog .timeline-day-menu__calendar > div:first-child p { color: var(--lp-ink) !important; font-weight: 600; }
+:root[data-app-theme='light'] .timeline-calendar-dialog .timeline-day-menu__calendar > .grid > span { color: var(--lp-muted) !important; }
+:root[data-app-theme='light'] .timeline-calendar-dialog .timeline-day-menu__calendar > .grid > button:not([aria-current='date']) { color: var(--lp-ink) !important; }
+:root[data-app-theme='light'] .timeline-calendar-dialog .timeline-day-menu__calendar > .grid > button[aria-current='date'] { background: var(--lp-brand) !important; color: #fff !important; box-shadow: 0 8px 16px -12px rgb(30 40 110 / 70%) !important; }
+:root[data-app-theme='light'] .timeline-calendar-dialog .timeline-day-menu button:not(:disabled):hover { background-color: #fff !important; }
+:root[data-app-theme='light'] .timeline-calendar-dialog .timeline-day-menu button:focus-visible { outline-color: var(--lp-brand); }
+:root[data-app-theme='light'] .timeline-calendar-dialog .timeline-day-menu__feedback { color: var(--lp-muted); }
+:root[data-app-theme='light'] .timeline-calendar-dialog .timeline-calendar-close { border: 1px solid var(--lp-line); border-radius: 8px; background: rgb(255 255 255 / 60%); color: var(--lp-ink); }
+:root[data-app-theme='light'] .timeline-calendar-dialog .timeline-calendar-close:focus-visible { outline-color: var(--lp-brand); }

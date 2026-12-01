@@ -1,7 +1,15 @@
 'use client';
+// i18n-presentation-enabled
+import { t, tr } from '../lib/i18n/translate';
+import { getAppLocale, getAppLanguage } from '../lib/i18n/language';
+import { useAppLanguage } from '../contexts/LanguageContext';
+
 
 import React, { useEffect, useMemo, useState } from 'react';
 import ModulePageHeading from './ModulePageHeading';
+import { useMediaQuery } from '../hooks/useMediaQuery';
+import { ManagementDashboard } from './settings/desktop/ManagementDashboard';
+import { useConfirm } from './ui/ConfirmDialog';
 import { useHospital } from '../contexts/HospitalContext';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -30,7 +38,8 @@ import {
 } from 'lucide-react';
 import { isSupabaseConfigured } from '../lib/supabase';
 
-interface ManagementContact {
+// Typ (ne rozhraní), aby šel předat tabulce s obecnými klíči notify_*.
+type ManagementContact = {
   id: string;
   name: string;
   position: string;
@@ -47,7 +56,7 @@ interface ManagementContact {
   notify_statistics: boolean;
   is_active: boolean;
   sort_order: number;
-}
+};
 
 type ContactFilter = 'all' | 'active' | 'inactive';
 type NotificationKey =
@@ -72,17 +81,19 @@ const COLORS = {
 const NOTIFICATION_TYPES: Array<{
   key: NotificationKey;
   label: string;
+  /** Krátký popisek do záhlaví sloupce tabulky na počítači. */
+  short: string;
   icon: typeof AlertTriangle;
   color: string;
 }> = [
-  { key: 'notify_late_surgeon', label: 'Pozdní příchod operatéra', icon: AlertTriangle, color: COLORS.red },
-  { key: 'notify_late_anesthesiologist', label: 'Pozdní příchod anesteziologa', icon: AlertTriangle, color: COLORS.amber },
-  { key: 'notify_patient_not_ready', label: 'Nepřipravený pacient', icon: AlertCircle, color: COLORS.amber },
-  { key: 'notify_late_arrival', label: 'Pozdní příjezd', icon: Clock, color: COLORS.blue },
-  { key: 'notify_other', label: 'Jiný důvod', icon: Zap, color: COLORS.violet },
-  { key: 'notify_emergencies', label: 'Urgentní notifikace', icon: AlertTriangle, color: COLORS.red },
-  { key: 'notify_daily_reports', label: 'Denní reporty', icon: FileText, color: COLORS.blue },
-  { key: 'notify_statistics', label: 'Statistiky', icon: BarChart3, color: COLORS.violet },
+  { key: 'notify_late_surgeon', label: 'Pozdní příchod operatéra', short: 'Operatér', icon: AlertTriangle, color: COLORS.red },
+  { key: 'notify_late_anesthesiologist', label: 'Pozdní příchod anesteziologa', short: 'Anesteziolog', icon: AlertTriangle, color: COLORS.amber },
+  { key: 'notify_patient_not_ready', label: 'Nepřipravený pacient', short: 'Pacient', icon: AlertCircle, color: COLORS.amber },
+  { key: 'notify_late_arrival', label: 'Pozdní příjezd', short: 'Příjezd', icon: Clock, color: COLORS.blue },
+  { key: 'notify_other', label: 'Jiný důvod', short: 'Jiné', icon: Zap, color: COLORS.violet },
+  { key: 'notify_emergencies', label: 'Urgentní notifikace', short: 'Urgentní', icon: AlertTriangle, color: COLORS.red },
+  { key: 'notify_daily_reports', label: 'Denní reporty', short: 'Reporty', icon: FileText, color: COLORS.blue },
+  { key: 'notify_statistics', label: 'Statistiky', short: 'Statistiky', icon: BarChart3, color: COLORS.violet },
 ];
 
 const createContact = (sortOrder: number): ManagementContact => ({
@@ -130,6 +141,7 @@ function DetailEditModal({
   onDelete: () => void;
   saving: boolean;
 }) {
+  useAppLanguage();
   const [formData, setFormData] = useState<ManagementContact>({ ...contact });
   const isNew = contact.id.startsWith('new-');
 
@@ -147,12 +159,7 @@ function DetailEditModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="management-contact-title"
-      className="w-full max-w-3xl rounded-[26px] p-4 font-sans sm:p-6"
-      style={{
-        background: 'linear-gradient(145deg, rgba(8,20,30,0.985), rgba(5,12,20,0.985))',
-        border: '1px solid rgba(125,165,185,0.22)',
-        boxShadow: '0 30px 90px rgba(0,0,0,0.62), inset 0 1px 0 rgba(255,255,255,0.04)',
-      }}
+      className="app-dialog-surface w-full max-w-3xl p-4 sm:p-6"
     >
       <div className="mb-5 flex items-start justify-between gap-4 border-b border-white/[0.07] pb-4">
         <div className="flex min-w-0 items-center gap-3">
@@ -164,55 +171,55 @@ function DetailEditModal({
           </div>
           <div className="min-w-0">
             <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-cyan-300/70">
-              {isNew ? 'Nový kontakt' : 'Detail kontaktu'}
+              {tr(isNew ? 'Nový kontakt' : 'Detail kontaktu')}
             </p>
             <h3 id="management-contact-title" className="mt-1 truncate text-lg font-bold text-white">
-              {isNew ? 'Přidat člena managementu' : formData.name || formData.position}
+              {isNew ? tr('Přidat člena managementu') : formData.name || formData.position}
             </h3>
           </div>
         </div>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Zavřít detail kontaktu"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.03] text-white/40 transition-colors hover:text-white"
+          aria-label={tr("Zavřít detail kontaktu")}
+          className="app-dialog-close flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {([
+        {tr(([
           ['position', 'Pozice *', 'Vedoucí operací', 'text'],
           ['name', 'Jméno', 'Jméno a příjmení', 'text'],
           ['email', 'E-mail *', 'email@nemocnice.cz', 'email'],
           ['phone', 'Telefon', '+420 123 456 789', 'tel'],
         ] as const).map(([key, label, placeholder, type]) => (
           <label key={key} className="block">
-            <span className="text-[9px] font-bold uppercase tracking-[0.16em] text-white/38">{label}</span>
+            <span className="text-[9px] font-bold uppercase tracking-[0.16em] text-white/38">{tr(label)}</span>
             <input
               type={type}
               value={formData[key] || ''}
               onChange={event => updateField(key, event.target.value)}
               className="mt-1.5 h-11 w-full rounded-xl border border-white/[0.09] bg-white/[0.025] px-3.5 text-sm text-white outline-none transition-colors placeholder:text-white/20 focus:border-cyan-300/40"
-              placeholder={placeholder}
+              placeholder={tr(placeholder)}
             />
           </label>
-        ))}
+        )))}
       </div>
 
       <div className="mt-5">
         <div className="mb-2.5 flex items-center justify-between">
           <div>
-            <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-white/40">Odběr notifikací</p>
-            <p className="mt-0.5 text-[11px] text-white/28">Vyberte události doručované tomuto kontaktu</p>
+            <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-white/40">{tr("Odběr notifikací")}</p>
+            <p className="mt-0.5 text-[11px] text-white/28">{tr("Vyberte události doručované tomuto kontaktu")}</p>
           </div>
           <span className="text-xs font-semibold tabular-nums text-cyan-300/75">
-            {enabledNotificationCount(formData)}/{NOTIFICATION_TYPES.length}
+            {tr(enabledNotificationCount(formData))}/{tr(NOTIFICATION_TYPES.length)}
           </span>
         </div>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {NOTIFICATION_TYPES.map(({ key, label, icon: Icon, color }) => {
+          {tr(NOTIFICATION_TYPES.map(({ key, label, icon: Icon, color }) => {
             const enabled = formData[key];
             return (
               <button
@@ -233,26 +240,26 @@ function DetailEditModal({
                 >
                   <Icon className="h-3.5 w-3.5" />
                 </span>
-                <span className="min-w-0 flex-1 text-xs font-semibold leading-tight">{label}</span>
+                <span className="min-w-0 flex-1 text-xs font-semibold leading-tight">{tr(label)}</span>
                 <span
                   className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border"
                   style={{ borderColor: enabled ? color : 'rgba(255,255,255,0.16)', background: enabled ? color : 'transparent' }}
                 >
-                  {enabled && <Check className="h-2.5 w-2.5 text-[#071019]" strokeWidth={3} />}
+                  {tr(enabled && <Check className="h-2.5 w-2.5 text-[#071019]" strokeWidth={3} />)}
                 </span>
               </button>
             );
-          })}
+          }))}
         </div>
       </div>
 
       <label className="mt-5 block">
-        <span className="text-[9px] font-bold uppercase tracking-[0.16em] text-white/38">Poznámky</span>
+        <span className="text-[9px] font-bold uppercase tracking-[0.16em] text-white/38">{tr("Poznámky")}</span>
         <textarea
           value={formData.notes || ''}
           onChange={event => updateField('notes', event.target.value)}
           className="mt-1.5 w-full resize-none rounded-xl border border-white/[0.09] bg-white/[0.025] px-3.5 py-3 text-sm text-white outline-none transition-colors placeholder:text-white/20 focus:border-cyan-300/40"
-          placeholder="Doplňující informace ke kontaktu…"
+          placeholder={tr("Doplňující informace ke kontaktu…")}
           rows={2}
         />
       </label>
@@ -268,15 +275,15 @@ function DetailEditModal({
         }}
       >
         <div className="flex items-center gap-2.5">
-          {formData.is_active
+          {tr(formData.is_active
             ? <UserRoundCheck className="h-4 w-4 text-emerald-300" />
-            : <UserRoundX className="h-4 w-4 text-white/35" />}
+            : <UserRoundX className="h-4 w-4 text-white/35" />)}
           <div>
             <p className={`text-xs font-bold ${formData.is_active ? 'text-emerald-200' : 'text-white/45'}`}>
-              {formData.is_active ? 'Aktivní kontakt' : 'Neaktivní kontakt'}
+              {tr(formData.is_active ? 'Aktivní kontakt' : 'Neaktivní kontakt')}
             </p>
             <p className="mt-0.5 text-[10px] text-white/28">
-              {formData.is_active ? 'Je zahrnutý do komunikačních scénářů' : 'Notifikace se tomuto kontaktu neposílají'}
+              {tr(formData.is_active ? 'Je zahrnutý do komunikačních scénářů' : 'Notifikace se tomuto kontaktu neposílají')}
             </p>
           </div>
         </div>
@@ -288,19 +295,19 @@ function DetailEditModal({
           type="button"
           onClick={handleSave}
           disabled={saving || !formData.position.trim() || !formData.email.trim()}
-          className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-amber-300 px-4 text-xs font-bold text-[#071019] transition-colors hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-40"
+          className="app-dialog-primary flex h-11 flex-1 items-center justify-center gap-2 rounded-xl px-4 text-xs font-bold transition-colors disabled:cursor-not-allowed"
         >
-          {saving ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-black/25 border-t-black/80" /> : <Check className="h-4 w-4" />}
-          {saving ? 'Ukládání…' : 'Uložit kontakt'}
+          {tr(saving ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-black/25 border-t-black/80" /> : <Check className="h-4 w-4" />)}
+          {tr(saving ? 'Ukládání…' : 'Uložit kontakt')}
         </button>
         <button
           type="button"
           onClick={onDelete}
           disabled={saving}
-          aria-label={isNew ? 'Zrušit nový kontakt' : 'Odstranit kontakt'}
+          aria-label={tr(isNew ? 'Zrušit nový kontakt' : 'Odstranit kontakt')}
           className="flex h-11 w-11 items-center justify-center rounded-xl border border-rose-300/20 bg-rose-300/[0.07] text-rose-300 transition-colors hover:bg-rose-300/[0.12] disabled:opacity-40"
         >
-          {isNew ? <X className="h-4 w-4" /> : <Trash2 className="h-4 w-4" />}
+          {tr(isNew ? <X className="h-4 w-4" /> : <Trash2 className="h-4 w-4" />)}
         </button>
       </div>
     </div>
@@ -314,6 +321,7 @@ const ContactCard: React.FC<{
   contact: ManagementContact;
   onEdit: () => void;
 }> = ({ contact, onEdit }) => {
+  useAppLanguage();
   const notificationCount = enabledNotificationCount(contact);
   const accent = contact.is_active ? COLORS.cyan : 'rgba(148,163,184,0.7)';
 
@@ -330,49 +338,49 @@ const ContactCard: React.FC<{
           className="flex h-11 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border px-1 text-[12px] font-black leading-none tracking-[0.02em]"
           style={{ borderColor: `${accent}58`, backgroundColor: `${accent}1f`, color: accent }}
         >
-          <span className="truncate">{initials(contact)}</span>
+          <span className="truncate">{tr(initials(contact))}</span>
         </span>
 
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-[15px] font-bold leading-tight text-white/90">
-            {contact.name || contact.position}
+            {tr(contact.name || contact.position)}
           </h3>
           <p className="mt-1 flex items-center gap-1.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-white/30">
             <span
               className="inline-block h-1.5 w-1.5 shrink-0 rounded-full"
               style={{ background: contact.is_active ? COLORS.green : 'rgba(255,255,255,0.22)' }}
             />
-            {contact.is_active ? 'Aktivní' : 'Neaktivní'}
+            {tr(contact.is_active ? 'Aktivní' : 'Neaktivní')}
             <span className="text-white/16">·</span>
-            <span className="tabular-nums text-white/44">{notificationCount}</span>
-            {notificationCount === 1 ? 'odběr' : notificationCount < 5 ? 'odběry' : 'odběrů'}
+            <span className="tabular-nums text-white/44">{tr(notificationCount)}</span>
+            {tr(notificationCount === 1 ? 'odběr' : notificationCount < 5 ? 'odběry' : 'odběrů')}
           </p>
         </div>
 
         <div className="flex shrink-0 gap-1.5">
           <a
             href={`mailto:${contact.email}`}
-            aria-label={`Napsat na ${contact.email}`}
+            aria-label={t("Napsat na {0}", tr(contact.email))}
             title={contact.email}
             className="grid h-8 w-8 place-items-center rounded-lg border border-white/[0.065] text-white/42 transition-colors hover:bg-white/[0.06] hover:text-cyan-200"
           >
             <Mail className="h-3.5 w-3.5" />
           </a>
-          {contact.phone && (
+          {tr(contact.phone && (
             <a
               href={`tel:${contact.phone}`}
-              aria-label={`Zavolat na ${contact.phone}`}
-              title={contact.phone}
+              aria-label={t("Zavolat na {0}", tr(contact.phone))}
+              title={tr(contact.phone)}
               className="grid h-8 w-8 place-items-center rounded-lg border border-white/[0.065] text-white/42 transition-colors hover:bg-white/[0.06] hover:text-amber-200"
             >
               <Phone className="h-3.5 w-3.5" />
             </a>
-          )}
+          ))}
           <button
             type="button"
             onClick={onEdit}
-            aria-label={`Upravit ${contact.name || contact.position}`}
-            title="Upravit kontakt"
+            aria-label={t("Upravit {0}", tr(contact.name || contact.position))}
+            title={tr("Upravit kontakt")}
             className="grid h-8 w-8 place-items-center rounded-lg border border-white/[0.065] text-white/42 transition-colors hover:bg-white/[0.06] hover:text-white/80"
           >
             <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -381,24 +389,24 @@ const ContactCard: React.FC<{
       </div>
 
       <p className="mt-3 min-h-[30px] text-[11.5px] leading-[15px] text-white/42 line-clamp-2">
-        {contact.position || 'Bez uvedené pozice'}
+        {tr(contact.position || 'Bez uvedené pozice')}
       </p>
 
       {/* Kontaktní údaje na místě patičky karty oboru. */}
       <div className="mt-auto grid grid-cols-2 gap-x-3 border-t border-white/[0.055] pt-2.5">
         <div className="min-w-0">
-          <p className="truncate text-[8px] font-bold uppercase tracking-[0.16em] text-cyan-300/60">E-mail</p>
+          <p className="truncate text-[8px] font-bold uppercase tracking-[0.16em] text-cyan-300/60">{tr("E-mail")}</p>
           <p className="mt-0.5 truncate text-[11.5px] font-semibold leading-[15px] text-white/82" title={contact.email}>
             {contact.email || '—'}
           </p>
         </div>
         <div className="min-w-0">
-          <p className="truncate text-[8px] font-bold uppercase tracking-[0.16em] text-amber-300/60">Telefon</p>
+          <p className="truncate text-[8px] font-bold uppercase tracking-[0.16em] text-amber-300/60">{tr("Telefon")}</p>
           <p
             className={`mt-0.5 truncate text-[11.5px] font-semibold leading-[15px] ${contact.phone ? 'text-white/82' : 'text-white/28'}`}
-            title={contact.phone || 'Neuveden'}
+            title={tr(contact.phone || 'Neuveden')}
           >
-            {contact.phone || 'Neuveden'}
+            {tr(contact.phone || 'Neuveden')}
           </p>
         </div>
       </div>
@@ -407,6 +415,7 @@ const ContactCard: React.FC<{
 };
 
 export default function ManagementManager() {
+  useAppLanguage();
   const { activeHospitalId } = useHospital();
   const [contacts, setContacts] = useState<ManagementContact[]>([]);
   const [loading, setLoading] = useState(true);
@@ -414,6 +423,8 @@ export default function ManagementManager() {
   const [searchQuery, setSearchQuery] = useState('');
   const [filter, setFilter] = useState<ContactFilter>('all');
   const [selectedContact, setSelectedContact] = useState<ManagementContact | null>(null);
+  const isMobileViewport = useMediaQuery('(max-width: 767px)');
+  const confirm = useConfirm();
 
   const fetchContacts = async () => {
     try {
@@ -483,31 +494,41 @@ export default function ManagementManager() {
       reportRecipients,
       configuredChannels,
     };
-  }, [contacts]);
+  }, [contacts, getAppLanguage()]);
 
   const filteredContacts = useMemo(() => {
-    const query = searchQuery.trim().toLocaleLowerCase('cs');
+    const query = searchQuery.trim().toLocaleLowerCase(getAppLocale());
     return contacts
       .filter(contact =>
         (filter === 'all' || (filter === 'active' && contact.is_active) || (filter === 'inactive' && !contact.is_active))
         && (!query || [contact.name, contact.position, contact.email, contact.phone]
           .filter(Boolean)
           .join(' ')
-          .toLocaleLowerCase('cs')
+          .toLocaleLowerCase(getAppLocale())
           .includes(query)))
-      .sort((a, b) => a.sort_order - b.sort_order || a.position.localeCompare(b.position, 'cs'));
-  }, [contacts, filter, searchQuery]);
+      .sort((a, b) => a.sort_order - b.sort_order || a.position.localeCompare(b.position, getAppLocale()));
+  }, [contacts, filter, searchQuery, getAppLanguage()]);
+
+  // Počítač má kontakty ve vzhledu Statistik; telefon dál karty níže.
+  if (!isMobileViewport) return (
+    <ManagementDashboard contacts={contacts} visible={filteredContacts} types={NOTIFICATION_TYPES} loading={loading} saving={saving}
+      filter={filter} onFilter={setFilter} query={searchQuery} onQuery={setSearchQuery}
+      selected={selectedContact} onSelect={contact => setSelectedContact(contact as ManagementContact | null)} onCreate={() => setSelectedContact(createContact(contacts.length))}
+      onSave={contact => void handleSave(contact as ManagementContact)} onDelete={async contact => {
+        if (await confirm({ title: tr('Odstranit kontakt?'), description: t('{0} přestane dostávat notifikace. Akci nelze vrátit.', contact.name || contact.position), confirmLabel: tr('Odstranit'), danger: true })) void handleDelete(contact.id);
+      }} />
+  );
 
   return (
     <div className="statistics-module min-h-full w-full pb-10 font-sans">
       <header className="mb-7">
-        <ModulePageHeading icon={BriefcaseBusiness} kicker="MANAGEMENT DIRECTORY" title="MANAGEMENT" mutedTitle="KONTAKTY" />
+        <ModulePageHeading icon={BriefcaseBusiness} kicker={tr("MANAGEMENT DIRECTORY")} title={tr("MANAGEMENT")} mutedTitle={tr("KONTAKTY")} />
       </header>
 
       {/* Stejná lišta jako v Rozpisu sálů a Operačních oborech. */}
       <section className="admin-toolbar hide-scrollbar mb-4 overflow-x-auto rounded-xl border border-white/[0.06] bg-white/[0.025] p-3">
         <div className="flex min-w-max items-center gap-2.5">
-          {([
+          {tr(([
             { label: 'Celkem kontaktů', value: stats.total, suffix: 'osob', icon: Users, color: COLORS.cyan },
             { label: 'Aktivní', value: stats.active, suffix: 'osob', icon: UserRoundCheck, color: COLORS.green },
             { label: 'Krizová linka', value: stats.emergencyRecipients, suffix: 'příjemců', icon: ShieldCheck, color: COLORS.red },
@@ -517,26 +538,26 @@ export default function ManagementManager() {
             <div key={label} className="relative flex h-[68px] w-[112px] shrink-0 items-center overflow-hidden rounded-lg border border-white/[0.05] bg-black/10 px-3 py-2.5 2xl:w-[128px]">
               <div className="flex w-full items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="truncate text-[8px] font-semibold uppercase tracking-[0.08em] text-white/38" title={label}>{label}</p>
+                  <p className="truncate text-[8px] font-semibold uppercase tracking-[0.08em] text-white/38" title={tr(label)}>{tr(label)}</p>
                   <div className="mt-1.5 flex items-baseline gap-1">
-                    <span className="text-[22px] font-light leading-none tabular-nums text-white/95">{value}</span>
-                    <span className="text-[8px] font-medium text-white/28">{suffix}</span>
+                    <span className="text-[22px] font-light leading-none tabular-nums text-white/95">{tr(value)}</span>
+                    <span className="text-[8px] font-medium text-white/28">{tr(suffix)}</span>
                   </div>
                 </div>
                 <Icon className="h-4 w-4 shrink-0" style={{ color }} strokeWidth={1.5} />
               </div>
             </div>
-          ))}
+          )))}
 
           <div className="ml-1 h-10 w-px shrink-0 bg-white/[0.07]" aria-hidden="true" />
 
           <div className="w-[104px] shrink-0">
-            <h2 className="text-[11px] font-semibold leading-tight text-white/92">Kontakty vedení</h2>
-            <p className="mt-1 text-[8px] leading-tight text-white/38">Distribuce zpráv</p>
+            <h2 className="text-[11px] font-semibold leading-tight text-white/92">{tr("Kontakty vedení")}</h2>
+            <p className="mt-1 text-[8px] leading-tight text-white/38">{tr("Distribuce zpráv")}</p>
           </div>
 
           <div className="grid shrink-0 grid-cols-3 rounded-lg border border-white/[0.055] bg-white/[0.025] p-0.5">
-            {([['all', 'Všechny'], ['active', 'Aktivní'], ['inactive', 'Neaktivní']] as const).map(([id, label]) => (
+            {tr(([['all', 'Všechny'], ['active', 'Aktivní'], ['inactive', 'Neaktivní']] as const).map(([id, label]) => (
               <button
                 key={id}
                 type="button"
@@ -544,9 +565,9 @@ export default function ManagementManager() {
                 aria-pressed={filter === id}
                 className={`h-8 rounded-md px-3 text-[8px] font-semibold uppercase tracking-[0.08em] ${filter === id ? 'bg-white/[0.09] text-cyan-200' : 'text-white/38 hover:text-white/70'}`}
               >
-                {label}
+                {tr(label)}
               </button>
-            ))}
+            )))}
           </div>
 
           <label className="flex h-10 w-[190px] shrink-0 items-center gap-2 rounded-lg border border-white/[0.055] bg-black/10 px-3">
@@ -555,8 +576,8 @@ export default function ManagementManager() {
               type="search"
               value={searchQuery}
               onChange={event => setSearchQuery(event.target.value)}
-              placeholder="Hledat kontakt"
-              aria-label="Hledat v management kontaktech"
+              placeholder={tr("Hledat kontakt")}
+              aria-label={tr("Hledat v management kontaktech")}
               className="min-w-0 flex-1 bg-transparent text-[11px] font-semibold text-white/88 outline-none placeholder:font-normal placeholder:text-white/28"
             />
           </label>
@@ -567,39 +588,38 @@ export default function ManagementManager() {
             className="flex h-10 shrink-0 items-center gap-2 rounded-lg border border-cyan-200/[0.20] bg-cyan-300/[0.10] px-4 text-[9px] font-semibold uppercase tracking-[0.08em] text-cyan-100 hover:bg-cyan-300/[0.16]"
           >
             <Plus className="h-4 w-4" />
-            Přidat kontakt
-          </button>
+            {tr("Přidat kontakt")}</button>
         </div>
       </section>
 
-      {loading ? (
+      {tr(loading ? (
         <section className="flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-xl border border-white/[0.06] bg-white/[0.025]">
           <span className="h-7 w-7 animate-spin rounded-full border-2 border-white/15 border-t-cyan-300/70" />
-          <p className="text-xs text-white/35">Načítám management kontakty…</p>
+          <p className="text-xs text-white/35">{tr("Načítám management kontakty…")}</p>
         </section>
       ) : filteredContacts.length === 0 ? (
         <section className="flex min-h-[320px] flex-col items-center justify-center rounded-xl border border-white/[0.06] bg-white/[0.025] px-6 text-center">
           <MessageSquareText className="mb-3 h-9 w-9 text-white/16" />
           <p className="text-sm font-semibold text-white/45">
-            {contacts.length === 0 ? 'Zatím nejsou uložené žádné kontakty' : 'Filtru neodpovídá žádný kontakt'}
+            {tr(contacts.length === 0 ? 'Zatím nejsou uložené žádné kontakty' : 'Filtru neodpovídá žádný kontakt')}
           </p>
-          <p className="mt-1 text-xs text-white/25">Upravte filtr nebo přidejte nový kontakt managementu.</p>
+          <p className="mt-1 text-xs text-white/25">{tr("Upravte filtr nebo přidejte nový kontakt managementu.")}</p>
         </section>
       ) : (
         <section className="grid gap-2.5 xl:grid-cols-2">
-          {filteredContacts.map(contact => (
+          {tr(filteredContacts.map(contact => (
             <ContactCard key={contact.id} contact={contact} onEdit={() => setSelectedContact(contact)} />
-          ))}
+          )))}
         </section>
-      )}
+      ))}
 
       <AnimatePresence>
-        {selectedContact && (
+        {tr(selectedContact && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#02060a]/88 p-3 backdrop-blur-md sm:p-5"
+            className="app-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-3 sm:p-5"
             onMouseDown={event => {
               if (event.target === event.currentTarget) setSelectedContact(null);
             }}
@@ -625,7 +645,7 @@ export default function ManagementManager() {
               />
             </motion.div>
           </motion.div>
-        )}
+        ))}
       </AnimatePresence>
     </div>
   );

@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -5,7 +6,7 @@ import ts from 'typescript';
 
 const source = readFileSync(new URL('../../lib/operativity-planning-client.ts', import.meta.url), 'utf8');
 const exports = {};
-new Function('exports', ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(exports);
+new LocalizedFunction('exports', ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(exports);
 const { loadOperativityPlanningYear: load } = exports;
 const response = body => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
 

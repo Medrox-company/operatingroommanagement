@@ -1,8 +1,9 @@
 import type { Metadata, Viewport } from 'next'
+import { appThemeScript } from '../lib/app-theme'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'Operační Sály - NEXT-GEN',
+  title: 'OperatingRoom',
   description: 'Systém pro správu a monitoring operačních sálů v reálném čase',
   manifest: '/manifest.json',
   icons: {
@@ -36,11 +37,11 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="cs" className="bg-background" suppressHydrationWarning>
+    <html lang="cs" className="bg-background" data-app-design="cliniq" suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: "document.documentElement.dataset.appDesign='cliniq';try{if(localStorage.getItem('or-mobile-theme')!=='light')document.documentElement.classList.add('m-dark')}catch(e){document.documentElement.classList.add('m-dark')}",
+            __html: appThemeScript + "try{localStorage.removeItem('or-app-design')}catch(e){}",
           }}
         />
         <meta name="mobile-web-app-capable" content="yes" />

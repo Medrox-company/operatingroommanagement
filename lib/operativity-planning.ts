@@ -122,6 +122,24 @@ function validDate(value: unknown): value is string {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
+export interface DraftScheduleAssignment {
+  roomId: string;
+  date: string;
+  departmentId: string;
+  part: RoomScheduleDayPart | 'FULL_DAY';
+}
+
+/** The isolated planner can open the editor with a suggestion. Saving stays in the editor. */
+export function readDraftScheduleAssignment(message: unknown, seed: OperativityPlanningData): DraftScheduleAssignment | null {
+  if (!isRecord(message)) return null;
+  const { roomId, date, departmentId, part } = message;
+  if (typeof roomId !== 'string' || !seed.rooms.some(room => room.id === roomId)
+    || !validDate(date) || !seed._medrox.years.includes(Number(date.slice(0, 4)))
+    || typeof departmentId !== 'string' || !seed.specs.some(specialty => specialty.id === departmentId)
+    || (part !== 'AM' && part !== 'PM' && part !== 'FULL_DAY')) return null;
+  return { roomId, date, departmentId, part };
+}
+
 function validHours(value: unknown): value is OperativityPlanningHours {
   if (!isRecord(value)) return false;
   const minutes = (time: unknown) => typeof time === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)

@@ -11,8 +11,10 @@ test('alerts appearance stays scoped to mobile Cliniq and keeps sharp foreground
     assert.equal(rule.parent.params, '(max-width: 767px)');
   });
   css.walkDecls('filter', () => assert.fail('Do not blur foreground'));
-  assert.match(source, /backdrop-filter: blur\(12px\)/);
-  assert.match(source, /mobile-orbit-background-v3\.png/);
+  assert.match(source, /backdrop-filter: blur\(9px\)/);
+  assert.match(source, /--m-card: var\(--settings-orbit-glass\)/);
+  assert.match(source, /\.mobile-ios-screen \{ background: transparent/);
+  assert.match(read('components/mobile/mobile-app-background.css'), /mobile-orbit-background-v3\.png/);
   assert.match(read('App.tsx'), /className="mobile-alerts-host w-full h-full"/);
   assert.match(read('App.tsx'), /import '\.\/components\/mobile\/mobile-alerts-orbit.css'/);
 });

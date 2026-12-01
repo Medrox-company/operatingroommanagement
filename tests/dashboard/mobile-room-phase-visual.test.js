@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -11,7 +12,7 @@ const { outputText } = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 });
 const mod = { exports: {} };
-new Function('require', 'exports', 'module', outputText)(name => {
+new LocalizedFunction('require', 'exports', 'module', outputText)(name => {
   assert.fail(`Phase visuals must not load runtime dependencies: ${name}`);
 }, mod.exports, mod);
 const { mobileRoomPhaseVisual } = mod.exports;

@@ -1,0 +1,56 @@
+import 'server-only';
+import { createPrivateKey, sign } from 'node:crypto';
+import { connect, type ClientHttp2Session } from 'node:http2';
+import { PUSH_TONES, type PushEvent, type PushTone } from './push-preferences';
+
+export function apnsConfigured() {
+  return process.env.PUSH_NOTIFICATIONS_ENABLED === 'true' && /^[A-Z0-9]{10}$/.test(process.env.APNS_KEY_ID || '')
+    && /^[A-Z0-9]{10}$/.test(process.env.APNS_TEAM_ID || '') && validSigningKey()
+    && process.env.APNS_BUNDLE_ID === 'operatingroom.eu' && ['production', 'sandbox'].includes(process.env.APNS_ENVIRONMENT || '');
+}
+function validSigningKey() {
+  try {
+    const key = createPrivateKey((process.env.APNS_PRIVATE_KEY || '').replace(/\\n/g, '\n'));
+    return key.asymmetricKeyType === 'ec' && key.asymmetricKeyDetails?.namedCurve === 'prime256v1';
+  } catch { return false; }
+}
+let cached: { jwt: string; at: number; key: string } | undefined;
+export function apnsAuthorization(now = Date.now()): string {
+  if (!apnsConfigured()) throw new Error('Služba Apple Push Notifications ještě není aktivovaná.');
+  const key = [process.env.APNS_KEY_ID, process.env.APNS_TEAM_ID, process.env.APNS_PRIVATE_KEY].join(':');
+  if (cached && cached.key === key && now >= cached.at && now - cached.at < 45 * 60_000) return cached.jwt;
+  const header = Buffer.from(JSON.stringify({ alg: 'ES256', kid: process.env.APNS_KEY_ID })).toString('base64url');
+  const body = Buffer.from(JSON.stringify({ iss: process.env.APNS_TEAM_ID, iat: Math.floor(now / 1000) })).toString('base64url');
+  const content = `${header}.${body}`;
+  const signature = sign('sha256', Buffer.from(content), { key: createPrivateKey(process.env.APNS_PRIVATE_KEY!.replace(/\\n/g, '\n')), dsaEncoding: 'ieee-p1363' }).toString('base64url');
+  cached = { jwt: `${content}.${signature}`, at: now, key };
+  return cached.jwt;
+}
+/** No patient names, custom messages or clinical payloads on a locked phone. */
+export function apnsPayload(event: PushEvent, sound: boolean, tone?: PushTone) {
+  const soundFile = PUSH_TONES.find(option => option.id === tone)?.file ?? 'default';
+  return { aps: { alert: { title: event.room_name.slice(0, 120), body: event.label.slice(0, 180) }, ...(sound ? { sound: soundFile } : {}), 'thread-id': `${event.hospital_id}:${event.room_id}` },
+    roomId: event.room_id, hospitalId: event.hospital_id, eventId: event.id };
+}
+export async function sendApns(token: string, event: PushEvent, sound: boolean, tone?: PushTone): Promise<{ accepted: boolean; invalidToken: boolean; retry: boolean }> {
+  if (!/^[a-f0-9]{64,200}$/i.test(token)) return { accepted: false, invalidToken: true, retry: false };
+  const authorization = apnsAuthorization();
+  return new Promise(resolve => {
+    let client: ClientHttp2Session;
+    let done = false;
+    const finish = (accepted = false, invalidToken = false, retry = true) => {
+      if (done) return; done = true; clearTimeout(timeout); client?.destroy(); resolve({ accepted, invalidToken, retry });
+    };
+    const timeout = setTimeout(() => finish(), 8000);
+    client = connect(process.env.APNS_ENVIRONMENT === 'sandbox' ? 'https://api.sandbox.push.apple.com' : 'https://api.push.apple.com');
+    client.on('error', () => finish());
+    const req = client.request({ ':method': 'POST', ':path': `/3/device/${token}`, authorization: `bearer ${authorization}`, 'apns-topic': process.env.APNS_BUNDLE_ID!,
+      'apns-push-type': 'alert', 'apns-priority': '10', 'apns-expiration': String(Math.floor(Date.now() / 1000) + 300), 'apns-collapse-id': event.id });
+    let status = 0;
+    req.on('response', headers => { status = Number(headers[':status']); });
+    req.on('data', () => {});
+    req.on('error', () => finish());
+    req.on('end', () => finish(status === 200, status === 410, status === 429 || status >= 500));
+    req.end(JSON.stringify(apnsPayload(event, sound, tone)));
+  });
+}

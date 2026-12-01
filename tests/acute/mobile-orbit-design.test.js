@@ -32,4 +32,11 @@ test('mobile dialog fields avoid zoom and dialogs preserve bounded scrolling', (
   assert.match(css, /max-height: calc\(100dvh/);
   assert.match(read('components/acute/acute-requests.css'), /\.acute-dialog-body \{[^}]*overflow-y: auto/);
   assert.match(css, /\.timeline-popup-close \{\s*border-radius: 50% !important/);
+  for (const selector of ['.acute-dialog.timeline-popup-panel', '.acute-dialog-overlay.timeline-popup-overlay']) {
+    root.walkRules(rule => {
+      if (rule.selector.trim().endsWith(selector) && rule.nodes.some(node => node.type === 'decl' && ['background', 'color-scheme'].includes(node.prop))) {
+        assert.match(rule.selector, /:not\(\[data-app-theme='light'\]\)/);
+      }
+    });
+  }
 });

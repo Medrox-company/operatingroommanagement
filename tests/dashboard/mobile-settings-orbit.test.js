@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -27,11 +28,12 @@ function harness({ desktop = false, access = () => true } = {}) {
     '../contexts/HospitalContext': { useHospital: () => ({ activeHospitalId: 'test-hospital' }) },
     '../contexts/AuthContext': { useAuth: () => ({ hasSubmoduleAccess: access }) },
     '../hooks/useMediaQuery': { useMediaQuery: () => desktop },
-    './ModulePageHeading': ({ actions }) => React.createElement('desktop-heading', null, actions),
+    './settings/desktop/SettingsCarousel': { SettingsCarousel: props => React.createElement('settings-carousel', props, props.viewToggle) },
+    './settings/desktop/SettingsDashboard': { SettingsDashboard: props => React.createElement('settings-dashboard', props) },
     './mobile/MobileShell': { MobileHeader: props => React.createElement('mobile-header', props) },
   };
   const mod = { exports: {} };
-  new Function('require', 'module', 'exports', compiled)(name => {
+  new LocalizedFunction('require', 'module', 'exports', compiled)(name => {
     if (name.endsWith('.css')) return {};
     assert.ok(Object.hasOwn(imports, name), name); return imports[name];
   }, mod, mod.exports);
@@ -41,7 +43,7 @@ function harness({ desktop = false, access = () => true } = {}) {
 test('mobile only renders the permitted grid, never carousel or view toggle', () => {
   const app = harness(); const tree = app.render();
   assert.equal(tree.props['data-settings-landing'], 'grid');
-  assert.equal(classes(tree, 'settings-grid-card').length, 12);
+  assert.equal(classes(tree, 'settings-grid-card').length, 11);
   assert.equal(classes(tree, 'settings-carousel-card').length, 0);
   assert.equal(classes(tree, 'settings-view-toggle').length, 0);
 });
@@ -70,7 +72,7 @@ test('restricted permissions do not leak administration cards', () => {
 });
 
 test('administration modules share a mobile heading and return to settings without changing permissions', () => {
-  for (const id of ['rooms', 'specialties', 'schedule', 'staff', 'statuses', 'notifications', 'statistics', 'staff-overview', 'calendar', 'management', 'devices', 'settings']) {
+  for (const id of ['rooms', 'specialties', 'staff', 'statuses', 'notifications', 'statistics', 'staff-overview', 'calendar', 'management', 'devices', 'settings']) {
     const app = harness({ access: key => key === (id === 'settings' ? 'settings.modules' : `settings.${id}`) });
     const cards = classes(app.render(), 'settings-grid-card');
     assert.equal(cards.length, 1, id);
@@ -109,20 +111,30 @@ test('administration styling is mobile-only and keeps planning grids and semanti
   assert.doesNotMatch(adminCss.toString(), /color:.*!important/);
 });
 
-test('desktop keeps carousel and switching; resizing does not overwrite desktop selection', () => {
+test('desktop opens the carousel and keeps the statistics-style grid one click away', () => {
   const app = harness({ desktop: true });
+  const carousel = () => nodes(app.render(), n => n.type === 'settings-carousel')[0];
+  const dashboard = () => nodes(app.render(), n => n.type === 'settings-dashboard')[0];
   assert.equal(app.render().props['data-settings-landing'], 'carousel');
+  assert.equal(carousel().props.items.length, 13);
+  carousel().props.onIndex(4);
   app.desktop(false);
   assert.equal(app.render().props['data-settings-landing'], 'grid');
+  assert.equal(carousel(), undefined, 'telefon karusel nemá');
   app.desktop(true);
-  assert.equal(app.render().props['data-settings-landing'], 'carousel');
+  assert.equal(carousel().props.activeIndex, 4, 'pozice karuselu se pamatuje');
   nodes(app.render(), n => n.props['aria-label'] === 'Zobrazit jako mřížka')[0].props.onClick();
   assert.equal(app.render().props['data-settings-landing'], 'grid');
-  assert.equal(classes(app.render(), 'settings-grid-card').length, 13);
+  assert.equal(classes(app.render(), 'settings-grid-card').length, 0, 'mobilní mřížka se na počítači nevykreslí');
+  dashboard().props.onGroup('personal');
+  assert.deepEqual(dashboard().props.visible.map(item => item.group), ['personal', 'personal', 'personal']);
+  assert.equal(dashboard().props.items.length, 13, 'filtr nemění celkový počet');
+  dashboard().props.onCarousel();
+  carousel().props.onOpen('rooms');
+  assert.equal(app.render().props['data-settings-module'], 'rooms');
 });
 
-test('autoplay is guarded on mobile and wrapper identity is stable for search focus', () => {
-  assert.match(source, /if \(!isDesktop \|\| selectedModule \|\| landingView !== 'carousel'/);
+test('wrapper identity is stable for search focus', () => {
   assert.ok(source.indexOf('const ModuleWrapper:') < source.indexOf('const SettingsPage:'));
 });
 
@@ -135,4 +147,11 @@ test('Orbit styles are limited to optional mobile design and reuse artwork and g
   assert.match(css.toString(), /backdrop-filter: blur\(9px\)/);
   assert.match(css.toString(), /border-radius: 50%/);
   assert.match(css.toString(), /#EEECFF, #C8C9FF 65%, #B9BFFF/);
+});
+
+test('room planning is unavailable on phones and stays available on desktop', () => {
+  const app = harness({ access: key => key === 'settings.schedule' });
+  assert.equal(classes(app.render(), 'settings-grid-card').length, 0);
+  app.desktop(true);
+  assert.deepEqual(nodes(app.render(), n => n.type === 'settings-carousel')[0].props.items.map(item => item.id), ['schedule']);
 });

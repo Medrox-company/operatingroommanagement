@@ -1,0 +1,531 @@
+/* Světlá časová osa „Hladiny" (TimelineLevels) — jen počítač, jen živý den.
+   Grafický jazyk měsíčního trendu ve Výkonnosti otočený na vodorovnou osu času: mlžné šedomodré pozadí,
+   průsvitné karty se zaoblením 14 px, pruhy se zaobleným koncem, indigová stopka s kroužkem (tady odhad konce),
+   svislá linie (tady „teď") a stopa za pruhem (tady vytížení). Barvy úseků jsou barvy fází nemocnice (--phase).
+   Plná barva značí skutečný průběh, přerušovaná linka s kroužkem odhad konce. */
+
+.timeline-levels {
+  --lv-strong: #18334a;
+  --lv-text: #243d52;
+  --lv-muted: #4c6073;
+  --lv-border: #d7e2eb;
+  --lv-line: #e2eaf0;
+  --lv-soft: #f3f7fa;
+  --lv-selected: #e9eefb;
+  --lv-brand: #3f51b5;
+  --lv-danger: #8f120b;
+  /* Plocha karet jako boxy modulu Upozornění: průsvitná bílá nad mlhou pozadí. */
+  --lv-card: rgb(255 255 255 / 50%);
+  --lv-edge: inset 0 0 0 1px rgb(255 255 255 / 70%), 0 14px 30px -18px rgb(15 26 43 / 30%);
+  --lv-sticky: rgb(169 189 201 / 16%);
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr) clamp(248px, 17vw, 300px);
+  gap: 12px;
+  min-height: 0;
+  color: var(--lv-text);
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.005em;
+  -webkit-font-smoothing: antialiased;
+  color-scheme: light;
+}
+.timeline-levels * { text-shadow: none; }
+.timeline-levels :is(h3, h4, p, dl, dd, ul, ol) { margin: 0; }
+.timeline-levels button { font: inherit; color: inherit; }
+.timeline-levels button:focus-visible { outline: 2px solid var(--lv-brand); outline-offset: 2px; }
+.timeline-levels-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
+.timeline-levels-card { border-radius: 14px; background: var(--lv-card); box-shadow: var(--lv-edge); }
+
+/* Ukazatele dne: kompaktní řádky v pravém panelu pod časem fází. */
+.timeline-levels-side > .timeline-levels-kpicard { padding: 4px 16px; }
+.timeline-levels-utilization { display: flex; align-items: center; gap: 12px; padding-block: 10px; border-bottom: 1px solid var(--lv-border); }
+.timeline-levels-utilization-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 72px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: var(--lv-strong);
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -.035em;
+}
+.timeline-levels-utilization-ring::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: conic-gradient(var(--lv-brand) var(--lv-share, 0%), var(--lv-line) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 5px)); }
+.timeline-levels-utilization-ring > span { position: relative; }
+.timeline-levels-utilization-ring small { color: var(--lv-muted); font-size: .58em; font-weight: 500; }
+.timeline-levels-kpis { display: grid; }
+.timeline-levels-kpis > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 10px; min-height: 44px; padding: 7px 0; }
+.timeline-levels-kpis > div + div { border-top: 1px solid var(--lv-border); }
+.timeline-levels-kpis dt { grid-column: 1; grid-row: 1; color: var(--lv-strong); font-size: 11px; font-weight: 600; }
+.timeline-levels-kpis dd { display: contents; }
+.timeline-levels-kpis b { grid-column: 2; grid-row: 1 / span 2; color: var(--lv-strong); font-size: 17px; font-weight: 600; line-height: 1; letter-spacing: -.02em; text-align: right; white-space: nowrap; }
+.timeline-levels-kpis > div[data-lead] b { color: var(--lv-brand); }
+.timeline-levels-kpis b i, .timeline-levels-kpis b em { margin: 0 1px; color: var(--lv-muted); font-size: 11px; font-style: normal; font-weight: 500; letter-spacing: 0; }
+.timeline-levels-kpis small { grid-column: 1; grid-row: 2; min-width: 0; margin-top: 1px; overflow: hidden; color: var(--lv-muted); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Graf sálů. */
+.timeline-levels-chart-card {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  padding: clamp(12px, 1.15vw, 20px);
+}
+.timeline-levels-side h3 { color: var(--lv-strong); font-size: 13px; font-weight: 600; letter-spacing: -.01em; }
+.timeline-levels-side header p { margin-top: 2px; color: var(--lv-muted); font-size: 11px; }
+.timeline-levels-filters { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(min-content, 1fr); width: 100%; gap: 2px; padding: 3px; border-radius: 10px; background: var(--lv-soft); box-shadow: inset 0 0 0 1px var(--lv-border); }
+.timeline-levels-filters button { min-height: 34px; padding: 0 2px; border: 0; border-radius: 7px; background: transparent; color: var(--lv-muted); font-size: clamp(10px, 6cqi, 11px); font-weight: 500; white-space: nowrap; cursor: pointer; transition: background 200ms ease-out, color 200ms ease-out; }
+.timeline-levels-filters button:hover { color: var(--lv-strong); }
+.timeline-levels-filters button[aria-pressed='true'] { background: var(--lv-brand); color: #fff; font-weight: 600; }
+.timeline-levels-empty { display: grid; grid-area: 2 / 1 / 3 / -1; place-content: center; justify-items: center; gap: 10px; color: var(--lv-muted); font-size: 13px; }
+.timeline-levels-empty button { min-height: 36px; padding: 0 14px; border: 1px solid var(--lv-border); border-radius: 8px; background: rgb(255 255 255 / 60%); cursor: pointer; }
+
+/* Pravítko je připnuté nad sály. Časová značka má vlastní řádek nad hodinami. */
+.timeline-levels-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid var(--lv-border);
+  border-radius: 10px;
+  scrollbar-width: thin;
+}
+
+.timeline-levels-chart {
+  --lv-name: clamp(180px, 15.6vw, 264px);
+  --lv-metric: clamp(51px, 4vw, 66px);
+  --lv-tail: calc(86px + 2 * var(--lv-metric));
+  --lv-axis: 50px;
+  --lv-row: 40px;
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--lv-name) minmax(0, 1fr) var(--lv-tail);
+  grid-template-rows: var(--lv-axis) minmax(0, 1fr);
+  height: 100%;
+  min-height: calc(var(--lv-axis) + var(--lv-room-count) * var(--lv-row));
+}
+
+.timeline-levels-axis,
+.timeline-levels-rail-heading,
+.timeline-levels-heads {
+  position: sticky;
+  z-index: 5;
+  top: 0;
+  border-bottom: 1px solid var(--tl-row-divider);
+  background: var(--lv-sticky);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.timeline-levels-rail-heading {
+  display: flex;
+  grid-area: 1 / 1;
+  container-type: inline-size;
+  align-items: center;
+  padding-inline: 5px;
+  background: var(--timeline-room-rail), var(--lv-sticky);
+}
+
+.timeline-levels-axis {
+  grid-area: 1 / 2;
+  container: timeline-ruler / inline-size;
+}
+.timeline-levels-axis::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--lv-brand) 42%, var(--lv-border)) var(--lv-now), var(--lv-border) 0);
+}
+.timeline-levels-axis-tick, .timeline-levels-axis-minor {
+  position: absolute;
+  bottom: 0;
+  width: 1px;
+  height: 7px;
+  background: #acbac8;
+}
+.timeline-levels-axis-minor { height: 4px; background: #c9d4df; }
+.timeline-levels-axis-label {
+  position: absolute;
+  /* Popisek hodiny svisle uprostřed řádku osy (výška 12 px). */
+  bottom: calc(var(--lv-axis) / 2 - 6px);
+  color: var(--lv-muted);
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1;
+  transform: translateX(-50%);
+}
+.timeline-levels-axis-tick:first-of-type .timeline-levels-axis-label { margin-left: 5px; transform: none; }
+.timeline-levels-axis-tick[data-axis-end] { transform: translateX(-100%); }
+.timeline-levels-axis-tick[data-axis-end] .timeline-levels-axis-label { margin-left: -5px; transform: translateX(-100%); }
+.timeline-levels-axis-tick[data-current] { background: var(--lv-brand); }
+.timeline-levels-axis-tick[data-current] .timeline-levels-axis-label { color: var(--lv-brand); font-weight: 650; }
+.timeline-levels-axis-tick:is([data-near-end], [data-near-now]) .timeline-levels-axis-label { visibility: hidden; }
+.timeline-levels-axis-pin {
+  position: absolute;
+  bottom: -3px;
+  left: var(--lv-now);
+  width: 7px;
+  height: 7px;
+  border: 1px solid #fff;
+  border-radius: 50%;
+  background: var(--lv-brand);
+  transform: translateX(-50%);
+}
+.timeline-levels-axis-clock {
+  position: absolute;
+  top: 50%;
+  left: clamp(28px, var(--lv-now), calc(100% - 28px));
+  width: 48px;
+  padding-block: 3px;
+  border-radius: 6px;
+  background: var(--lv-brand);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.2;
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+@container timeline-ruler (max-width: 700px) {
+  .timeline-levels-axis-tick:is(:nth-of-type(2), :nth-last-of-type(2)) .timeline-levels-axis-label { visibility: hidden; }
+}
+@container timeline-ruler (max-width: 460px) {
+  .timeline-levels-axis-tick:not(:nth-of-type(odd), [data-axis-end]) .timeline-levels-axis-label { visibility: hidden; }
+}
+@container timeline-ruler (max-width: 350px) {
+  .timeline-levels-axis-tick:not(:nth-of-type(4n + 1), [data-axis-end]) .timeline-levels-axis-label,
+  .timeline-levels-axis-tick[data-compact-end-gap] .timeline-levels-axis-label { visibility: hidden; }
+}
+
+/* Střídání řádků: sudé řádky jemně tónované mlhou pozadí stránky, liché v barvě
+   plochy osy. Pruhy leží ve vlastní vrstvě pod hodinovými linkami, aby linky zůstaly
+   vidět; řádky mají stejnou výšku, takže stačí opakovaný přechod po dvou řádcích. */
+.timeline-levels-chart::before {
+  content: '';
+  grid-area: 2 / 1 / 3 / 4;
+  background: linear-gradient(180deg, transparent 50%, rgb(169 189 201 / 16%) 50%) 0 0 / 100% calc(200% / var(--lv-room-count, 1));
+  pointer-events: none;
+}
+.timeline-levels-grid, .timeline-levels-nowlayer, .timeline-levels-tiplayer {
+  position: relative;
+  grid-area: 2 / 2;
+  pointer-events: none;
+}
+/* Jemné svislé linky u každé hodiny. */
+.timeline-levels-chart { --lv-grid: rgb(21 52 79 / 7%); }
+.timeline-levels-grid i { position: absolute; inset: 0 auto 0 0; border-left: 1px solid var(--lv-grid); }
+.timeline-levels-past { position: absolute; inset: 0 auto 0 0; width: var(--lv-now); background: rgb(224 233 247 / 24%); }
+.timeline-levels-nowlayer { z-index: 2; }
+.timeline-levels-now { position: absolute; inset: 0 auto 0 var(--lv-now); border-left: 1px solid color-mix(in srgb, var(--lv-brand) 72%, transparent); }
+.timeline-levels-tiplayer { z-index: 4; }
+
+.timeline-levels-rows {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  grid-area: 2 / 1 / 3 / 4;
+  flex-direction: column;
+  padding: 0;
+  list-style: none;
+}
+.timeline-levels-rows > li {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  min-height: var(--lv-row);
+}
+.timeline-levels-rows > li + li { border-block-start: 1px solid var(--tl-row-divider); }
+
+.timeline-levels-rows > li:has(> [data-hover]) { background: rgb(224 234 245 / 53%); }
+.timeline-levels-rows > li:has(> [aria-pressed='true']) { background: rgb(224 231 252 / 58%); }
+
+.timeline-levels-row {
+  position: relative;
+  display: grid;
+  flex: 1;
+  grid-template-columns: var(--lv-name) minmax(0, 1fr) var(--lv-tail);
+  align-items: center;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: var(--timeline-room-rail) left / var(--lv-name) 100% no-repeat;
+  text-align: left;
+  cursor: pointer;
+}
+.timeline-levels-row:focus-visible { outline-offset: -2px; }
+
+.timeline-levels-name {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-self: stretch;
+  align-content: center;
+  gap: 2px 7px;
+  min-width: 0;
+  margin: 3px 7px 3px 4px;
+  padding: 4px 7px 4px 9px;
+  overflow: hidden;
+  border-radius: 6px;
+}
+.timeline-levels-name > :is(b, small) { grid-column: 1; }
+.timeline-levels-name > b { min-width: 0; overflow: hidden; color: var(--lv-strong); font-size: clamp(11px, .79vw, 13px); font-weight: 650; line-height: 1.15; text-overflow: ellipsis; white-space: nowrap; }
+.timeline-levels-name small { min-width: 0; overflow: hidden; color: var(--lv-muted); font-size: 11px; line-height: 1.22; text-overflow: ellipsis; white-space: nowrap; }
+.timeline-levels-name::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--now-phase, transparent); }
+.timeline-levels-row[aria-pressed='true'] .timeline-levels-name { background: var(--lv-selected); box-shadow: inset 0 0 0 1px #c3cee8; }
+.timeline-levels-row[data-state='emergency'] .timeline-levels-name small { color: var(--lv-danger); font-weight: 650; }
+.timeline-levels-row[data-state='locked'] .timeline-levels-name small { color: #7a3300; font-weight: 650; }
+
+.timeline-levels-spec { display: grid; grid-column: 2; grid-row: 1 / span 2; grid-template-columns: repeat(2, 36px); align-self: center; overflow: hidden; border: 1px solid var(--lv-border); border-radius: 4px; background: transparent; }
+.timeline-levels-spec > span { display: grid; min-width: 0; box-shadow: inset 0 -1.5px 0 var(--spec, transparent); }
+.timeline-levels-spec > span + span { border-left: 1px solid var(--lv-border); }
+.timeline-levels-spec b { display: block; min-width: 0; padding: 5px 0 6px; overflow: hidden; color: var(--lv-strong); font-size: 9px; font-weight: 700; line-height: 1.15; letter-spacing: -.01em; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+
+.timeline-levels-plot { position: relative; display: block; align-self: stretch; min-width: 0; }
+.timeline-levels-row[data-state='emergency'] .timeline-levels-plot { background: rgb(200 30 22 / 9%); }
+.timeline-levels-row[data-state='locked'] .timeline-levels-plot { background: repeating-linear-gradient(135deg, rgb(21 52 79 / 7%) 0 5px, transparent 5px 10px); }
+.timeline-levels-seg {
+  position: absolute;
+  top: 50%;
+  height: 70%;
+  border-left: 1px solid transparent;
+  border-radius: 2px;
+  background: var(--phase) padding-box;
+  transform: translateY(-50%);
+}
+.timeline-levels-seg:first-child { border-left: 0; }
+.timeline-levels-seg[data-end] { border-radius: 2px 5px 5px 2px; }
+.timeline-levels-seg:not([data-live]):hover { z-index: 1; outline: 1px solid var(--lv-strong); outline-offset: 1px; }
+.timeline-levels-stem { position: absolute; top: calc(50% - 1px); height: 0; border-top: 2px dashed var(--lv-brand); }
+.timeline-levels-ring { position: absolute; top: 50%; width: 10px; height: 10px; border: 2px solid var(--lv-brand); border-radius: 50%; background: #fff; transform: translate(-50%, -50%); }
+.timeline-levels-none { position: absolute; top: 50%; left: 6px; color: var(--lv-muted); font-size: 11px; text-decoration: none; transform: translateY(-50%); }
+
+.timeline-levels-tail, .timeline-levels-heads { display: grid; grid-template-columns: minmax(0, 1fr) repeat(2, var(--lv-metric)); }
+.timeline-levels-tail { position: relative; align-self: stretch; align-items: center; border-left: 1px solid var(--lv-border); }
+.timeline-levels-tail > b { justify-self: center; max-width: 100%; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; color: var(--lv-strong); font-size: 12px; font-weight: 600; line-height: 16px; letter-spacing: -.02em; white-space: nowrap; }
+.timeline-levels-tail > b em { margin: 0 1px; color: var(--lv-muted); font-size: 10px; font-style: normal; font-weight: 500; letter-spacing: 0; }
+.timeline-levels-tail > b[data-over], .timeline-levels-row[data-state='emergency'] .timeline-levels-tail > b { color: var(--lv-danger); }
+.timeline-levels-tail > b[data-over] em { color: inherit; }
+/* Efektivita a Prostoje: dva sloupce se svislou mřížkou, čísla v provozních barvách jako v tmavé ose. */
+.timeline-levels-metric { display: grid; align-self: stretch; place-items: center; border-left: 1px solid var(--lv-line); color: var(--lv-strong); font-size: 13px; font-weight: 600; letter-spacing: -.01em; }
+.timeline-levels-metric[data-band='high'] { color: #17592a; }
+.timeline-levels-metric[data-band='medium'] { color: #7a3300; }
+.timeline-levels-metric[data-band='low'] { color: var(--lv-danger); }
+.timeline-levels-heads { grid-area: 1 / 3; align-items: stretch; color: var(--lv-muted); font-size: 10px; font-weight: 600; letter-spacing: .01em; }
+/* Jednotka pod nadpisem, aby se úzké sloupce nemusely rozšiřovat. */
+.timeline-levels-heads span { display: flex; flex-direction: column; align-items: center; justify-content: center; align-self: stretch; min-width: 0; padding-inline: 2px; text-align: center; line-height: 1.15; overflow-wrap: anywhere; }
+.timeline-levels-heads span + span { border-left: 1px solid var(--lv-line); }
+.timeline-levels-heads em { font-size: 9px; font-style: normal; font-weight: 500; letter-spacing: 0; }
+
+.timeline-levels-tip {
+  position: absolute;
+  left: clamp(0px, var(--lv-tip-x), calc(100% - min(200px, 100%)));
+  width: min(200px, 100%);
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f7f9fa;
+  box-shadow: 0 0 0 1px var(--lv-border), 0 5px 18px rgb(24 51 74 / 13%);
+  transform: translateY(4px);
+}
+.timeline-levels-tip[data-side='up'] { transform: translateY(calc(-100% - 4px)); }
+.timeline-levels-tip strong { display: block; color: var(--lv-strong); font-size: 12px; font-weight: 600; }
+.timeline-levels-tip dl { margin-top: 6px; }
+.timeline-levels-tip dl > div { display: flex; justify-content: space-between; gap: 10px; padding: 2.5px 0; font-size: 11px; }
+.timeline-levels-tip dl > div[data-line] { margin-top: 4px; padding-top: 7px; border-top: 1px solid var(--lv-border); }
+.timeline-levels-tip dt { color: var(--lv-muted); }
+.timeline-levels-tip dd { color: var(--lv-strong); font-weight: 600; text-align: right; }
+
+/* Pravý panel: den vybraného sálu a čas fází všech sálů. */
+.timeline-levels-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.timeline-levels-side > section { padding: 14px 16px; }
+.timeline-levels-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; margin: 12px 0 14px !important; }
+.timeline-levels-facts > div { min-width: 0; padding: 8px; border-radius: 8px; background: var(--lv-soft); }
+.timeline-levels-facts dt { color: var(--lv-muted); font-size: 11px; }
+.timeline-levels-facts dd { display: flex; align-items: center; gap: 6px; margin-top: 2px; color: var(--lv-strong); font-size: 14px; font-weight: 650; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.timeline-levels-facts dd[data-over] { color: var(--lv-danger); }
+.timeline-levels-facts dd i { flex: none; width: 8px; height: 8px; border-radius: 2px; }
+.timeline-levels-side h4 { margin: 0 0 6px; padding-top: 10px; border-top: 1px solid var(--lv-border); color: var(--lv-strong); font-size: 11px; font-weight: 600; }
+.timeline-levels-phases header { margin-bottom: 10px; }
+.timeline-levels-distribution { display: grid; align-items: center; gap: 10px; }
+.timeline-levels-phase-ring {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  justify-self: center;
+  width: 136px;
+  aspect-ratio: 1;
+  color: var(--lv-strong);
+}
+.timeline-levels-phase-ring::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--lv-phase-fill);
+  -webkit-mask: radial-gradient(farthest-side, transparent 77%, #000 78%);
+  mask: radial-gradient(farthest-side, transparent 77%, #000 78%);
+}
+.timeline-levels-phase-ring span { color: var(--lv-muted); font-size: 11px; }
+.timeline-levels-phase-ring strong { font-size: 17px; font-weight: 650; }
+.timeline-levels-phase-ring em { font-size: .7em; font-style: normal; font-weight: 500; }
+.timeline-levels-phase-legend { display: grid; padding: 0; list-style: none; }
+.timeline-levels-phase-legend li {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  gap: 6px;
+  padding-block: 5px;
+  border-bottom: 1px solid var(--lv-line);
+  color: var(--lv-text);
+  font-size: 12px;
+  line-height: 1.3;
+}
+.timeline-levels-phase-legend li:last-child { border-bottom: 0; }
+.timeline-levels-phase-legend i { align-self: center; width: 8px; height: 8px; border-radius: 50%; }
+.timeline-levels-phase-legend span { overflow-wrap: anywhere; }
+.timeline-levels-phase-legend small { color: var(--lv-muted); font-size: 10px; white-space: nowrap; }
+.timeline-levels-phase-legend b { min-width: 4.8ch; color: var(--lv-strong); text-align: end; white-space: nowrap; }
+.timeline-levels-bars { display: grid; gap: 2px; padding: 0; list-style: none; }
+.timeline-levels-bars li { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 6fr) auto; align-items: center; gap: 8px; min-height: 22px; font-size: 11px; }
+.timeline-levels-bars span { overflow: hidden; color: var(--lv-muted); text-overflow: ellipsis; white-space: nowrap; }
+.timeline-levels-bars i { height: 8px; min-width: 2px; border-radius: 0 4px 4px 0; transform-origin: left; }
+.timeline-levels-bars b { color: var(--lv-strong); font-weight: 600; white-space: nowrap; }
+.timeline-levels-quiet { color: var(--lv-muted); font-size: 11px; }
+.timeline-levels-actions { display: flex; gap: 6px; margin-top: 14px; }
+.timeline-levels-actions button { flex: 1; min-height: 44px; border: 1px solid var(--lv-border); border-radius: 8px; background: rgb(255 255 255 / 60%); color: var(--lv-strong); font-size: 12px; font-weight: 600; cursor: pointer; transition: background 200ms ease-out, border-color 200ms ease-out; }
+.timeline-levels-actions button:hover { border-color: rgb(29 47 59 / 30%); background: #fff; }
+.timeline-levels-actions button[data-primary] { border-color: var(--lv-brand); background: var(--lv-brand); color: #fff; }
+.timeline-levels-actions button[data-primary]:hover { background: #303f9f; }
+
+/* Na tabletu zůstávají obě akce vybraného sálu pod grafem. */
+@media (max-width: 1240px) {
+  .timeline-levels { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .timeline-levels-side { max-height: 36dvh; overflow-y: auto; }
+  .timeline-levels-side > .timeline-levels-phases { padding: 8px 12px; }
+  .timeline-levels-phases header { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; margin-bottom: 4px; }
+  .timeline-levels-distribution { grid-template-columns: auto minmax(0, 1fr); gap: 16px; }
+  .timeline-levels-phase-ring { width: 96px; }
+  .timeline-levels-phase-ring strong { font-size: 13px; }
+  .timeline-levels-phase-legend { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); column-gap: 16px; }
+  .timeline-levels-side > .timeline-levels-detail {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 8px 12px;
+  }
+  .timeline-levels-detail > :not(header, .timeline-levels-actions) { display: none; }
+  .timeline-levels-detail .timeline-levels-actions { margin: 0; }
+  .timeline-levels-detail .timeline-levels-actions button { min-width: 0; padding-inline: 12px; }
+  .timeline-levels-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 12px; }
+  .timeline-levels-kpis > div + div { border-top: 0; border-left: 1px solid var(--lv-line); padding-left: 12px; }
+  .timeline-levels-kpicard:has(> .timeline-levels-utilization) { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, 2fr); align-items: center; gap: 12px; }
+  .timeline-levels-utilization + .timeline-levels-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .timeline-levels-utilization { gap: 8px; padding-block: 4px; padding-inline-end: 8px; border-bottom: 0; border-inline-end: 1px solid var(--lv-border); }
+  .timeline-levels-utilization-ring { width: 52px; font-size: 16px; }
+  .timeline-levels-utilization-ring::before { inset: 4px; }
+}
+
+@media (max-width: 960px) {
+  .timeline-levels-chart { --lv-name: 166px; --lv-metric: 50px; --lv-tail: calc(76px + 2 * var(--lv-metric)); }
+  .timeline-levels-name { gap: 2px 4px; margin-right: 4px; padding-right: 4px; }
+  .timeline-levels-spec { grid-template-columns: repeat(2, 27px); }
+  .timeline-levels-spec b { padding-block: 4px; font-size: 8px; }
+  .timeline-levels-kpis > div { column-gap: 5px; }
+  .timeline-levels-kpis b { font-size: 15px; }
+}
+
+@media (max-height: 520px) {
+  .timeline-levels { gap: 7px; }
+  .timeline-levels-chart-card { padding: 8px; }
+  .timeline-levels-side > .timeline-levels-detail { padding-block: 4px; }
+  .timeline-levels-kpis > div { min-height: 40px; padding-block: 4px; }
+}
+
+/* ——— Moderní vrstva ———
+   Klidnější tvary a hloubka bez změny obsahu: kapslové úseky s mezerou mezi fázemi,
+   průsvitné „sklo“ u plovoucích prvků, segmentový přepínač, čipy efektivity a jemné
+   přechody při najetí. Barvy fází zůstávají barvami nemocnice. Žádné nekonečné animace. */
+.timeline-levels { --lv-ease: cubic-bezier(.2, .8, .2, 1); --lv-glass: rgb(255 255 255 / 72%); }
+
+/* Přepínač filtrů ve stylu segmentového ovladače. */
+.timeline-levels-filters { padding: 3px; border-radius: 11px; background: rgb(255 255 255 / 52%); box-shadow: inset 0 0 0 1px var(--tl-hair); }
+.timeline-levels-filters button { min-height: 32px; border-radius: 8px; transition: background 220ms var(--lv-ease), color 220ms var(--lv-ease), box-shadow 220ms var(--lv-ease); }
+.timeline-levels-filters button:hover:not([aria-pressed='true']) { background: rgb(255 255 255 / 55%); }
+.timeline-levels-filters button[aria-pressed='true'] { box-shadow: 0 1px 2px rgb(30 40 110 / 30%), 0 6px 14px -8px rgb(30 40 110 / 70%); }
+@media (pointer: coarse) {
+  .timeline-levels-filters { padding-block: 2px; }
+  .timeline-levels-filters button { min-height: 44px; }
+}
+
+/* Rámeček tabulky: měkčí okraj a zaoblení jako u karet. */
+.timeline-levels-scroll { border-color: rgb(21 52 79 / 9%); border-radius: 12px; box-shadow: inset 0 1px 0 rgb(255 255 255 / 60%); }
+
+/* Řádky: najetí a výběr jako jemná plocha s indigovým akcentem vlevo. */
+.timeline-levels-rows > li { transition: background 180ms var(--lv-ease); }
+.timeline-levels-rows > li:has(> [data-hover]) { background: rgb(255 255 255 / 55%); }
+.timeline-levels-rows > li:has(> [aria-pressed='true']) { background: rgb(63 81 181 / 7%); }
+.timeline-levels-row[aria-pressed='true'] { box-shadow: inset 3px 0 0 var(--lv-brand); }
+.timeline-levels-row[aria-pressed='true'] .timeline-levels-name { background: transparent; box-shadow: none; }
+.timeline-levels-row[aria-pressed='true'] .timeline-levels-name > b { color: var(--lv-brand); }
+
+/* Probíhající fáze sálu: zaoblená svislá značka místo ostré čáry. */
+.timeline-levels-name::before { inset: 22% auto 22% 1px; width: 4px; border-radius: 4px; }
+
+/* Úseky fází: obdélníky s mírně zaoblenými rohy, 2px mezerou mezi fázemi a jemným horním leskem. */
+.timeline-levels-seg {
+  height: 75%;
+  border-left: 2px solid transparent;
+  border-radius: 2px;
+  background: linear-gradient(180deg, rgb(255 255 255 / 16%), rgb(255 255 255 / 0%) 55%) padding-box, var(--phase) padding-box;
+  box-shadow: inset 0 -1px 0 rgb(0 0 0 / 8%);
+  transition: filter 160ms var(--lv-ease), transform 160ms var(--lv-ease);
+}
+.timeline-levels-seg:first-child { border-radius: 3px 2px 2px 3px; }
+.timeline-levels-seg[data-end] { border-radius: 2px 3px 3px 2px; }
+.timeline-levels-seg:first-child[data-end] { border-radius: 3px; }
+.timeline-levels-seg:not([data-live]):hover { outline: 0; filter: brightness(1.06) saturate(1.05); transform: translateY(-50%) scaleY(1.12); }
+
+/* Odhad konce: tečkovaná stopka a kroužek s měkkým stínem. */
+.timeline-levels-stem { border-top: 2px dotted rgb(63 81 181 / 70%); }
+.timeline-levels-ring { width: 11px; height: 11px; box-shadow: 0 0 0 3px rgb(63 81 181 / 12%), 0 2px 4px rgb(30 40 110 / 25%); transition: scale 180ms var(--lv-ease); }
+
+/* Linka „teď“: plná, s jemnou září. */
+.timeline-levels-now { border-left: 2px solid var(--lv-brand); box-shadow: 0 0 0 3px rgb(63 81 181 / 8%); }
+.timeline-levels-past { background: linear-gradient(90deg, rgb(63 81 181 / 0%), rgb(63 81 181 / 3.5%)); }
+.timeline-levels-axis-clock { border-radius: 999px; box-shadow: 0 4px 12px -4px rgb(30 40 110 / 55%); }
+
+/* Efektivita jako čip v provozní barvě. */
+.timeline-levels-metric > i { min-width: 36px; padding: 3px 8px; border-radius: 999px; font-style: normal; text-align: center; line-height: 1.2; }
+.timeline-levels-metric[data-band='high'] > i { background: rgb(23 89 42 / 10%); }
+.timeline-levels-metric[data-band='medium'] > i { background: rgb(122 51 0 / 10%); }
+.timeline-levels-metric[data-band='low'] > i { background: rgb(143 18 11 / 9%); }
+
+/* Bublina u úseku: matné sklo. */
+.timeline-levels-tip { border-radius: 12px; background: var(--lv-glass); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 70%), 0 0 0 1px rgb(21 52 79 / 8%), 0 18px 36px -18px rgb(15 34 51 / 45%); -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%); }
+
+/* Pravý panel: karty se stejnou typografií, zaoblené pruhy a dlaždice faktů. */
+.timeline-levels-side { gap: 10px; }
+.timeline-levels-side h3 { font-weight: 650; letter-spacing: -.015em; }
+.timeline-levels-bars i { height: 6px; border-radius: 6px; }
+.timeline-levels-facts > div { border-radius: 10px; background: rgb(255 255 255 / 55%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 70%); }
+.timeline-levels-actions button { border-radius: 10px; transition: background 200ms var(--lv-ease), box-shadow 200ms var(--lv-ease); }
+.timeline-levels-actions button[data-primary] { box-shadow: 0 1px 2px rgb(30 40 110 / 30%), 0 8px 18px -10px rgb(30 40 110 / 70%); }
+.timeline-levels-utilization-ring::before { background: conic-gradient(var(--lv-brand) var(--lv-share, 0%), rgb(21 52 79 / 9%) 0); }
+
+@media (prefers-reduced-motion: reduce) {
+  .timeline-levels *, .timeline-levels *::before { animation: none !important; transition: none !important; }
+}
+
+/* Hlavička živého přehledu ve světlé paletě. */
+@media screen and (min-width: 768px) {
+  .timeline-module-root[data-timeline-view='levels'][data-timeline-tone='light']:not(.timeline-tv-mode) .timeline-desktop-workspace {
+    --tl-mid: #7a3300; --tl-good: #17592a;
+  }
+  .timeline-module-root[data-timeline-view='levels'][data-timeline-tone='light']:not(.timeline-tv-mode) .timeline-desktop-workspace .timeline-standard-header .timeline-page-actions .timeline-tool-button:is([aria-pressed='true'], [aria-expanded='true']) { color: #303f9f !important; }
+  .timeline-module-root[data-timeline-view='levels'][data-timeline-tone='light']:not(.timeline-tv-mode) .timeline-calendar-layout { display: flex; min-height: 0; }
+}

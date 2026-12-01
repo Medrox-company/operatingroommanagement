@@ -1,3 +1,5 @@
+import { readCzechPresentationFile } from '../helpers/presentation-source.js';
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -6,7 +8,7 @@ import postcss from 'postcss';
 import ts from 'typescript';
 
 // Presentation contracts only: no browser, sessions, database or room writes.
-const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+const read = path => readCzechPresentationFile(new URL(`../../${path}`, import.meta.url), 'utf8');
 const globals = postcss.parse(read('app/globals.css'));
 const compact = value => value.replace(/\s+/g, '');
 
@@ -69,7 +71,8 @@ test('all desktop titles use the reduced shared dashboard scale, not local conta
   assert.equal(kicker['letter-spacing'].value, '0.22em');
   assert.equal(declarations('.app-module-kicker-row', '(min-width: 768px)').gap.value, '8px');
   globals.walkRules(rule => {
-    assert.ok(!rule.selectors.some(selector => /dashboard/.test(selector) && /\.app-module-(?:title|kicker)(?:\b|-)/.test(selector)), `Dashboard-only heading override: ${rule.selector}`);
+    if (!rule.selectors.some(selector => /dashboard/.test(selector) && /\.app-module-(?:title|kicker)(?:\b|-)/.test(selector))) return;
+    assert.match(rule.parent.params ?? '', /max-width/, 'Only compact viewport overrides may specialize the shared heading');
   });
 });
 
@@ -118,13 +121,12 @@ test('card and spatial dashboard modes keep the same invariant shell, content an
 
 test('Settings grid and carousel reuse shared shell and content geometry', () => {
   const settings = parseComponent('components/SettingsPage.tsx');
-  const headingNodes = openings(settings, 'ModulePageHeading');
-  assert.equal(headingNodes.length, 2, 'Both Settings landing views need the canonical heading');
-  const carouselHeading = headingNodes.find(node => hasAncestorClass(node, 'app-module-shell'));
-  assert.ok(carouselHeading, 'Carousel heading must live inside the shared shell');
-  assert.ok(hasAncestorClass(carouselHeading, 'app-module-content'));
-  const gridHeading = headingNodes.find(node => node !== carouselHeading);
-  assert.ok(ancestorOpenings(gridHeading).some(node => node.tagName.getText(settings) === 'ModuleWrapper'));
+  assert.equal(openings(settings, 'ModulePageHeading').length, 0, 'Both desktop views have the canonical heading in SettingsShell');
+  const carousel = openings(parseComponent('components/settings/desktop/SettingsCarousel.tsx'), 'SettingsShell')[0];
+  assert.ok(hasAncestorClass(carousel, 'app-module-content'));
+  const dashboard = openings(settings, 'SettingsDashboard')[0];
+  assert.ok(ancestorOpenings(dashboard).some(node => node.tagName.getText(settings) === 'ModuleWrapper'));
+  assert.equal(openings(parseComponent('components/settings/desktop/SettingsShell.tsx'), 'ModulePageHeading').length, 1);
 
   // The grid and every selected Settings module are rendered through this
   // wrapper, rather than duplicating geometry in each view's heading markup.
@@ -156,20 +158,35 @@ test('top-level Statistics and Personnel share the same shell and centered conte
 });
 
 test('desktop Patient Flow uses the shared heading without changing its mobile header', () => {
+  // Desktop Toku pacienta je postavený ze stavebnic Statistik/Nastavení: hlavičku (ModulePageHeading)
+  // vykresluje sdílený SettingsShell, modul jen připojí FlowDashboard do skrytého mobilního obalu.
   const source = parseComponent('components/FlowMonitorModule.tsx');
-  const [heading] = openings(source, 'ModulePageHeading');
-  assert.ok(heading, 'Patient Flow needs a desktop page heading');
-  assert.ok(hasAncestorClass(heading, 'app-module-content'));
-  assert.ok(hasAncestorClass(heading, 'app-module-page-header'));
-  assert.ok(ancestorOpenings(heading).some(node => staticClasses(node).includes('hidden') && staticClasses(node).some(token => token.startsWith('md:'))));
-  assert.equal(attribute(heading, 'title').initializer.text, 'TOK');
-  assert.equal(attribute(heading, 'mutedTitle').initializer.text, 'PACIENTA');
+  const [dashboard] = openings(source, 'FlowDashboard');
+  assert.ok(dashboard, 'Patient Flow needs its desktop dashboard');
+  assert.ok(hasAncestorClass(dashboard, 'app-module-content'));
+  assert.ok(ancestorOpenings(dashboard).some(node => staticClasses(node).includes('hidden') && staticClasses(node).some(token => token.startsWith('md:'))));
+  const flow = parseComponent('components/flow/FlowDashboard.tsx');
+  const [shell] = openings(flow, 'SettingsShell');
+  assert.ok(shell, 'Patient Flow uses the shared statistics shell');
+  assert.equal(attribute(shell, 'title').initializer.text, 'TOK');
+  assert.equal(attribute(shell, 'mutedTitle').initializer.text, 'PACIENTA');
+  const sections = attribute(shell, 'sections').initializer.expression;
+  assert.ok(ts.isArrayLiteralExpression(sections));
+  assert.equal(sections.elements.length, 1, 'Patient Flow has only the overview tab');
+  const [overview] = sections.elements;
+  assert.ok(ts.isObjectLiteralExpression(overview));
+  const overviewId = overview.properties.find(property => ts.isPropertyAssignment(property) && property.name.getText(flow) === 'id');
+  assert.equal(overviewId?.initializer.text, 'map');
+  assert.equal(attribute(shell, 'section').initializer.text, 'map');
+  assert.equal(openings(flow, 'FlowLiveView').length, 1, 'The live overview is available directly');
+  const settings = parseComponent('components/settings/desktop/SettingsShell.tsx');
+  assert.ok(openings(settings, 'ModulePageHeading').length, 'The shared shell renders the module heading');
   assert.ok(openings(source, 'MobileFlowView').length, 'Existing mobile component must stay mounted');
 });
 
-test('Timeline intentionally omits a desktop page heading while keeping its commandbar and mobile view', () => {
+test('Timeline retains its shared desktop title, commandbar and mobile view', () => {
   const source = parseComponent('components/TimelineModule.tsx');
-  assert.equal(openings(source, 'ModulePageHeading').length, 0, 'Timeline starts with its controls, not a desktop title');
+  assert.equal(openings(source, 'ModulePageHeading').length, 1, 'Timeline uses the shared module heading');
   assert.ok(openings(source).some(node => staticClasses(node).includes('timeline-commandbar')), 'Timeline commands must remain available');
   assert.ok(openings(source, 'MobileTimelineView').length, 'Existing mobile view must stay mounted');
 });
@@ -194,14 +211,19 @@ test('shared heading pins copy to the row top even when actions are taller than 
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React, esModuleInterop: true },
   });
   const module = { exports: {} };
-  new Function('require', 'exports', 'module', outputText)(name => {
-    assert.equal(name, 'react', 'The shared heading should introduce no runtime dependency');
+  new LocalizedFunction('require', 'exports', 'module', outputText)(name => {
+    if (name.endsWith('.css')) return {};
+    if (name === './LiveClock') return () => null;
+    assert.equal(name, 'react');
     return React;
   }, module.exports, module);
   const heading = module.exports.default({
     icon: 'Icon', kicker: 'SYSTEM CONTROL', title: 'NASTAVENÍ', mutedTitle: 'SYSTÉMU',
     actions: React.createElement('button', { style: { height: 120 } }, 'Akce'),
   });
+  assert.equal(React.Children.toArray(heading.props.children).length, 2, 'Module headings include one shared clock by default');
+  const externalClockHeading = module.exports.default({ icon: 'Icon', kicker: 'QA', title: 'QA', showClock: false });
+  assert.equal(React.Children.toArray(externalClockHeading.props.children).length, 1, 'Headers that position their own clock do not duplicate it');
   const row = React.Children.toArray(heading.props.children)[0];
   assert.ok(row.props.className.split(/\s+/).includes('items-start'));
   assert.ok(!row.props.className.split(/\s+/).includes('items-end'));

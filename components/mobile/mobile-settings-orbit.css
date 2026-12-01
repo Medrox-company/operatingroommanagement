@@ -3,7 +3,8 @@
 @media (max-width: 767px) {
   html[data-app-design="cliniq"] .settings-page-root[data-settings-landing="grid"],
   html[data-app-design="cliniq"] .settings-page-root.settings-admin-orbit,
-  html[data-app-design="cliniq"] .mobile-secondary-host {
+  html[data-app-design="cliniq"] .mobile-secondary-host,
+  html[data-app-design="cliniq"] .mobile-alerts-host {
     --settings-orbit-art-height: 216.1782vw;
     --settings-orbit-floor: #0B102C;
     --settings-orbit-text: #F8F7FF;

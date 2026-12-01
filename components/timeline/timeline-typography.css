@@ -1,0 +1,49 @@
+/* Type follows the existing measured row height. Never shrink room names below
+   readable text to fit more rows: the shared canvas retains vertical scrolling. */
+@media (min-width: 768px) {
+  .timeline-desktop-workspace .timeline-room-copy {
+    container-type: inline-size;
+  }
+  .timeline-desktop-workspace .timeline-room-label .room-name-nobreak {
+    font-size: clamp(14px, min(calc(var(--tl-row-height, 76px) * .23), 10cqi), 24px);
+    line-height: 1.18;
+    font-weight: 500;
+    letter-spacing: -.02em;
+    white-space: normal;
+    /* A single unusually long word must remain visible in the sticky rail. */
+    overflow-wrap: anywhere !important;
+    word-break: normal !important;
+  }
+  .timeline-desktop-workspace .timeline-room-department {
+    margin-top: 3px;
+    font-size: clamp(11px, calc(var(--tl-row-height, 76px) * .12), 13px);
+    line-height: 1.2;
+    letter-spacing: .045em;
+    color: #b7c7df;
+  }
+  .timeline-desktop-workspace .timeline-hour-label {
+    font-size: clamp(11px, .85vw, 15px);
+  }
+  .timeline-desktop-workspace .timeline-room-specialty-strip > span > span:first-child {
+    font-size: clamp(6px, calc(var(--tl-row-height, 76px) * .08), 8px);
+    letter-spacing: .04em;
+    color: #b7c7df;
+  }
+  .timeline-desktop-workspace .timeline-room-specialty-strip > span > span:last-child {
+    font-size: clamp(9px, calc(var(--tl-row-height, 76px) * .12), 11px);
+    font-weight: 600;
+    letter-spacing: .02em;
+  }
+}
+
+/* Numeric widths keep the existing axis, sticky rail and pointer calculations
+   on exactly the same boundary through ROOM_LABEL_WIDTH_CSS. */
+@media (min-width: 1600px) and (min-height: 521px) {
+  .timeline-desktop-workspace { --tl-label-w: 380px; }
+}
+@media (min-width: 2200px) and (min-height: 521px) {
+  .timeline-desktop-workspace { --tl-label-w: 420px; }
+}
+@media (min-width: 768px) and (max-width: 1200px) {
+  .timeline-desktop-workspace .timeline-room-specialty-strip { width: 76px; }
+}

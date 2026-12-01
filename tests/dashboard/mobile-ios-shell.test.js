@@ -29,11 +29,8 @@ test('shared segmented controls expose selection and isolate their animated indi
 test('overview search avoids iOS input zoom and room list uses shared system type', () => {
   const css = read('../../components/mobile/mobile-overview.css');
   assert.match(css, /font-family:\s*var\(--m-font-sans/);
-  const rules = postcss.parse(css);
-  let hasReadableSearch = false;
-  rules.walkRules(rule => {
-    if (!rule.selector.includes('input')) return;
-    rule.walkDecls('font-size', decl => { if (parseFloat(decl.value) >= 16) hasReadableSearch = true; });
-  });
-  assert.ok(hasReadableSearch);
+  // Search is a shared MobileShell input now; text-base is Tailwind's 16px size.
+  const shell = read('../../components/mobile/MobileShell.tsx');
+  assert.match(shell, /<input[\s\S]*?className="mobile-search-input[^"\n]*\btext-base\b/);
+
 });

@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -53,7 +54,7 @@ function renderPicker({ query = '', current = null, role = 'DOCTOR' } = {}) {
   };
   const code = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS, esModuleInterop: true } }).outputText;
   const module = { exports: {} };
-  new Function('require', 'module', 'exports', code)(name => {
+  new LocalizedFunction('require', 'module', 'exports', code)(name => {
     assert.ok(Object.hasOwn(imports, name), name);
     return imports[name];
   }, module, module.exports);

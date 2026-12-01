@@ -1,3 +1,5 @@
+import { loaderDialModule } from '../helpers/loader-dial.js';
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -11,15 +13,16 @@ const compiled = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
 }).outputText;
 const progressModule = { exports: {} };
-new Function('exports', 'module', ts.transpileModule(readFileSync(new URL('../../lib/statistics-loading-progress.ts', import.meta.url), 'utf8'), {
+new LocalizedFunction('exports', 'module', ts.transpileModule(readFileSync(new URL('../../lib/statistics-loading-progress.ts', import.meta.url), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText)(progressModule.exports, progressModule);
 const preloaderModule = { exports: {} };
-new Function('require', 'exports', 'module', ts.transpileModule(readFileSync(new URL('../../components/statistics/StatisticsPreloader.tsx', import.meta.url), 'utf8'), {
+new LocalizedFunction('require', 'exports', 'module', ts.transpileModule(readFileSync(new URL('../../components/statistics/StatisticsPreloader.tsx', import.meta.url), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React, esModuleInterop: true },
 }).outputText)(name => {
   if (name === 'react') return React;
   if (name === '../../lib/statistics-loading-progress') return progressModule.exports;
+  if (name === './loader-dial') return loaderDialModule;
   if (name.endsWith('.css')) return {};
   throw new Error(`Unexpected preloader dependency: ${name}`);
 }, preloaderModule.exports, preloaderModule);
@@ -67,7 +70,7 @@ function harness({ history = [], notifications = [], devices = [], dayHistory = 
     '../lib/statistics-loading-progress': progressModule.exports,
   };
   const moduleStub = { exports: {} };
-  new Function('require', 'exports', 'module', compiled)(name => {
+  new LocalizedFunction('require', 'exports', 'module', compiled)(name => {
     assert.ok(Object.hasOwn(imports, name), `Unexpected dependency: ${name}`);
     return imports[name];
   }, moduleStub.exports, moduleStub);

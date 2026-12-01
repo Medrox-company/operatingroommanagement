@@ -1,0 +1,179 @@
+/* Shared module heading, with the scheduling module's quiet labelled icons. */
+@media (min-width: 768px) {
+  .timeline-standard-header .timeline-header-inner { padding: 0 0 24px; }
+  .timeline-standard-header .timeline-commandbar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 16px clamp(20px, 2vw, 40px);
+  }
+  .timeline-standard-header .module-page-heading { grid-column: 1; grid-row: 1; }
+  /* Keep the last glyph inside the clip edge with the shared negative tracking. */
+  .timeline-standard-header .module-page-heading h1.app-module-title { padding-inline-end: .1em; }
+  .timeline-standard-header .timeline-page-actions { grid-column: 2; grid-row: 1; align-self: end; }
+  .timeline-standard-header .timeline-page-clock .app-module-kicker { line-height: 16px; }
+  .timeline-standard-header .timeline-page-clock { grid-column: 3; grid-row: 1; justify-self: end; align-self: stretch; padding-right: 8px; display: flex; align-items: flex-end; gap: clamp(12px, 1.5vw, 28px); }
+  .timeline-standard-header .timeline-toolbar-float {
+    height: auto;
+    flex-wrap: nowrap;
+    flex-shrink: 1;
+    gap: 18px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .timeline-standard-header .timeline-tool-button {
+    position: relative;
+    display: flex;
+    width: 88px;
+    min-width: 88px;
+    height: 60px;
+    padding: 0 4px 22px;
+    border-radius: 17px;
+    color: var(--or-ink-3, var(--color-text-secondary));
+  }
+  /* Match the planning navigation's muted ink and 25px / 1.65px icons.
+     Override legacy command-bar inline colours only inside this header. */
+  .timeline-standard-header .timeline-page-actions .timeline-tool-button { color: #96a2c2 !important; }
+  .timeline-standard-header .timeline-page-actions .timeline-tool-button > svg { width: 25px; height: 25px; stroke-width: 1.65; color: inherit; }
+  .timeline-standard-header .timeline-page-actions .timeline-tool-button:is([aria-pressed='true'], [aria-expanded='true']) { color: #fff !important; }
+  .timeline-standard-header .timeline-page-actions .timeline-tool-button:not(:disabled):hover { color: #f2f5fe !important; }
+  .timeline-standard-header .timeline-tool-button > span:not(.absolute),
+  .timeline-standard-header .timeline-tool-button > .lucide-chevron-down,
+  .timeline-standard-header .timeline-toolbar-float > .w-px { display: none; }
+  .timeline-standard-header .timeline-tool-button::after {
+    content: attr(data-caption);
+    position: absolute;
+    bottom: 7px;
+    left: 0;
+    width: 100%;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+    white-space: nowrap;
+  }
+  .timeline-standard-header .timeline-popup-panel { top: calc(100% + 8px); left: auto; right: 0; max-width: calc(100vw - 160px); }
+}
+@media (min-width: 768px) and (max-width: 1439px) {
+  .timeline-standard-header .timeline-commandbar {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: clamp(8px, 1vw, 12px);
+  }
+  .timeline-standard-header .timeline-tool-button {
+    width: clamp(50px, 5vw, 64px);
+    min-width: clamp(50px, 5vw, 64px);
+    height: clamp(44px, 4vw, 50px);
+    padding: 0 2px 16px;
+  }
+  .timeline-standard-header .timeline-page-actions .timeline-tool-button > svg {
+    width: clamp(18px, 1.95vw, 25px);
+    height: clamp(18px, 1.95vw, 25px);
+  }
+  .timeline-standard-header .timeline-tool-button::after { font-size: clamp(8px, .8vw, 10px); bottom: 2px; }
+  .timeline-standard-header :is(.timeline-toolbar-float, .timeline-dated-actions) { gap: clamp(4px, .65vw, 8px); flex-wrap: nowrap; }
+  .timeline-standard-header .timeline-page-clock { gap: clamp(6px, .8vw, 10px); }
+  .timeline-standard-header .module-page-heading .app-module-kicker {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+@media (min-width: 768px) and (max-width: 959px) {
+  .timeline-standard-header .timeline-commandbar { grid-template-columns: minmax(0, 1fr) auto; }
+  .timeline-standard-header .timeline-page-clock { grid-column: 2; }
+  .timeline-standard-header .timeline-page-actions { grid-column: 1 / -1; grid-row: 2; }
+}
+@media (min-width: 768px) and (max-height: 520px) {
+  .timeline-standard-header .timeline-header-inner { padding-bottom: 8px; }
+  .timeline-standard-header .timeline-commandbar { gap: 6px 8px; }
+}
+
+.timeline-standard-header .timeline-ios-status-actions { display: flex; align-items: center; gap: 8px; }
+.timeline-standard-header .timeline-ios-status-button { position: relative; display: grid; place-items: center; width: 44px; height: 44px; flex: none; border: 0; border-radius: 14px; background: rgba(74,222,160,.09); color: #68d7a5; cursor: pointer; }
+.timeline-standard-header .timeline-ios-status-button > svg { width: 24px; height: 24px; }
+.timeline-module-root .timeline-ios-status-button[data-state='warning'] { color: #ffb35c; background: rgba(255,163,65,.12); }
+.timeline-standard-header .timeline-ios-status-count { position: absolute; top: -3px; right: -3px; display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; font-size: 10px; font-weight: 600; }
+.timeline-module-root .timeline-ios-status-button[data-state='warning'] .timeline-ios-status-count { background: #ffb35c; color: #32200c; }
+.timeline-standard-header .timeline-ios-status-button:focus-visible { outline: 2px solid #bed7ff; outline-offset: 3px; }
+.timeline-module-root .timeline-ios-status-button:is(.timeline-aro-status, .timeline-acute-status) { width: 88px; height: 60px; padding: 0 0 22px; }
+:is(.timeline-aro-status__label, .timeline-acute-status__label) { position: absolute; bottom: 7px; left: 0; width: 100%; font-size: 11px; font-weight: 500; line-height: 16px; white-space: nowrap; text-align: center; color: #96a2c2; }
+.timeline-module-root :is(.timeline-aro-status, .timeline-acute-status) .timeline-ios-status-count { right: 20px; }
+@media (max-width: 1439px) {
+  .timeline-module-root .timeline-ios-status-button:is(.timeline-aro-status, .timeline-acute-status) { width: 68px; height: 44px; padding-bottom: 16px; }
+  :is(.timeline-aro-status__label, .timeline-acute-status__label) { bottom: 0; font-size: 9px; }
+  .timeline-module-root :is(.timeline-aro-status, .timeline-acute-status) .timeline-ios-status-count { right: 10px; }
+}
+@media (min-width: 768px) and (max-width: 1439px) {
+  .timeline-standard-header .timeline-ios-status-button:is(.timeline-aro-status, .timeline-acute-status) {
+    width: clamp(50px, 5vw, 64px);
+    height: clamp(44px, 4vw, 50px);
+  }
+  .timeline-standard-header .timeline-ios-status-button > svg {
+    width: clamp(18px, 1.95vw, 25px);
+    height: clamp(18px, 1.95vw, 25px);
+  }
+  .timeline-standard-header :is(.timeline-aro-status__label, .timeline-acute-status__label) { font-size: clamp(8px, .8vw, 10px); bottom: 2px; }
+}
+.timeline-dated-actions { display: flex; gap: 18px; }
+.timeline-dated-actions .timeline-tool-button { display: grid; place-items: center; }
+.timeline-calendar-overlay { position: fixed; inset: 0; z-index: 200; }
+.timeline-calendar-dialog { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 201; width: min(390px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; padding: 24px; }
+.timeline-calendar-dialog .timeline-day-menu__heading { padding-right: 28px; }
+.timeline-calendar-close { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: #ffffff0c; color: #dce9ff; cursor: pointer; }
+.timeline-calendar-close:focus-visible { outline: 2px solid #bed7ff; }
+
+/* Bare header icons in every interaction state; badges and focus outlines remain. */
+.timeline-module-root :is(.timeline-toolbar-float, .timeline-tool-button, .timeline-ios-status-button) {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* iOS glass belongs to the opened menu, while its toolbar stays transparent. */
+.timeline-module-root .timeline-popup-panel.timeline-tools-glass {
+  width: 320px;
+  max-width: calc(100vw - 160px);
+  max-height: calc(100dvh - 180px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 10px;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.timeline-tools-glass [role='menuitem'] { min-height: 62px; border-radius: 16px; padding: 10px 12px; }
+.timeline-tools-glass [role='menuitem']:hover { background: var(--dialog-selection); }
+.timeline-tools-glass [role='menuitem']:focus-visible { outline: 2px solid var(--dialog-focus); outline-offset: -2px; background: var(--dialog-selection); }
+.timeline-tools-glass [role='menuitem'] > span:first-child { width: 36px; height: 36px; border-radius: 12px; }
+.timeline-tools-glass [role='menuitem'] > span:first-child svg { width: 18px; height: 18px; stroke-width: 1.65; }
+.timeline-tools-glass [role='menuitem'] > span:last-child > span:first-child { font-size: 13px; line-height: 18px; font-weight: 500; color: var(--dialog-ink); }
+.timeline-tools-glass [role='menuitem'] > span:last-child > span:last-child { font-size: 11px; line-height: 16px; color: var(--dialog-muted); }
+
+.timeline-module-root .timeline-tools-overlay {
+  border: 0;
+  border-radius: 0 !important;
+  box-shadow: none;
+}
+
+/* Acute requests share ARO's bare icon/caption geometry; allow the longer name. */
+.timeline-module-root .timeline-ios-status-button.timeline-acute-status {
+  display: grid;
+  place-items: center;
+  width: 126px;
+  min-width: 0;
+  gap: 0;
+  color: #8bb6ff;
+}
+.timeline-module-root .timeline-acute-status > svg { width: 24px; height: 24px; stroke-width: 2; }
+.timeline-module-root .timeline-acute-status .timeline-ios-status-count { right: calc(50% - 24px); }
+.timeline-module-root .timeline-acute-status[data-state='error'] { color: #ff8893; }
+@media (max-width: 1439px) {
+  .timeline-module-root .timeline-ios-status-button.timeline-acute-status { width: 100px; }
+}
+@media (min-width: 768px) and (max-width: 1439px) {
+  .timeline-standard-header .timeline-ios-status-button.timeline-acute-status { width: clamp(90px, 9vw, 110px); }
+  .timeline-standard-header .timeline-acute-status > svg { width: clamp(18px, 1.95vw, 25px); height: clamp(18px, 1.95vw, 25px); }
+}

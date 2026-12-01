@@ -1,4 +1,4 @@
-import { supabase, isSupabaseConfigured } from './supabase';
+import { supabase, isSupabaseConfigured, getSupabaseAccessRevision } from './supabase';
 import { logger } from './logger';
 import { OperatingRoom, RoomStatus, WeeklySchedule, SkillLevel } from '../types';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -356,6 +356,78 @@ export async function fetchOperatingRoomsLight(hospitalId: string = getDatabaseH
   }
 }
 
+/** Private to one mounted data source/auth scope, never a cross-user cache. */
+export interface OperatingRoomsSnapshot {
+  hospitalId: string;
+  fullDetails: boolean;
+  rows: DBOperatingRoom[];
+}
+
+/**
+ * Reconcile the complete room list using the monotonic revision maintained by
+ * operating_rooms_bump_state_revision (script 17). Unchanged history JSON is
+ * reused, never substituted with an empty archive. Missing revisions fail open
+ * to a fresh row read. Staff is reconciled too, including removed assignments.
+ */
+export async function fetchOperatingRoomsSnapshot(
+  hospitalId: string,
+  fullDetails: boolean,
+  previous: OperatingRoomsSnapshot | null,
+  databaseClient: SupabaseClient | null = supabase,
+  detailedRoomIds: ReadonlySet<string> = new Set(),
+): Promise<{ rooms: OperatingRoom[]; snapshot: OperatingRoomsSnapshot } | null> {
+  if (!databaseClient) return null;
+  try {
+    const versions: Array<{ id: string; state_revision?: number }> = [];
+    for (let offset = 0; ; offset += 1_000) {
+      const result = await databaseClient.from('operating_rooms')
+        .select('id, state_revision').eq('hospital_id', hospitalId)
+        .order('id', { ascending: true }).range(offset, offset + 999);
+      if (result.error) throw result.error;
+      const page = result.data ?? [];
+      versions.push(...page);
+      if (page.length < 1_000) break;
+    }
+    const reusable = previous?.hospitalId === hospitalId;
+    const cached = new Map(reusable ? previous.rows.map(row => [row.id, row]) : []);
+    const changed = versions.filter(version => {
+      const row = cached.get(version.id);
+      return !row || ((fullDetails || detailedRoomIds.has(version.id)) && row.status_history === undefined)
+        || !Number.isSafeInteger(version.state_revision)
+        || !Number.isSafeInteger(row.state_revision) || row.state_revision !== version.state_revision;
+    }).map(row => row.id);
+    const refreshed = new Map<string, DBOperatingRoom>();
+    // Bounded IN lists avoid oversized URLs; no room is omitted by a row cap.
+    for (const details of [false, true]) {
+      const ids = changed.filter(id => Boolean(fullDetails || detailedRoomIds.has(id) || cached.get(id)?.status_history !== undefined) === details);
+      for (let offset = 0; offset < ids.length; offset += 100) {
+        const result = await databaseClient.from('operating_rooms')
+          .select(details ? '*, completed_operations' : LIGHT_ROOM_COLUMNS)
+          .eq('hospital_id', hospitalId).in('id', ids.slice(offset, offset + 100));
+        if (result.error) throw result.error;
+        for (const row of (result.data ?? []) as unknown as DBOperatingRoom[]) refreshed.set(row.id, row);
+      }
+    }
+    const changedIds = new Set(changed);
+    const rows = versions.flatMap(version => {
+      const row = changedIds.has(version.id) ? refreshed.get(version.id) : cached.get(version.id);
+      return row ? [row] : []; // A deletion during this read must not resurrect a cached room.
+    });
+    const staffResult = rows.length ? await databaseClient.from('staff')
+      .select('id, name, role, skill_level, availability, is_external, is_recommended, is_active, sick_leave_days, vacation_days, notes')
+      .eq('hospital_id', hospitalId) : { data: [], error: null };
+    if (staffResult.error) throw staffResult.error;
+    const staffMap = new Map<string, DBStaff>((staffResult.data ?? []).map((staff: DBStaff) => [staff.id, staff]));
+    const rooms = rows.map(row => transformRoom(row, staffMap, new Map(), new Map())).sort((a, b) =>
+      (a.sort_order ?? Number.MAX_SAFE_INTEGER) - (b.sort_order ?? Number.MAX_SAFE_INTEGER)
+      || a.name.localeCompare(b.name, 'cs'));
+    return { rooms, snapshot: { hospitalId, fullDetails: fullDetails || rows.every(row => row.status_history !== undefined), rows } };
+  } catch (error) {
+    logger.warn('[DB] Revision reconciliation failed; a full refresh is required.', error);
+    return null;
+  }
+}
+
 // Načte jediný sál včetně jeho těžších historických dat. Používá se pro detail
 // sálu a Realtime INSERT / změnu obsazení, aby změna jednoho sálu nikdy
 // nespouštěla opakovaný dotaz na celé zařízení.
@@ -575,49 +647,27 @@ export async function advanceRoomStepIfUnchanged(
   }
 }
 
-/**
- * Zapíše okamžik, kdy sál vstoupil do přesahu pracovní doby.
- *
- * Pořadové číslo u ikony ARO se řídí tímhle časem, proto musí být uložený
- * v databázi — jen tak zůstane stejný po obnovení stránky i na jiném zařízení.
- *
- * Zápis je podmíněný (`is('aro_overtime_since', null)`), takže i když přesah
- * zaznamená několik zařízení současně, uloží se jen ten první a pořadí se
- * nepřepíše. Vrací `true`, když se hodnota skutečně zapsala.
+/** Compatibility entry points: clients no longer choose or directly mutate ARO
+ * flags. The server reconciles its fresh room state and facility clock, so old
+ * callers cannot reintroduce the set/clear realtime feedback loop.
  */
-export async function markRoomAroOvertimeStart(roomId: string, since: string): Promise<boolean> {
-  if (!isSupabaseConfigured || !supabase) return false;
+async function reconcileRoomAroOvertime(roomId: string): Promise<boolean> {
   try {
-    const { error } = await supabase
-      .from('operating_rooms')
-      .update({ aro_overtime_since: since, updated_at: new Date().toISOString() })
-      .eq('id', roomId)
-      .eq('hospital_id', getDatabaseHospitalId())
-      .is('aro_overtime_since', null);
-    if (error) throw error;
-    return true;
-  } catch (error) {
-    console.warn('[DB] Zápis začátku přesahu ARO selhal:', error);
+    const response = await fetch('/api/rooms/aro-overtime', {
+      method: 'POST', credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ roomId, hospitalId: getDatabaseHospitalId() }),
+    });
+    return response.ok;
+  } catch {
     return false;
   }
 }
-
-/** Zruší příznak přesahu, jakmile sál z přesahu vystoupí. */
+export async function markRoomAroOvertimeStart(roomId: string, _since: string): Promise<boolean> {
+  return reconcileRoomAroOvertime(roomId);
+}
 export async function clearRoomAroOvertimeStart(roomId: string): Promise<boolean> {
-  if (!isSupabaseConfigured || !supabase) return false;
-  try {
-    const { error } = await supabase
-      .from('operating_rooms')
-      .update({ aro_overtime_since: null, updated_at: new Date().toISOString() })
-      .eq('id', roomId)
-      .eq('hospital_id', getDatabaseHospitalId())
-      .not('aro_overtime_since', 'is', null);
-    if (error) throw error;
-    return true;
-  } catch (error) {
-    console.warn('[DB] Vymazání příznaku přesahu ARO selhalo:', error);
-    return false;
-  }
+  return reconcileRoomAroOvertime(roomId);
 }
 
 /**
@@ -1088,6 +1138,15 @@ export interface StatusHistoryProgress {
   complete: boolean;
 }
 
+// Only pending reads are shared. A completed request is never a cache entry,
+// so focus/reconnect reconciliation still sees late edits and deleted records.
+interface HistoryReadInFlight {
+  promise: Promise<StatusHistoryRow[] | null>;
+  progress: StatusHistoryProgress;
+  listeners: Set<(progress: StatusHistoryProgress) => void>;
+}
+const historyReadsInFlight = new WeakMap<object, Map<string, HistoryReadInFlight>>();
+
 export async function fetchStatusHistory(
   options?: {
     roomId?: string;
@@ -1099,62 +1158,98 @@ export async function fetchStatusHistory(
     onProgress?: (progress: StatusHistoryProgress) => void;
   }
 ): Promise<StatusHistoryRow[] | null> {
-  // Capture before observing progress; every page stays in this tenant.
   const historyHospitalId = activeHospitalId || 'default';
-  // Progress is observational: a UI subscriber must never fail a data load.
-  const reportProgress = (progress: StatusHistoryProgress) => {
-    try { options?.onProgress?.(progress); } catch { /* Keep loading the history. */ }
+  const historyClient = supabase;
+  const accessRevision = typeof getSupabaseAccessRevision === 'function' ? getSupabaseAccessRevision() : null;
+  const observer = options?.onProgress;
+  const notify = (progress: StatusHistoryProgress) => {
+    try { observer?.({ ...progress }); } catch { /* Observers cannot fail a read. */ }
   };
-  reportProgress({ loaded: 0, total: null, complete: false });
-  if (!isSupabaseConfigured || !supabase) {
-    return null;
-  }
+  notify({ loaded: 0, total: null, complete: false });
+  if (!isSupabaseConfigured || !historyClient) return null;
 
   try {
-    // PostgREST obvykle vrací nejvýše 1 000 řádků na požadavek. Statistiky
-    // ale za měsíc/rok obsahují násobně více událostí, proto je načítáme po
-    // stránkách. `limit` zůstává celkovým limitem, nikoli limitem jedné stránky.
-    const requestedLimit = options?.all
-      ? Number.MAX_SAFE_INTEGER
-      : Math.max(0, options?.limit ?? 1_000);
-    if (requestedLimit === 0) {
-      reportProgress({ loaded: 0, total: 0, complete: true });
-      return [];
+    // Snapshot mutable inputs before awaiting a page or invoking another observer.
+    const requestedLimit = options?.all ? Number.MAX_SAFE_INTEGER : Math.max(0, options?.limit ?? 1_000);
+    const roomId = options?.roomId;
+    const eventTypes = options?.eventTypes?.slice();
+    const fromDate = options?.fromDate?.toISOString();
+    const toDate = options?.toDate?.toISOString();
+    const countRequested = Boolean(observer);
+    const key = JSON.stringify([accessRevision, historyHospitalId, roomId, eventTypes, fromDate, toDate, requestedLimit, countRequested]);
+    let pending = historyReadsInFlight.get(historyClient);
+    if (!pending) {
+      pending = new Map();
+      historyReadsInFlight.set(historyClient, pending);
     }
-
-    const pageSize = Math.min(1_000, requestedLimit);
-    const rows: StatusHistoryRow[] = [];
-    let total: number | null = null;
-    while (rows.length < requestedLimit) {
-      const currentPageSize = Math.min(pageSize, requestedLimit - rows.length);
-      const table = supabase.from('room_status_history');
-      const selection = options?.onProgress && rows.length === 0
-        ? table.select('*', { count: 'exact' })
-        : table.select('*');
-      let query = selection
-        .eq('hospital_id', historyHospitalId)
-        .order('timestamp', { ascending: false })
-        .order('id', { ascending: false })
-        .range(rows.length, rows.length + currentPageSize - 1);
-
-      if (options?.roomId) query = query.eq('operating_room_id', options.roomId);
-      if (options?.eventTypes && options.eventTypes.length > 0) query = query.in('event_type', options.eventTypes);
-      if (options?.fromDate) query = query.gte('timestamp', options.fromDate.toISOString());
-      if (options?.toDate) query = query.lte('timestamp', options.toDate.toISOString());
-
-      const { data, error, count } = await query;
-      if (error) throw error;
-      if (rows.length === 0 && typeof count === 'number' && Number.isFinite(count) && count >= 0) {
-        total = Math.min(count, requestedLimit);
+    const existing = accessRevision === null ? undefined : pending.get(key);
+    if (existing) {
+      if (observer) {
+        existing.listeners.add(notify);
+        if (existing.progress.loaded > 0 || existing.progress.complete) notify(existing.progress);
       }
-      const page = (data ?? []) as StatusHistoryRow[];
-      rows.push(...page);
-      reportProgress({ loaded: rows.length, total, complete: false });
-      if (page.length < currentPageSize) break;
+      return await existing.promise;
     }
 
-    reportProgress({ loaded: rows.length, total: rows.length, complete: true });
-    return rows;
+    const listeners = new Set<(progress: StatusHistoryProgress) => void>();
+    if (observer) listeners.add(notify);
+    const entry: HistoryReadInFlight = {
+      progress: { loaded: 0, total: null, complete: false },
+      listeners,
+      promise: Promise.resolve(null),
+    };
+    const reportProgress = (progress: StatusHistoryProgress) => {
+      entry.progress = progress;
+      entry.listeners.forEach(listener => listener(progress));
+    };
+    const assertAccess = () => {
+      if (accessRevision !== null && getSupabaseAccessRevision() !== accessRevision) throw new Error('History access scope changed during read');
+    };
+    entry.promise = Promise.resolve().then(async () => {
+      try {
+        assertAccess();
+        if (requestedLimit === 0) {
+          reportProgress({ loaded: 0, total: 0, complete: true });
+          return [];
+        }
+        const pageSize = Math.min(1_000, requestedLimit);
+        const rows: StatusHistoryRow[] = [];
+        let total: number | null = null;
+        while (rows.length < requestedLimit) {
+          assertAccess();
+          const currentPageSize = Math.min(pageSize, requestedLimit - rows.length);
+          const table = historyClient.from('room_status_history');
+          const selection = countRequested && rows.length === 0
+            ? table.select('*', { count: 'exact' }) : table.select('*');
+          let query = selection.eq('hospital_id', historyHospitalId)
+            .order('timestamp', { ascending: false }).order('id', { ascending: false })
+            .range(rows.length, rows.length + currentPageSize - 1);
+          if (roomId) query = query.eq('operating_room_id', roomId);
+          if (eventTypes && eventTypes.length > 0) query = query.in('event_type', eventTypes);
+          if (fromDate) query = query.gte('timestamp', fromDate);
+          if (toDate) query = query.lte('timestamp', toDate);
+          const { data, error, count } = await query;
+          assertAccess();
+          if (error) throw error;
+          if (rows.length === 0 && typeof count === 'number' && Number.isFinite(count) && count >= 0) total = Math.min(count, requestedLimit);
+          const page = (data ?? []) as StatusHistoryRow[];
+          rows.push(...page);
+          reportProgress({ loaded: rows.length, total, complete: false });
+          if (page.length < currentPageSize) break;
+        }
+        assertAccess();
+        reportProgress({ loaded: rows.length, total: rows.length, complete: true });
+        return rows;
+      } catch (error) {
+        console.error('[DB] Failed to fetch status history:', error);
+        return null;
+      } finally {
+        if (pending.get(key) === entry) pending.delete(key);
+        entry.listeners.clear();
+      }
+    });
+    pending.set(key, entry);
+    return await entry.promise;
   } catch (error) {
     console.error('[DB] Failed to fetch status history:', error);
     return null;

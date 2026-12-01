@@ -1,3 +1,4 @@
+import { getAppLocale } from './i18n/language';
 import type { OperatingRoom } from '../types';
 import type { NotificationLogRow, StatusHistoryProgress, StatusHistoryRow } from './db';
 import { buildMonthlyPerformance, PERFORMANCE_METRICS } from './statistics-performance';
@@ -181,10 +182,14 @@ export function statisticsExportCycles(history: StatusHistoryRow[], range: Stati
 function section(title: string, columns: string[], rows: Array<Array<string | number>>, description?: string): StatisticsReportSection {
   return { title, description, columns: columns.map(label => ({ label })), rows, emptyMessage: 'Ve vybraném období nejsou zaznamenána data.' };
 }
+function measurementSection(title: string, columns: string[], rows: StatisticsReportSection['rows'], description?: string): StatisticsReportSection {
+  return { ...section(title, columns, rows, description),
+    columns: columns.map((label, index) => ({ label, align: index === 0 ? 'left' : 'right' })) };
+}
 const number = (value: number | null) => value === null ? '—' : Number(value.toFixed(3));
 const hours = (seconds: number) => seconds > 0 && seconds / 3600 < 0.0005 ? '< 0,001' : number(seconds / 3600);
-const hoursText = (seconds: number) => seconds > 0 && seconds / 3600 < 0.005 ? '< 0,01 h' : `${new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 2 }).format(seconds / 3600)} h`;
-const percentText = (value: number | null) => value === null ? 'Bez rozpisu' : value > 0 && value < 0.05 ? '< 0,1 %' : `${new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 1 }).format(value)} %`;
+const hoursText = (seconds: number) => seconds > 0 && seconds / 3600 < 0.005 ? '< 0,01 h' : `${new Intl.NumberFormat(getAppLocale(), { maximumFractionDigits: 2 }).format(seconds / 3600)} h`;
+const percentText = (value: number | null) => value === null ? 'Bez rozpisu' : value > 0 && value < 0.05 ? '< 0,1 %' : `${new Intl.NumberFormat(getAppLocale(), { maximumFractionDigits: 1 }).format(value)} %`;
 const upsPercentText = (value: number | null) => value === null ? '—' : percentText(value);
 const counted = (count: number, singular: string, few: string, many: string) => `${count} ${count === 1 ? singular : count >= 2 && count <= 4 ? few : many}`;
 function visibleRoomName(value: string | null | undefined, id?: string | null): string | null {
@@ -213,7 +218,8 @@ export function buildStatisticsPeriodExport(input: {
   const utilization = buildStatisticsExportUtilization({ rooms: input.rooms, history, range, generatedAt });
   const notificationSummary = summarizeStatisticsExportNotifications(sourceNotifications,
     (id, historicalName) => id ? names.get(id) || visibleRoomName(historicalName, id) || missingName : visibleRoomName(historicalName) || 'Bez přiřazení sálu');
-  const measured = uniqueHistory(sourceHistory).filter(row => !isSynthetic(row) && row.event_type === 'step_change');
+  const recordedHistory = uniqueHistory(sourceHistory).filter(row => !isSynthetic(row));
+  const measured = recordedHistory.filter(row => row.event_type === 'step_change');
   const activeMeasured = measured.filter(row => !isIdlePhase(row));
   const positive = activeMeasured.filter(row => finite(row.duration_seconds) !== null && row.duration_seconds! > 0);
   const qualified = positive.filter(row => !input.excludeShortPhases || row.duration_seconds! >= 60);
@@ -329,8 +335,11 @@ export function buildStatisticsPeriodExport(input: {
   const upsCoverage = utilization.unknownScheduleRoomCount > 0
     ? ` ÚPS je vyčísleno pouze za sály s úplným rozpisem pro uplynulou část období; ${counted(utilization.unknownScheduleRoomCount, 'sál nelze zařadit', 'sály nelze zařadit', 'sálů nelze zařadit')}${utilization.unknownScheduleRecordedSeconds > 0 ? ` (${hoursText(utilization.unknownScheduleRecordedSeconds)} zaznamenaného času)` : ''}.` : '';
   const upsDescription = `ÚPS = doložený čas celých cyklů mimo uložený rozpis, nikoli jen chirurgická fáze. Podíl ÚPS = čas ÚPS / veškerý doložený čas cyklů. Vytížení ÚPS = čas ÚPS / uplynulý čas mimo rozpis; nejde o personální kapacitu služby. Přestávka uvnitř směny není ÚPS.${upsCoverage}`;
-  const upsSection: StatisticsReportSection = { ...section('Provoz v rozpisu a ÚPS', ['Sál', 'V rozpisu (h)', 'ÚPS (h)', 'Podíl ÚPS (%)', 'Vytížení ÚPS (%)', 'Časové okno ÚPS (h)'], upsRows,
-    `${upsDescription} Časy cyklů v této tabulce jsou naměřené, bez poměrného odpočtu přestávek.`), startNewPage: true };
+  const upsSection: StatisticsReportSection = {
+    ...measurementSection('Provoz v rozpisu a ÚPS', ['Sál', 'V rozpisu (h)', 'ÚPS (h)', 'Podíl ÚPS (%)', 'Vytížení ÚPS (%)', 'Časové okno ÚPS (h)'], upsRows,
+      `${upsDescription} Časy cyklů v této tabulce jsou naměřené, bez poměrného odpočtu přestávek.`),
+    startNewPage: upsRows.length > 0,
+  };
   const trendGroups = new Map<string, { capacitySeconds: number; activeSeconds: number }>();
   const monthlyTrend = range.days.length > 35;
   for (const day of utilization.daily) {
@@ -341,6 +350,10 @@ export function buildStatisticsPeriodExport(input: {
   const trendRows = [...trendGroups].map(([date, value]) => [date,
     value.capacitySeconds > 0 ? number(value.activeSeconds / value.capacitySeconds * 100) : '—',
     hours(value.activeSeconds), hours(value.capacitySeconds)]);
+  const trendPoints = [...trendGroups].map(([date, value]) => ({
+    label: monthlyTrend ? date : `${date.slice(8, 10)}.${date.slice(5, 7)}.`,
+    value: value.capacitySeconds > 0 ? value.activeSeconds / value.capacitySeconds * 100 : null,
+  }));
   const phaseSeconds = [...phases.values()].reduce((total, value) => total + value.seconds, 0);
   const phaseRows = [...phases].sort((a, b) => b[1].seconds - a[1].seconds).map(([phase, value]) => [phase, value.count,
     hours(value.seconds), value.count ? hours(value.seconds / value.count) : '—', phaseSeconds > 0 ? number(value.seconds / phaseSeconds * 100) : '—']);
@@ -354,34 +367,68 @@ export function buildStatisticsPeriodExport(input: {
       ['Opakovaná ID historie (zdroj zachován)', sourceHistory.length - uniqueHistory(sourceHistory).length],
       ['Klidové fáze Sál připraven (zdroj zachován, souhrny vyloučeny)', measured.length - activeMeasured.length],
     ]);
-  const referenceSection = section('Náklady zaznamenaných fází podle současné sazby (referenční výpočet)',
+  const referenceSection = measurementSection('Náklady zaznamenaných fází podle současné sazby (referenční výpočet)',
     ['Sál', 'Fáze', 'Naměřeno (h)', 'Sazba (Kč/h)', 'Referenční náklad (Kč)'],
     financialReference.map(row => [row.roomName, row.recordedPhaseCount, hours(row.recordedPhaseSeconds), number(row.currentRateCzkPerHour), number(row.referenceCostCzk)]),
     'Podle současné sazby, nikoli sazba platná v minulosti. Naměřený čas není oříznut podle pracovní doby. Nejde o historické účetnictví.');
   const roomUtilizationSection: StatisticsReportSection = {
     ...section('Vytížení operačních sálů podle rozpisu', [], [], scheduleNote), chart: { kind: 'bars', unit: '%', maxValue: 100,
-      points: utilization.rooms.map(row => ({ label: name(row.roomId), value: row.utilizationPercent, color: '#0891b2',
+      points: utilization.rooms.map(row => ({ label: name(row.roomId), value: row.utilizationPercent,
         detail: `${row.capacitySeconds > 0 ? `${hoursText(row.activeSeconds)} / ${hoursText(row.capacitySeconds)}`
           : `Bez plánované kapacity · zaznamenáno ${hoursText(row.recordedSeconds)}`} · ${counted((roomTotals.get(row.roomId) ?? emptyTotals()).cycles, 'cyklus', 'cykly', 'cyklů')} · ${(roomTotals.get(row.roomId) ?? emptyTotals()).notifications} upozornění` })) },
   };
+  const alertTimes = new Intl.DateTimeFormat(getAppLocale(), {
+    timeZone: STATISTICS_EXPORT_TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23', timeZoneName: 'shortOffset',
+  });
+  const incidentLog = sourceNotifications.map(row => ({
+    at: Date.parse(row.created_at),
+    room: visibleRoomName(row.room_name, row.room_id)
+      ?? (row.room_id ? name(row.room_id) : 'Bez přiřazení sálu'),
+    label: statisticsExportNotificationLabel(row.notification_type),
+    source: 'Notifikace',
+  }));
+  // These activations have independent evidence. A notification may be filed
+  // later for the same room; its creation time must not replace the activation.
+  for (const row of recordedHistory) {
+    const label = row.event_type === 'emergency_on' ? 'Aktivace stavu nouze'
+      : row.event_type === 'enhanced_hygiene_on' ? 'Aktivace hygienického režimu' : null;
+    if (label) incidentLog.push({ at: Date.parse(row.timestamp), room: name(row.operating_room_id), label, source: 'Změna stavu' });
+  }
+  const incidentSection: StatisticsReportSection = {
+    title: 'Chronologie notifikací a aktivací stavů',
+    description: 'Časy jsou uvedeny v časovém pásmu Europe/Prague. U změny stavu je uveden čas aktivace, u notifikace čas zápisu upozornění.',
+    columns: [
+      { label: 'Datum a čas', width: '28%' },
+      { label: 'Operační sál', width: '29%' },
+      { label: 'Událost', width: '27%' },
+      { label: 'Zdroj' },
+    ],
+    rows: incidentLog.sort((a, b) => b.at - a.at)
+      .map(row => [alertTimes.format(row.at), row.room, row.label, row.source]),
+  };
   const notificationSection: StatisticsReportSection = {
-    ...section('Notifikace a provozní upozornění', [], [], 'Včetně pozdních příchodů a událostí zaznamenaných bez e-mailového příjemce. Počet událostí, nikoli délka zpoždění.'),
+    ...section('Notifikace a provozní upozornění', [], [], incidentLog.length
+      ? 'Graf zahrnuje upozornění i bez e-mailového příjemce. Sál, událost a čas jsou uvedeny v chronologii na konci reportu.'
+      : 'Včetně pozdních příchodů a událostí zaznamenaných bez e-mailového příjemce. Počet událostí, nikoli délka zpoždění.'),
     chart: { kind: 'bars', unit: '', points: notificationSummary.types.map(row => ({ label: row.label, value: row.count, color: row.color,
       detail: `${percentText(row.sharePercent)} všech upozornění` })) },
+  };
+  const trendSection: StatisticsReportSection = {
+    ...measurementSection('Vývoj vytížení', ['Období', 'Vytížení (%)', 'Provoz dle rozpisu (h)', 'Kapacita (h)'], trendRows,
+      monthlyTrend ? 'Měsíční souhrny vážené plánovanou kapacitou.' : 'Denní vytížení podle plánované kapacity.'),
+    chart: { kind: 'line', unit: '%', maxValue: 100, points: trendPoints },
   };
   const sections: StatisticsReportSection[] = [
     roomUtilizationSection,
     upsSection,
-    { ...section('Vývoj vytížení', [], [], monthlyTrend ? 'Měsíční souhrny vážené plánovanou kapacitou.' : 'Denní vytížení podle plánované kapacity.'),
-      chart: { kind: 'line', unit: '%', maxValue: 100, points: [...trendGroups].map(([date, value]) => ({
-        label: monthlyTrend ? date : `${date.slice(8, 10)}.${date.slice(5, 7)}.`, value: value.capacitySeconds > 0 ? value.activeSeconds / value.capacitySeconds * 100 : null,
-      })) } },
-    section('Fáze', ['Fáze cyklu', 'Počet', 'Celkem (h)', 'Průměr (h)', 'Podíl (%)'], phaseRows,
+    trendSection,
+    measurementSection('Fáze', ['Fáze cyklu', 'Počet', 'Celkem (h)', 'Průměr (h)', 'Podíl (%)'], phaseRows,
       'Podíl na naměřených operačních fázích; bez stavu Sál připraven.'),
-    section('Výkonnost z historických fází', ['Metrika', 'Počet', 'Průměr (h)', 'Medián (h)', 'P90 (h)'],
+    measurementSection('Výkonnost z historických fází', ['Metrika', 'Počet', 'Průměr (h)', 'Medián (h)', 'P90 (h)'],
       performanceRows.map(row => row.slice(0, 5))),
     notificationSection,
-    section('Upozornění podle sálu', ['Sál', 'Celkem', 'Operatér pozdě', 'ARO pozdě', 'Příjezd pozdě', 'Pacient nepřipraven', 'Nouze', 'Ostatní'], notificationRoomRows),
+    measurementSection('Upozornění podle sálu', ['Sál', 'Celkem', 'Operatér pozdě', 'ARO pozdě', 'Příjezd pozdě', 'Pacient nepřipraven', 'Nouze', 'Ostatní'], notificationRoomRows),
     ...(financialReference.some(row => row.recordedPhaseCount > 0) ? [referenceSection] : []),
   ];
   // The paper overview compares actual room values and measured composition;
@@ -398,12 +445,13 @@ export function buildStatisticsPeriodExport(input: {
       chart: { kind: 'donut', unit: 'h', points: [...phases].filter(([, value]) => value.seconds > 0)
         .sort((a, b) => b[1].seconds - a[1].seconds).map(([phase, value], index) => ({
           label: phase, value: value.seconds / 3600, color: phasePalette[index % phasePalette.length],
+          sharePercent: value.seconds / phaseSeconds * 100,
           detail: counted(value.count, 'měření', 'měření', 'měření'),
         })) } },
     { ...section('Dokončené cykly podle sálu', [], [],
       'Počet dokončených cyklů podle konce ve vybraném období. Zahrnuty jsou i sály bez dokončeného cyklu.'),
       chart: { kind: 'columns', unit: '', points: utilization.rooms.map(row => ({
-        label: name(row.roomId), value: (roomTotals.get(row.roomId) ?? emptyTotals()).cycles, color: '#0891b2',
+        label: name(row.roomId), value: (roomTotals.get(row.roomId) ?? emptyTotals()).cycles,
       })) } },
     { ...section('Provoz v rozpisu a ÚPS — podíl času', [], [], knownScheduleRooms.length
       ? `Naměřený čas uzavřených cyklů, bez poměrného odpočtu přestávek.${utilization.unknownScheduleRoomCount > 0
@@ -414,6 +462,7 @@ export function buildStatisticsPeriodExport(input: {
         { label: 'ÚPS', value: knownUpsSeconds / 3600, color: '#d97706' },
       ] : [] } },
     notificationSection,
+    ...(trendPoints.filter(point => point.value !== null).length >= 2 ? [trendSection] : []),
   ];
   const report: StatisticsReport = { presentation: 'compact', layout: 'dashboard', dashboard, context, metrics: [
     { label: 'Vytížení dle rozpisu', value: percentText(utilization.utilizationPercent), detail: 'Vážené kapacitou sálů' },
@@ -474,5 +523,6 @@ export function buildStatisticsPeriodExport(input: {
       afterRange: { room_status_history: supportingAfter.map(sanitizeStatisticsHistory) } },
     omittedFields: ['arbitrary metadata', 'notification custom_reason', 'legacy completion labels', 'personnel/patient identities', 'current room state', 'credentials'],
   };
-  return { report, csvReport, metadata, json, sourceHistoryCount: sourceHistory.length, sourceNotificationCount: sourceNotifications.length };
+  const pdfReport = incidentSection.rows.length ? { ...report, sections: [...sections, incidentSection] } : report;
+  return { report: pdfReport, csvReport, metadata, json, sourceHistoryCount: sourceHistory.length, sourceNotificationCount: sourceNotifications.length };
 }
