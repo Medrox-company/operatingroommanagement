@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -11,7 +12,7 @@ function load(path, imports = {}) {
   const compiled = ts.transpileModule(read(path), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React, esModuleInterop: true },
   }).outputText;
-  new Function('require', 'exports', 'module', compiled)(name => {
+  new LocalizedFunction('require', 'exports', 'module', compiled)(name => {
     assert.ok(Object.hasOwn(imports, name), `Unexpected ${path} dependency: ${name}`);
     return imports[name];
   }, module.exports, module);
@@ -302,6 +303,41 @@ test('record-only late arrivals remain in compact charts and room summaries inde
   assert.match(csv.buildStatisticsCsv(data.csvReport, data.metadata), /Pozdní příchod operatéra/);
 });
 
+test('chronology shows the room and recorded time of each alert and independent status activation in Prague', () => {
+  const roomIdFromLegacy = '22222222-0000-0000-0000-000000000000';
+  const activation = event('first', 'emergency_on', '2026-10-25T00:15:14Z');
+  const data = build({
+    range: exportDateRange('day', '2026-10-24'),
+    excludeShortPhases: true,
+    notifications: [
+      { ...notification('notice', '2026-10-25T01:15:14Z'), notification_type: 'notify_emergencies', room_name: 'Původní sál A', recipient_count: 0 },
+      { ...notification('archived', '2026-10-25T03:00:00Z'), room_id: roomIdFromLegacy, room_name: roomIdFromLegacy },
+      { ...notification('outside', '2026-10-25T06:00:00Z'), room_name: 'Za hranicí období' },
+    ],
+    history: [
+      activation, { ...activation },
+      event('hygiene', 'enhanced_hygiene_on', '2026-10-25T02:00:00Z'),
+      event('off', 'emergency_off', '2026-10-25T02:30:00Z'),
+      event('synthetic', 'emergency_on', '2026-10-25T04:00:00Z', null, { synthetic: true }),
+    ],
+  });
+  const title = 'Chronologie notifikací a aktivací stavů';
+  const chronology = section(data, title);
+  assert.equal(data.report.sections.at(-1), chronology);
+  assert.equal(data.sourceNotificationCount, 2);
+  assert.equal(chronology.rows.length, 4);
+  assert.deepEqual(chronology.rows[1].slice(1), ['Sál A', 'Aktivace hygienického režimu', 'Změna stavu']);
+  assert.deepEqual(chronology.rows[2].slice(1), ['Původní sál A', 'Stav nouze', 'Notifikace']);
+  assert.deepEqual(chronology.rows[3].slice(1), ['Sál A', 'Aktivace stavu nouze', 'Změna stavu']);
+  assert.match(chronology.rows[0][1], /^Archivovaný sál/);
+  assert.match(chronology.rows[2][0], /02:15:14, GMT\+1/);
+  assert.match(chronology.rows[3][0], /02:15:14, GMT\+2/);
+  assert.equal(csvSection(data, title), undefined);
+  const html = print.buildStatisticsPrintHtml(data.report, data.metadata);
+  assert.match(html, /<th scope="col">Datum a čas<\/th>/);
+  assert.doesNotMatch(html, /PATIENT PRIVATE REASON|22222222|Za hranicí období/);
+});
+
 test('compact multi-year paper contains aggregate charts, not a huge day-room or cycle dump; detailed data stay complete', () => {
   const data = build({ range: exportDateRange('custom', '2020-01-01', '2020-01-01', '2021-12-31') });
   assert.equal(section(data, 'Provozní dny a sály'), undefined);
@@ -361,6 +397,12 @@ function elements(node, match) {
   if (!React.isValidElement(node)) return [];
   return [...(match(node) ? [node] : []), ...elements(node.props.children, match)];
 }
+const cssModule = { __esModule: true, default: new Proxy({}, { get: (_, name) => String(name) }) };
+const calendar = load('components/statistics/ExportRangeCalendar.tsx', {
+  react: { __esModule: true, default: React, useState: React.useState },
+  'lucide-react': { ChevronLeft: () => null, ChevronRight: () => null },
+  './statistics-export-dialog.module.css': cssModule,
+});
 function dialogHarness() {
   const state = [], refs = [], effects = [];
   let stateIndex = 0, refIndex = 0, effectIndex = 0;
@@ -368,7 +410,7 @@ function dialogHarness() {
   let databaseHospital = 'hospital-a';
   const pending = [], calls = [], downloads = [];
   const makeLoad = kind => options => { const value = deferred(); calls.push({ kind, options }); pending.push(value); return value.promise; };
-  const Preloader = () => null;
+  const Preloader = () => null, RangeCalendar = () => null;
   const imports = {
     react: { __esModule: true, default: React, useId: () => 'export-dialog',
       useState: initial => { const index = stateIndex++; if (!(index in state)) state[index] = typeof initial === 'function' ? initial() : initial; return [state[index], value => { state[index] = typeof value === 'function' ? value(state[index]) : value; }]; },
@@ -376,12 +418,13 @@ function dialogHarness() {
       useEffect: (callback, dependencies) => { const index = effectIndex++; const old = effects[index]; if (!old || dependencies.some((value, i) => value !== old.dependencies[i])) effects[index] = { dependencies, callback, pending: true, cleanup: old?.cleanup }; },
     },
     '@radix-ui/react-dialog': Object.fromEntries(['Root', 'Portal', 'Overlay', 'Content', 'Title', 'Description'].map(name => [name, `Dialog${name}`])),
-    'lucide-react': Object.fromEntries(['Download', 'FileJson', 'FileText', 'LoaderCircle', 'X'].map(name => [name, () => null])),
+    'lucide-react': Object.fromEntries(['Check', 'FileJson', 'FileText', 'LoaderCircle', 'Sheet', 'X'].map(name => [name, () => null])),
     '../../lib/db': { getDatabaseHospitalId: () => databaseHospital, fetchStatusHistory: makeLoad('history'), fetchNotificationsLog: makeLoad('notifications') },
     '../../lib/statistics-csv': { downloadStatisticsCsv: () => downloads.push('csv') },
     '../../lib/statistics-print': { openStatisticsPrintReport: () => downloads.push('pdf') },
     '../../lib/statistics-export': helper,
-    './statistics-theme': { C: {} }, './StatisticsPreloader': { StatisticsPreloader: Preloader },
+    './ExportRangeCalendar': { ExportRangeCalendar: RangeCalendar, pickCustomRange: calendar.pickCustomRange },
+    './statistics-export-dialog.module.css': cssModule, './StatisticsPreloader': { StatisticsPreloader: Preloader },
   };
   const Component = load('components/statistics/StatisticsExportDialog.tsx', imports).default;
   const render = changes => {
@@ -453,4 +496,39 @@ test('unmounting the dialog invalidates previously ready download callbacks even
   assert.equal(app.button('CSV').props.disabled, false);
   app.unmount(); oldDownload();
   assert.deepEqual(app.downloads, []);
+});
+
+test('kalendář exportu: měsíc začíná pondělkem a drží šest týdnů i přes přestupný únor a přelom roku', () => {
+  const february = calendar.exportMonthDays(2028, 1);
+  assert.equal(february.length, 42);
+  assert.equal(february[0], '2028-01-31');
+  assert.ok(february.includes('2028-02-29'));
+  assert.equal(calendar.exportMonthDays(2026, 5)[0], '2026-06-01', 'Měsíc od pondělí nemá prázdný první týden');
+  assert.equal(calendar.exportMonthDays(2026, 11).at(-1), '2027-01-10');
+});
+
+test('vlastní období se v kalendáři vybírá začátkem a koncem; den před začátkem výběr začne znovu', () => {
+  const first = calendar.pickCustomRange(null, '2026-11-10');
+  assert.deepEqual(first, { from: '2026-11-10', to: '2026-11-10', start: '2026-11-10' });
+  assert.deepEqual(calendar.pickCustomRange(first.start, '2026-11-19'), { from: '2026-11-10', to: '2026-11-19', start: null });
+  assert.deepEqual(calendar.pickCustomRange(first.start, '2026-11-03'), { from: '2026-11-03', to: '2026-11-03', start: '2026-11-03' });
+
+  const app = dialogHarness();
+  const pick = day => { elements(app.tree, node => node.type?.name === 'RangeCalendar')[0].props.onPick(day); app.render(); };
+  elements(app.tree, node => node.type === 'input' && node.props.value === 'custom')[0].props.onChange(); app.render();
+  pick('2026-11-10'); pick('2026-11-19');
+  assert.equal(elements(app.tree, node => node.props.id === 'export-dialog-from')[0].props.value, '2026-11-10');
+  assert.equal(elements(app.tree, node => node.props.id === 'export-dialog-to')[0].props.value, '2026-11-19');
+  pick('2026-11-25');
+  assert.equal(elements(app.tree, node => node.props.id === 'export-dialog-from')[0].props.value, '2026-11-25', 'Hotové období se dalším klepnutím vybírá znovu');
+});
+
+test('výstupy exportu jsou v tabulce s mřížkou a do načtení jsou všechny zamčené', () => {
+  const app = dialogHarness();
+  for (const name of ['PDF / tisk', 'Stáhnout CSV', 'Stáhnout JSON']) assert.equal(app.button(name).props.disabled, true);
+  const css = read('components/statistics/statistics-export-dialog.module.css');
+  assert.match(css, /\.outputs :is\(th, td\) \+ :is\(th, td\) \{ border-inline-start: 1px/);
+  assert.match(css, /prefers-reduced-motion: reduce/);
+  assert.match(css, /pointer: coarse[\s\S]*--export-control: 44px/);
+  for (const [, radius] of css.matchAll(/border-radius: ([\d.]+)px/g)) assert.ok(Number(radius) <= 10);
 });

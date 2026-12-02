@@ -180,14 +180,14 @@ export function countOperationsInWorkingHours(
   history: StatusHistoryRow[],
   period: Period
 ): number {
-  if (!room) return 0;
-  const operationStarts = getRecordedOperationStarts(room, history || []);
-  const now = new Date();
-  const from = getPeriodStart(period, now).getTime();
-  
+  return room ? operationStartsInWorkingHours(room, history || [], period, new Date()).length : 0;
+}
+
+export function operationStartsInWorkingHours(room: OperatingRoom, history: StatusHistoryRow[], period: Period, now: Date) {
+  const from = getPeriodStart(period, now);
   // Filter operations that fall within the room's working hours
-  return operationStarts.filter(date => {
-    if (!Number.isFinite(date.getTime()) || date.getTime() < from || date.getTime() > now.getTime()) return false;
+  return getRecordedOperationStarts(room, history).filter(date => {
+    if (date < from || date > now) return false;
     const dayOfWeek = date.getDay();
     const dayIndex = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
     const hours = getRoomWorkingHours(room, dayIndex);
@@ -201,7 +201,7 @@ export function countOperationsInWorkingHours(
     const endMins = hours.endHour * 60 + hours.endMinute;
     
     return eventMins >= startMins && eventMins <= endMins;
-  }).length;
+  });
 }
 
 // ── Helper: Get period start date (matches loadStats fetch window) ─────────────

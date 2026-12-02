@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -5,7 +6,7 @@ import ts from 'typescript';
 
 const source = readFileSync(new URL('../../lib/statistics-export-notifications.ts', import.meta.url), 'utf8');
 const module = { exports: {} };
-new Function('require', 'exports', 'module', ts.transpileModule(source, {
+new LocalizedFunction('require', 'exports', 'module', ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText)(name => assert.fail(`The notification summary must remain pure: ${name}`), module.exports, module);
 const { summarizeStatisticsExportNotifications, normalizeStatisticsExportNotificationType, statisticsExportNotificationLabel } = module.exports;

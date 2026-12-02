@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -8,27 +9,26 @@ import ts from 'typescript';
 const source = readFileSync(new URL('../../public/planning/operativity-source.txt', import.meta.url), 'utf8');
 const helper = readFileSync(new URL('../../lib/operativity-frame.ts', import.meta.url), 'utf8');
 const exports = {};
-const directory = {};
 const compilerOptions = { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 };
-new Function('exports', ts.transpileModule(readFileSync(new URL('../../lib/liberec-campus-directory.ts', import.meta.url), 'utf8'), { compilerOptions }).outputText)(directory);
-new Function('exports', 'require', ts.transpileModule(helper, { compilerOptions }).outputText)(exports, path => {
-  assert.equal(path, './liberec-campus-directory');
-  return directory;
-});
+new LocalizedFunction('exports', ts.transpileModule(helper, { compilerOptions }).outputText)(exports);
 const html = exports.buildOperativityFrame(source);
 const script = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>'));
 
-test('new campus renderer uses the complete shared directory without invented room counts', () => {
-  const buildings = new Function(script.slice(script.indexOf('const KNL='), script.indexOf('const KM_OR=')) + ';return KNL;')();
-  const aliases = { H: 'HELIPORT', PD: 'PARKING', CUM: 'UZAVERA' };
-  for (const building of buildings) {
-    const entry = directory.CAMPUS_DIRECTORY.find(e => e.id === (aliases[building.id] || building.id));
-    assert.ok(entry, building.id);
-    assert.equal(building.n, entry.name);
-    assert.deepEqual(building.f.flatMap(f => f[1]).sort(), (entry.floors || []).flatMap(f => f.departments).sort());
-  }
-  assert.equal(buildings.reduce((n, b) => n + b.f.length, 0), 82);
-  assert.equal(buildings.reduce((n, b) => n + b.f.reduce((m, f) => m + f[1].length, 0), 0), 325);
+test('planner popup styling uses the same offline theme without changing the frame policy', () => {
+  const dialogTheme = readFileSync(new URL('../../public/dialog-theme.css', import.meta.url), 'utf8');
+  const themed = exports.buildOperativityFrame(source, { dialogTheme });
+  const policy = document => document.match(/<meta http-equiv="Content-Security-Policy"[^>]+>/)?.[0];
+  assert.equal(policy(themed), policy(html));
+  assert.ok(themed.includes(`<style>${dialogTheme}</style></head>`));
+  assert.match(themed, /class="mo app-dialog-surface" role="dialog"/);
+  assert.match(themed, /class="dw app-dialog-surface app-dialog-side-sheet" role="dialog"/);
+  assert.match(themed, /class="mo-scrim app-dialog-backdrop"/);
+  assert.throws(() => exports.buildOperativityFrame(source, { dialogTheme: '</style><script>' }), /Neplatný styl dialogů/);
+});
+
+test('only the room model is offered; restored campus selections fall back to 3D', () => {
+  assert.ok(!script.includes("['map','Mapa areálu']"));
+  assert.ok(script.includes("if(o.tab==='map')o.tab='3d';"));
 });
 
 test('compact section header retains shared actions beside the title without a duplicate top row', () => {
@@ -89,7 +89,7 @@ function storageFor(canEdit) {
   const last = script.indexOf("\n    \n'use strict';", first);
   assert.ok(first >= 0 && last > first, 'memory store precedes the upstream script');
   const messages = [];
-  const storage = new Function('host', 'parent', 'protocol', script.slice(first, last) + '\nlaunched=true;return localStorage;')(
+  const storage = new LocalizedFunction('host', 'parent', 'protocol', script.slice(first, last) + '\nlaunched=true;return localStorage;')(
     { data: { v: 2 }, canEdit, channel: 'scope-one' }, { postMessage: message => messages.push(message) }, 'medrox-planning:v1',
   );
   return { storage, messages };
@@ -118,7 +118,7 @@ function kernel(blocks = []) {
   const fn = script.match(/function R\(room,ds\)\{[\s\S]*?\n\}/)?.[0];
   const hours = script.match(/function hoursFor\(room,ds\)\{[^\n]+/)?.[0];
   assert.ok(fn && hours);
-  const api = new Function('D', 'RC', 'DI', 'blockFor', 'reqFor', 'anOk', 'validH', `${fn}\n${hours}\nreturn {R,hoursFor};`)(
+  const api = new LocalizedFunction('D', 'RC', 'DI', 'blockFor', 'reqFor', 'anOk', 'validH', `${fn}\n${hours}\nreturn {R,hoursFor};`)(
     data, new Map(), () => ({ weekend: false, holiday: null }), () => blocks[0] ?? null, () => null, () => true, () => true,
   );
   return { data, room, ...api };
@@ -151,7 +151,7 @@ function partialDay({ planned = false } = {}) {
     esc: value => String(value).replaceAll('"', '&quot;'), bk: (half, part) => `<i class="b ${part}">${half.s}</i>`, dimH: () => false,
   };
   const code = ['R', 'hoursFor', 'freeAt', 'cellHTML', 'occModel', 'occExt', 'tyAgg', 'medroxHalfRestriction'].map(name => declarations.get(name)).join('\n');
-  const api = new Function(...Object.keys(scope), `${code}\nreturn {R,freeAt,cellHTML,occModel,occExt,tyAgg};`)(...Object.values(scope));
+  const api = new LocalizedFunction(...Object.keys(scope), `${code}\nreturn {R,freeAt,cellHTML,occModel,occExt,tyAgg};`)(...Object.values(scope));
   return { ...api, room, date, data };
 }
 
@@ -208,7 +208,7 @@ test('the new yearly timeline counts only working days and the applicable restri
 
 test('opening an annual timeline week requests scrolling the unified host page, not the isolated frame', () => {
   const state = { view: 'timeline', zoom: 'year', anchor: '2026-01-01' }, calls = [];
-  const openWeek = new Function('S', 'render', 'medroxSend', `return {${methods.get('tyWeek')}}.tyWeek;`)(state, () => calls.push('render'), value => calls.push(value));
+  const openWeek = new LocalizedFunction('S', 'render', 'medroxSend', `return {${methods.get('tyWeek')}}.tyWeek;`)(state, () => calls.push('render'), value => calls.push(value));
   openWeek({ dataset: { d: '2026-10-19' } });
   assert.deepEqual(state, { view: 'timeline', zoom: 'week', anchor: '2026-10-19' });
   assert.deepEqual(calls, ['render', { type: 'scroll-top' }]);
@@ -235,7 +235,7 @@ function proposalModel() {
     diffD: (a, b) => (new Date(b) - new Date(a)) / 86_400_000, claimFor: () => [], ISSUES: () => [],
   };
   const code = ['R', 'hoursFor', 'freeAt', 'medroxHalfRestriction', 'planModel'].map(name => declarations.get(name)).join('\n');
-  const api = new Function(...Object.keys(scope), `${code}\nreturn {planModel};`)(...Object.values(scope));
+  const api = new LocalizedFunction(...Object.keys(scope), `${code}\nreturn {planModel};`)(...Object.values(scope));
   return { ...api, data, date, invalidate: () => scope.KC.clear() };
 }
 
@@ -272,7 +272,7 @@ function importCheck() {
   const first = script.indexOf('const medroxOriginalImportCheck=impCheck;');
   const last = script.indexOf('\nfunction medroxMapSeed(', first);
   assert.ok(first > 0 && last > first);
-  const validate = new Function('host', 'S', 'impCheck', script.slice(first, last) + '\nreturn impCheck;')(scope.host, scope.S, scope.impCheck);
+  const validate = new LocalizedFunction('host', 'S', 'impCheck', script.slice(first, last) + '\nreturn impCheck;')(scope.host, scope.S, scope.impCheck);
   return { canonical, validate, state: scope.S };
 }
 
@@ -396,14 +396,48 @@ function navigationHarness({ canNavigate = true, canQuickAction = false } = {}) 
     canAct: action => action === 'go' ? canNavigate : canQuickAction, ACT: { go: target => { calls.push(target.dataset.v); scope.S.view = target.dataset.v; } },
     closeDP: () => calls.push('closeDP'), spClose: () => calls.push('spClose'), cmdClose: () => calls.push('cmdClose'), BOARD: null, boardClose: () => calls.push('boardClose'),
     tip: { hidden: false }, renderDrawer: () => calls.push('drawer'), renderModal: () => calls.push('modal'),
-    m3Stop: () => calls.push('m3Stop'), m3Mount: () => calls.push('m3Mount'),
+    m3Stop: () => calls.push('m3Stop'), m3Mount: () => calls.push('m3Mount'), render: () => calls.push('render'),
     kmStop: () => calls.push('kmStop'), kmMount: () => calls.push('kmMount'),
     document: { documentElement: { style: { setProperty: (key, value) => styles.set(key, value) } } }, DP: { id: null }, placeDP: () => calls.push('placeDP'), SPK: { el: null }, placeSP: () => calls.push('placeSP'), innerHeight: 800,
   };
   const code = ['medroxSend', 'medroxAllowedViews', 'medroxNotifyView', 'medroxReceive', 'medroxViewport'].map(name => declarations.get(name)).join('\n');
-  const api = new Function(...Object.keys(scope), `let medroxVisible=null,medroxPresented=true;${code}\nreturn {receive:medroxReceive,notify:medroxNotifyView,viewport:medroxViewport,presented:()=>medroxPresented};`)(...Object.values(scope));
+  const api = new LocalizedFunction(...Object.keys(scope), `let medroxVisible=null,medroxPresented=true;${code}\nreturn {receive:medroxReceive,notify:medroxNotifyView,viewport:medroxViewport,presented:()=>medroxPresented};`)(...Object.values(scope));
   return { ...api, calls, messages, styles, scope };
 }
+
+test('fullscreen host synchronization accepts only booleans and renders only a changed state', () => {
+  const harness = navigationHarness();
+  harness.scope.S.mp = { full: true };
+  for (const active of ['false', null, 0, {}, undefined]) harness.receive({ type: 'fullscreen', active });
+  assert.equal(harness.scope.S.mp.full, true);
+  assert.equal(harness.calls.length, 0);
+  harness.receive({ type: 'fullscreen', active: false });
+  assert.equal(harness.scope.S.mp.full, false);
+  assert.deepEqual(harness.calls, ['render']);
+  harness.receive({ type: 'fullscreen', active: false });
+  assert.deepEqual(harness.calls, ['render']);
+  harness.receive({ type: 'fullscreen', active: true });
+  assert.equal(harness.scope.S.mp.full, true);
+  assert.deepEqual(harness.calls, ['render', 'render']);
+});
+
+test('all render paths report leaving fullscreen, including the upstream Escape handler and editor navigation', () => {
+  const harness = navigationHarness();
+  harness.scope.S.view = 'map';
+  harness.scope.S.mp = { full: true, tab: '3d' };
+  harness.notify();
+  assert.equal(harness.messages.at(-1).fullscreen, true);
+  harness.scope.S.mp.full = false; // Upstream Escape changes this before later key listeners run.
+  harness.notify();
+  assert.equal(harness.messages.at(-1).fullscreen, false);
+  harness.scope.S.mp = { full: true, tab: 'ed' };
+  harness.notify();
+  assert.equal(harness.messages.at(-1).fullscreen, false);
+  harness.scope.S.mp.tab = '3d';
+  harness.scope.S.view = 'home';
+  harness.notify();
+  assert.equal(harness.messages.at(-1).fullscreen, false);
+});
 
 test('top navigation follows allowed source views and does not grant mutation or hidden-view access', () => {
   const harness = navigationHarness();
@@ -463,7 +497,7 @@ test('campus presentation suspends the original animation without changing its m
 test('v33 map cannot schedule frames while hidden or infer rooms from matching upstream codes', () => {
   const calls = [];
   const code = ['kmMount', 'kmLoop', 'kmGrpRooms', 'mpCampusSeed'].map(name => declarations.get(name)).join('\n');
-  const api = new Function('kmStop', `const medroxPresented=false,D={rooms:[{site:'LB',code:'P1',active:true,kind:'or'}]};${code}\nreturn {kmMount,kmLoop,kmGrpRooms,mpCampusSeed};`)(() => calls.push('stop'));
+  const api = new LocalizedFunction('kmStop', `const medroxPresented=false,D={rooms:[{site:'LB',code:'P1',active:true,kind:'or'}]};${code}\nreturn {kmMount,kmLoop,kmGrpRooms,mpCampusSeed};`)(() => calls.push('stop'));
   api.kmMount(); api.kmLoop(0);
   assert.deepEqual(calls, ['stop','stop']);
   assert.deepEqual(api.kmGrpRooms({re:/^P1$/}), []);
@@ -473,7 +507,7 @@ test('v33 map cannot schedule frames while hidden or infer rooms from matching u
 test('hidden original 3D cannot remount or enqueue animation after internal rendering or async loading', () => {
   const calls = [];
   const code = ['m3Mount', 'm3Loop'].map(name => declarations.get(name)).join('\n');
-  const api = new Function('m3Stop', `const medroxPresented=false;${code}\nreturn {mount:m3Mount,loop:m3Loop};`)(() => calls.push('stop'));
+  const api = new LocalizedFunction('m3Stop', `const medroxPresented=false;${code}\nreturn {mount:m3Mount,loop:m3Loop};`)(() => calls.push('stop'));
   api.mount();
   api.loop(100);
   assert.deepEqual(calls, ['stop', 'stop']);
@@ -525,11 +559,13 @@ test('visible viewport bounds place dialogs within the host page and reject malf
 test('upstream light and dark themes remain unchanged and the appearance switch synchronizes with the host', () => {
   const harness = navigationHarness();
   harness.notify();
-  assert.equal(harness.messages[0].theme, 'dark');
+  assert.equal(harness.messages[0].type, 'view');
+  assert.equal(Object.hasOwn(harness.messages[0], 'theme'), false);
   harness.scope.S.theme = 'light';
   harness.notify();
-  assert.equal(harness.messages.at(-1).theme, 'light');
+  assert.equal(Object.hasOwn(harness.messages.at(-1), 'theme'), false, 'navigation does not overwrite the shared theme');
   assert.match(script, /theme:host\.theme/);
+  assert.match(script, /theme\(t\)\{medroxSend\(\{type:'appearance',theme:t\.dataset\.v\}\);\}/);
   assert.match(script, /data-act="theme"/);
   assert.doesNotMatch(html, /\.thm,|\[data-act="theme"\]\{display:none/);
   const palette = source.slice(source.indexOf(':root{'), source.indexOf('[hidden]'));
@@ -548,10 +584,10 @@ test('3D libraries are inline, deferred until authenticated initialization, and 
   assert.throws(() => exports.buildOperativityFrame(source, { threeRuntime: '</script><script>injected()</script>' }));
   assert.throws(() => exports.buildOperativityFrame(source, { threeRuntime: ' '.repeat(4_000_001) }));
   const graphics = { libs: false };
-  const load = new Function('window', 'M3', `${declarations.get('m3Load')}\nreturn m3Load;`)({ THREE: { REVISION: '128' } }, graphics);
+  const load = new LocalizedFunction('window', 'M3', `${declarations.get('m3Load')}\nreturn m3Load;`)({ THREE: { REVISION: '128' } }, graphics);
   await load();
   assert.equal(graphics.libs, true);
-  const missing = new Function('window', 'M3', `${declarations.get('m3Load')}\nreturn m3Load;`)({}, { libs: false });
+  const missing = new LocalizedFunction('window', 'M3', `${declarations.get('m3Load')}\nreturn m3Load;`)({}, { libs: false });
   await assert.rejects(missing(), /Místní 3D/);
 });
 
@@ -560,7 +596,7 @@ test('the original 3D scene places every real room in a clearly labeled schemati
   const data = { rooms: [...rooms, { id: 'other-room', site: 'other-hospital', active: true, kind: 'or' }], specs: [{ id: 'actual-department' }], map: {} };
   const MK = Object.fromEntries(['hall', 'stair', 'elev', 'ward', 'er', 'icu', 'pacu', 'other', 'or', 'staff'].map(kind => [kind, { n: kind }]));
   const code = ['medroxMapSeed', 'mapSeed', 'mapOf', 'mpCampusSeed'].map(name => declarations.get(name)).join('\n');
-  const api = new Function('D', 'MK', `${code}\nreturn {mapOf};`)(data, MK);
+  const api = new LocalizedFunction('D', 'MK', `${code}\nreturn {mapOf};`)(data, MK);
   const model = api.mapOf('real-hospital');
   assert.equal(model.schematic, true);
   assert.deepEqual(model.items.filter(item => item.k === 'or').map(item => item.room), rooms.map(room => room.id));
@@ -587,7 +623,7 @@ test('3D day simulation and emergency candidates honor actual working hours and 
     tmin: time => Number(time.slice(0, 2)) * 60 + Number(time.slice(3)), hm: value => String(value),
   };
   const code = ['R', 'hoursFor', 'medroxHalfRestriction', 'mpRnd', 'mpSched', 'mpStat', 'mpFreeIn'].map(name => declarations.get(name)).join('\n');
-  const api = new Function(...Object.keys(scope), `${code}\nreturn {mpSched,mpStat,mpFreeIn};`)(...Object.values(scope));
+  const api = new LocalizedFunction(...Object.keys(scope), `${code}\nreturn {mpSched,mpStat,mpFreeIn};`)(...Object.values(scope));
   const morning = api.mpStat(item, date, 540);
   assert.equal(morning.k, 'off');
   assert.equal(morning.blk.id, 'service-am');
@@ -622,7 +658,7 @@ test('3D labels resolve opaque department IDs to escaped names without changing 
     clampN: (value, low, high) => Math.max(low, Math.min(high, value)),
   };
   const code = ['mpStat', 'mpBoardHTML', 'mpSelHTML', 'mpGanttHTML', 'm3Tip'].map(key => declarations.get(key)).join('\n');
-  const api = new Function(...Object.keys(scope), `${code}\nreturn {mpStat,mpBoardHTML,mpSelHTML,mpGanttHTML,m3Tip};`)(...Object.values(scope));
+  const api = new LocalizedFunction(...Object.keys(scope), `${code}\nreturn {mpStat,mpBoardHTML,mpSelHTML,mpGanttHTML,m3Tip};`)(...Object.values(scope));
   const state = api.mpStat(item, scope.S.mp.day, 500);
   assert.equal(state.s, departmentId, 'the source planning key remains the actual department ID');
   assert.match(state.sub, /Robotická chirurgie <ARO> · CA/);
@@ -645,7 +681,7 @@ test('3D labels resolve opaque department IDs to escaped names without changing 
 test('new custom select menus clamp to the visible host viewport rather than the tall iframe', () => {
   const host = { hidden: false, offsetWidth: 200, offsetHeight: 280, style: {} };
   const el = { isConnected: true, getBoundingClientRect: () => ({ left: 450, top: 1420, bottom: 1460 }) };
-  const place = new Function('$', 'SPK', 'spClose', 'innerWidth', 'medroxViewport', `${declarations.get('placeSP')}\nreturn placeSP;`)(
+  const place = new LocalizedFunction('$', 'SPK', 'spClose', 'innerWidth', 'medroxViewport', `${declarations.get('placeSP')}\nreturn placeSP;`)(
     () => host, { el }, () => assert.fail('a connected select should stay open'), 1000, () => ({ top: 1200, height: 400 }),
   );
   place();
@@ -657,7 +693,7 @@ test('frame resizing reports content dimensions once per change instead of its o
   let height = 430.25;
   const messages = [];
   const app = { getBoundingClientRect: () => ({ height }) };
-  const report = new Function('$', 'medroxSend', `let medroxLastHeight=0;${declarations.get('medroxReportHeight')}\nreturn medroxReportHeight;`)(selector => selector === '.app' ? app : null, message => messages.push(message));
+  const report = new LocalizedFunction('$', 'medroxSend', `let medroxLastHeight=0;${declarations.get('medroxReportHeight')}\nreturn medroxReportHeight;`)(selector => selector === '.app' ? app : null, message => messages.push(message));
   report(); report(); height = 430.75; report();
   assert.deepEqual(messages, [{ type: 'resize', height: 431 }]);
   height = 1060; report();
@@ -707,4 +743,34 @@ test('the host opens the planner print page itself, sanitized and script-free, w
   assert.match(printer, /name\.startsWith\('on'\) \|\| name === 'srcdoc'/);
   assert.match(printer, /head\.prepend\(charset, csp\)/);
   assert.match(printer, /preview\.opener = null/);
+});
+
+test('the decorative terrain is embedded offline and rejects executable or oversized content', () => {
+  assert.throws(() => exports.buildOperativityFrame(source, { terrainDataURI: 'https://example.com/track.png' }), /textura/);
+  assert.throws(() => exports.buildOperativityFrame(source, { terrainDataURI: 'data:image/webp;base64,</script>' }), /textura/);
+  assert.throws(() => exports.buildOperativityFrame(source, { terrainDataURI: 'data:image/webp;base64,' + 'A'.repeat(2_000_000) }), /textura/);
+  const image = 'data:image/webp;base64,UklGRg==';
+  const doc = exports.buildOperativityFrame(source, { terrainDataURI: image });
+  assert.ok(doc.includes('const medroxTerrainDataURI=' + JSON.stringify(image)));
+  assert.ok(doc.includes("connect-src 'none'"));
+});
+
+test('publication resolves the actual visible plan for each half and never exports released or restricted slots', () => {
+  const messages = [], cache = new Map([['stale', true]]);
+  const receive = new LocalizedFunction('host', 'D', 'R', 'RC', 'medroxHalfRestriction', 'medroxSend',
+    declarations.get('medroxReceive') + '\nreturn medroxReceive;')(
+    { canEdit: true, years: [2026, 2027] }, { rooms: [{ id: 'r1' }, { id: 'r2' }] },
+    room => ({ room, h: [{ s: 's1', released: false }, { s: 's2', released: room.id === 'r2' }] }), cache,
+    (resolved, half) => resolved.room.id === 'r1' && half === 1 ? { type: 'Servis' } : null,
+    message => messages.push(message),
+  );
+  receive({ type: 'publish-preview', requestId: 'preview', from: '2026-11-20', to: '2026-11-20' });
+  assert.equal(cache.size, 0);
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].requestId, 'preview');
+  assert.deepEqual(messages[0].slots.map(s => [s.roomId, s.dayPart, s.departmentId]), [
+    ['r1', 'AM', 's1'], ['r1', 'PM', null], ['r2', 'AM', 's1'], ['r2', 'PM', null],
+  ]);
+  receive({ type: 'publish-preview', requestId: 'invalid', from: '2028-01-01', to: '2028-01-01' });
+  assert.equal(messages.length, 1);
 });

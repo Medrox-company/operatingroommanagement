@@ -1,0 +1,11 @@
+.app-language-switch { display: inline-flex; flex: none; align-items: center; gap: 2px; }
+.app-language-button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.app-language-flag { display: block; width: 26px; height: 26px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 1px rgba(192,210,240,.2); opacity: .65; filter: saturate(.8); transition: opacity .15s, filter .15s; }
+.app-language-button:hover .app-language-flag,
+.app-language-button:focus-visible .app-language-flag { opacity: 1; filter: none; }
+.app-language-button[aria-pressed='true'] .app-language-flag { opacity: 1; filter: none; outline: 1.5px solid #fff; outline-offset: 3px; }
+.app-language-button:focus-visible { outline: 2px solid #adc6ff; outline-offset: 1px; }
+.login-footer-row { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+.mobile-login-powered-by > .app-language-switch { width: 100%; justify-content: center; }
+@media (prefers-reduced-motion: reduce) { .app-language-flag { transition: none; } }
+@media print { .app-language-switch { display: none !important; } }

@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -17,7 +18,7 @@ function load(path, imports) {
     compilerOptions: { jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
   });
   const mod = { exports: {} };
-  new Function('require', 'exports', 'module', outputText)(name => {
+  new LocalizedFunction('require', 'exports', 'module', outputText)(name => {
     assert.ok(Object.hasOwn(imports, name), `Unexpected orbit dependency: ${name}`);
     return imports[name];
   }, mod.exports, mod);

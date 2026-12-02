@@ -1,15 +1,17 @@
+import { readCzechPresentationFile } from '../helpers/presentation-source.js';
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import ts from 'typescript';
 
-const compile = path => ts.transpileModule(readFileSync(new URL(path, import.meta.url), 'utf8'), {
+const compile = path => ts.transpileModule(readCzechPresentationFile(new URL(path, import.meta.url), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
 const holidays = { exports: {} };
-new Function('exports', compile('../../lib/czech-public-holidays.ts'))(holidays.exports);
+new LocalizedFunction('exports', compile('../../lib/czech-public-holidays.ts'))(holidays.exports);
 const printer = { exports: {} };
-new Function('exports', 'require', compile('../../lib/room-schedule-print.ts'))(printer.exports, name => {
+new LocalizedFunction('exports', 'require', compile('../../lib/room-schedule-print.ts'))(printer.exports, name => {
   if (name === './statistics-print') return { OPERATINGROOM_REPORT_LOGO: 'data:image/png;base64,AAAA' };
   if (name === './czech-public-holidays') return holidays.exports;
   throw new Error(`Unexpected dependency ${name}`);
@@ -137,7 +139,7 @@ test('prázdné období to řekne, místo aby tisklo nuly jako data', () => {
 });
 
 test('Společný rozpis sálů tiskne uložená data a načítá celý rok po stránkách', () => {
-  const component = readFileSync(new URL('../../components/RoomSpecialtyScheduleManager.tsx', import.meta.url), 'utf8');
+  const component = readCzechPresentationFile(new URL('../../components/RoomSpecialtyScheduleManager.tsx', import.meta.url), 'utf8');
   assert.match(component, /loadOperativityPlanningYear\(year, controller\.signal\)/);
   assert.doesNotMatch(component, /fetch\(`\/api\/room-specialty-allocations\?year=/, 'jediný požadavek by vrátil jen prvních 1000 bloků');
   // Každé načtení zruší předchozí, takže pozdní stránky starého roku nepřepíší nový.
@@ -153,6 +155,6 @@ test('Společný rozpis sálů tiskne uložená data a načítá celý rok po st
   assert.match(component, /openOperativityPrintWindow\(html\)/);
   assert.match(component, /printOperativityDocumentInFrame\(html\)/);
   assert.match(component, />\s*Tisk \/ PDF\s*</);
-  const client = readFileSync(new URL('../../lib/operativity-planning-client.ts', import.meta.url), 'utf8');
+  const client = readCzechPresentationFile(new URL('../../lib/operativity-planning-client.ts', import.meta.url), 'utf8');
   assert.match(client, /migrationRequired: payload\?\.migrationRequired === true/);
 });

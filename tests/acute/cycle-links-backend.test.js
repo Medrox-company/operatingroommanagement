@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -52,7 +53,7 @@ function harness(options = {}) {
     if (url.pathname.endsWith('/lib/supabase-server.ts')) return { getSupabaseAdmin: () => db };
     const compiled = ts.transpileModule(readFileSync(url, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
     const exports = {}; cache.set(url.href, exports);
-    new Function('require', 'exports', compiled)(name => name in imports ? imports[name]
+    new LocalizedFunction('require', 'exports', compiled)(name => name in imports ? imports[name]
       : load(name.startsWith('@/') ? `${name.slice(2)}.ts` : new URL(`${name}.ts`, url).href), exports);
     return exports;
   }

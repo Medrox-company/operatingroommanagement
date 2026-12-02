@@ -48,7 +48,7 @@ test('period and exports use matching targets while preserving the fixed Perform
   assert.equal(rule(`${prefix}.stats-commandbar-period`)['min-height'], '50px');
   const globals = read('../../app/globals.css');
   assert.match(globals, /\.stats-commandbar-period\s*\{[^}]*flex:\s*0 0 224px;[^}]*width:\s*224px;/);
-  assert.equal(rule(`${prefix}.stats-commandbar-actions`)['flex-wrap'], 'wrap');
+  assert.equal(rule(`${prefix}.stats-commandbar-actions`)['flex-wrap'], 'nowrap');
   assert.equal(rule(`${prefix}.stats-commandbar-actions`)['max-width'], '100%');
 });
 
@@ -60,5 +60,5 @@ test('new styling preserves native focus, horizontal tab access and report callb
   for (const callback of ['handlePrint', 'handleExportPdf', 'handleExportCsv']) {
     assert.ok(source.includes(`onClick={${callback}}`), callback);
   }
-  assert.match(source, /<StatisticsNavigation value=\{tab\} onChange=\{setTab\} \/>/);
+  assert.match(source, /<StatisticsNavigation value=\{navigationTab\} onChange=\{setTab\} \/>/);
 });

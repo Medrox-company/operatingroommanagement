@@ -1,3 +1,4 @@
+import { readCzechPresentationFile } from '../helpers/presentation-source.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -5,7 +6,7 @@ import postcss from 'postcss';
 
 // Static presentation contracts: no browser, session, database or clinical writes.
 // Existing component/handler tests separately cover permissions and room actions.
-const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+const read = path => readCzechPresentationFile(new URL(`../../${path}`, import.meta.url), 'utf8');
 const stylesheet = path => postcss.parse(read(path));
 const globals = stylesheet('app/globals.css');
 const shell = stylesheet('components/mobile/mobile-shell.css');
@@ -60,9 +61,9 @@ test('dark structural surfaces stay blue, while real clinical status colors are 
   assert.equal(tokens['--m-page-bg'], 'var(--app-spatial-background)', 'Dark mobile shares the actual application canvas');
   const canvas = declarationsFor(globals, ':root')['--app-spatial-background'];
   assert.match(canvas, /^radial-gradient\(/);
-  assert.match(canvas, /linear-gradient\(180deg, #030a28 0%, #050d2d 54%, #030922 100%\)/);
+  assert.match(canvas, /linear-gradient\(235deg, #081337, #090d23\)/);
   // Surface unification must not erase per-room colors that convey live state.
-  assert.match(read('components/mobile/MobileRoomOverview.tsx'), /className="mro-status-dot" style=\{\{ background:\s*phase\.color/);
+  assert.match(read('components/mobile/MobileRoomOverview.tsx'), /'--room-phase-color':\s*configuredPhase\.color/);
   assert.match(read('components/RoomDetail.tsx'), /'--room-phase-color':\s*activeColor/);
 });
 
@@ -77,18 +78,21 @@ test('shared header puts one left-aligned 28px title in the 44px top toolbar wit
   assert.equal((header.match(/<h1>/g) || []).length, 1);
   assert.doesNotMatch(header, /mobile-heading-kicker|\{kicker\}/);
   assert.match(header, /\{\(description \|\| secondary\) && \(/);
-  assert.match(header, /\{showDesignSelector && <MobileDesignSelector \/>\}/);
+  assert.doesNotMatch(header, /<MobileDesignSelector/);
   assert.equal(declarationsFor(shell, '.mobile-heading-toolbar')['min-height'], '44px');
   assert.equal(declarationsFor(shell, '.mobile-ios-header h1')['font-size'], 'var(--m-page-title-size)');
-  for (const path of ['components/mobile/MobileRoomOverview.tsx', 'components/spatial/SpatialDashboardView.tsx', 'components/PlaceholderView.tsx']) {
+  // Přehled sálů má od odstranění Klasického vzhledu jen vlastní hlavičku orbit.
+  assert.match(read('components/mobile/MobileRoomOverview.tsx'), /<header className="mro-orbit-header">/);
+  for (const path of ['components/spatial/SpatialDashboardView.tsx', 'components/PlaceholderView.tsx']) {
     assert.match(read(path), /<MobileHeader\s/, `${path} should share header markup`);
   }
 });
 
-test('classic overview and module cards put the common title first, with a 16px content inset', () => {
+test('overview and module cards put the common title first, with a 16px content inset', () => {
   const source = read('components/mobile/MobileRoomOverview.tsx');
   assert.match(source, /className="mro-room m-unified-card"/);
-  assert.match(source, /\{cliniq && <span className="mro-orbit-room-kicker"><span className=\{badges\.length \? 'sr-only' : undefined\}>Operační sál<\/span><\/span>\}\s*<strong className="m-unified-card-title">\{room\.name\}<\/strong>\s*\{!cliniq && <span className="mro-phase-row">\s*<span className="mro-phase-label"/, 'Only optional Cliniq may add the accessible kicker and replace the original phase row; classic retains the common title-first card');
+  assert.match(source, /<span className="mro-orbit-room-kicker"><span className=\{badges\.length \? 'sr-only' : undefined\}>Operační sál<\/span><\/span>\s*<strong className="m-unified-card-title">\{room\.name\}<\/strong>/, 'The accessible kicker precedes the common card title');
+  assert.doesNotMatch(source, /mro-phase-row|\bcliniq\b/, 'The Classic phase row and design switch were removed');
   assert.equal(declarationsFor(overview, '.mro-room-open').padding, 'var(--m-card-padding)');
   const shared = read('components/mobile/MobileShell.tsx');
   assert.match(shared, /className="m-unified-card mobile-header-metric min-w-0 p-4"/);

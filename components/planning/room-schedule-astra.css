@@ -1,0 +1,13 @@
+/* Společný rozpis sálů ve vzhledu Statistik: ovládání lišty a odstupy obsahu. Barvy z tokenů Statistik. */
+.room-schedule-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
+.room-schedule-panel > * { margin-bottom: 0 !important; }
+.room-schedule-actions { flex-wrap: wrap; justify-content: flex-end; }
+.room-schedule-actions button { min-height: 44px; }
+.room-schedule-period { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: 10px; background: var(--stats-surface-2); box-shadow: var(--astra-edge); }
+.room-schedule-period button { display: grid; place-items: center; min-width: 44px; min-height: 40px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--stats-text-strong); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.room-schedule-period button:hover { background: var(--stats-surface-hover); }
+.room-schedule-period button:focus-visible, .room-schedule-select:focus-visible { outline: 2px solid var(--astra-brand); outline-offset: 2px; }
+.room-schedule-select { min-height: 44px; max-width: 220px; padding: 0 12px; border: 1px solid var(--stats-border); border-radius: 10px; background: var(--stats-surface-2); color: var(--stats-text-strong); font: inherit; font-size: 12px; font-weight: 600; }
+.statistics-desktop[data-astra-tone='light'] .room-schedule-select { color-scheme: light; }
+.statistics-desktop[data-astra-tone='dark'] .room-schedule-select { color-scheme: dark; }
+.room-schedule-actions button[aria-pressed='true'] { box-shadow: inset 0 0 0 1.5px var(--astra-brand); }

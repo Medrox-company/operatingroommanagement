@@ -13,7 +13,7 @@
     background: transparent;
   }
   html[data-app-design='cliniq'] .acute-module.statistics-settings,
-  html[data-app-design='cliniq'] .acute-dialog.timeline-popup-panel {
+  html[data-app-design='cliniq']:not([data-app-theme='light']) .acute-dialog.timeline-popup-panel {
     --acute-text: #f8f7ff;
     --acute-muted: #d3ceff;
     --acute-faint: #c1bff1;
@@ -67,10 +67,7 @@
   html[data-app-design='cliniq'] :is(.acute-module, .acute-dialog) .acute-button-primary:hover:not(:disabled) { background: #eeecff; }
   html[data-app-design='cliniq'] :is(.acute-module, .acute-dialog) .acute-button-quiet { background: rgba(185, 181, 255, .1); color: var(--acute-muted); }
   html[data-app-design='cliniq'] .acute-day-bar { padding: 16px 0 4px; }
-  html[data-app-design='cliniq'] .acute-day-navigator { color: var(--acute-muted); }
-  html[data-app-design='cliniq'] .acute-day-navigator :is(button, label),
   html[data-app-design='cliniq'] .acute-cycle-period select { border-radius: 999px; background: rgba(185, 181, 255, .1); color: #d3ceff; border-color: var(--acute-border); }
-  html[data-app-design='cliniq'] .acute-day-navigator input,
   html[data-app-design='cliniq'] .acute-cycle-period select { color-scheme: dark; }
   html[data-app-design='cliniq'] .acute-card-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   html[data-app-design='cliniq'] .acute-card {
@@ -115,40 +112,33 @@
     border-radius: 22px; background: linear-gradient(155deg, rgba(92, 90, 175, .35), rgba(18, 22, 58, .78));
     border-color: var(--acute-border);
   }
-  html[data-app-design='cliniq'] .acute-empty { min-height: 310px; gap: 18px; }
-  html[data-app-design='cliniq'] .acute-empty-orb { --acute-orb-accent: #c8c2ff; width: 170px; }
-  html[data-app-design='cliniq'] .acute-empty-orb-copy { font-size: 20px; font-weight: 300; }
-  html[data-app-design='cliniq'] .acute-calendar { border-radius: 24px; }
-  html[data-app-design='cliniq'] .acute-calendar button { border-radius: 14px; }
-  /* GlassCalendar uses inline colors; override only the selected-day surface. */
-  html[data-app-design='cliniq'] .acute-calendar button[aria-current='date'] {
-    background: linear-gradient(165deg, #eeecff, #c8c9ff 48%, #b9bfff) !important; color: #100c62 !important;
-  }
-  html[data-app-design='cliniq'] .acute-dialog-overlay.timeline-popup-overlay {
+  html[data-app-design='cliniq']:not([data-app-theme='light']) .acute-dialog-overlay.timeline-popup-overlay {
     background: rgba(5, 7, 28, .65); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
   }
   html[data-app-design='cliniq'] .acute-dialog.timeline-popup-panel {
     width: calc(100vw - 24px); max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  }
+  html[data-app-design='cliniq']:not([data-app-theme='light']) .acute-dialog.timeline-popup-panel {
     border: 1px solid var(--acute-border); border-radius: 28px;
     background: radial-gradient(ellipse at 50% 0, #353a86, transparent 65%), #10142f;
     box-shadow: 0 24px 70px rgba(3, 5, 24, .45); overflow: hidden;
   }
   html[data-app-design='cliniq'] .acute-dialog .acute-dialog-heading { padding: 20px 18px 16px; border-bottom: 1px solid var(--acute-rule); background: transparent; gap: 10px; }
-  html[data-app-design='cliniq'] .acute-dialog .acute-dialog-heading h2 { color: #f8f7ff; font-size: 21px; font-weight: 400; }
+  html[data-app-design='cliniq']:not([data-app-theme='light']) .acute-dialog .acute-dialog-heading h2 { color: #f8f7ff; font-size: 21px; font-weight: 400; }
   /* The shared desktop Timeline shell marks these declarations important. */
   html[data-app-design='cliniq'] .acute-dialog .acute-dialog-heading p { color: var(--acute-muted) !important; font-size: 12px !important; letter-spacing: 0 !important; }
   html[data-app-design='cliniq'] .acute-dialog .acute-dialog-body { padding: 18px; }
-  html[data-app-design='cliniq'] .acute-dialog .acute-dialog-heading-icon,
-  html[data-app-design='cliniq'] .acute-dialog .acute-icon-button {
+  html[data-app-design='cliniq']:not([data-app-theme='light']) .acute-dialog .acute-dialog-heading-icon,
+  html[data-app-design='cliniq']:not([data-app-theme='light']) .acute-dialog .acute-icon-button {
     border-radius: 50%; background: linear-gradient(165deg, #eeecff, #c8c9ff 48%, #b9bfff); color: #100c62; border-color: #e6e2ff;
   }
-  html[data-app-design='cliniq'] .acute-dialog .timeline-popup-close {
+  html[data-app-design='cliniq']:not([data-app-theme='light']) .acute-dialog .timeline-popup-close {
     border-radius: 50% !important; background: linear-gradient(165deg, #eeecff, #c8c9ff 48%, #b9bfff) !important; border-color: #e6e2ff !important;
   }
   html[data-app-design='cliniq'] .acute-dialog .acute-field :is(input, select, textarea) { border-radius: 14px; min-height: 46px; font-size: 16px; }
   html[data-app-design='cliniq'] .acute-dialog :is(.acute-duration-option, .acute-room-option, .acute-urgency-option, .acute-terminal-form) { border-radius: 16px; }
   html[data-app-design='cliniq'] .acute-dialog .acute-urgency-option-icon { border-radius: 50%; }
-  html[data-app-design='cliniq'] .acute-dialog :is(.acute-form-error, .acute-emergent-note) { border-radius: 16px; color: #ffd2d8; background: rgba(255, 85, 96, .08); }
+  html[data-app-design='cliniq']:not([data-app-theme='light']) .acute-dialog :is(.acute-form-error, .acute-emergent-note) { border-radius: 16px; color: #ffd2d8; background: rgba(255, 85, 96, .08); }
   html[data-app-design='cliniq'] .acute-dialog .acute-dialog-actions { flex-wrap: wrap; }
   html[data-app-design='cliniq'] .acute-dialog .acute-dialog-actions > button { flex: 1 1 110px; }
 }

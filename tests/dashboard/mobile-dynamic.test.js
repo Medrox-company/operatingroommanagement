@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -19,7 +20,7 @@ const { outputText } = ts.transpileModule(source, {
 
 function loadAdapter(react = React) {
   const mod = { exports: {} };
-  new Function('require', 'exports', 'module', outputText)(dependency => {
+  new LocalizedFunction('require', 'exports', 'module', outputText)(dependency => {
     assert.equal(dependency, 'react', 'The adapter must stay independent of network and app state');
     return react;
   }, mod.exports, mod);

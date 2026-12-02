@@ -1,0 +1,25 @@
+/* Nastavení sazby: rám a mřížku dává tabulka Financí, tady jen úprava hodnoty. */
+.text.text { text-align: start; font-variant-numeric: normal; }
+.action.action { width: 190px; text-align: end; }
+.state { display: inline-flex; align-items: center; gap: 7px; color: var(--stats-text); font-size: 12px; }
+.state::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 2px; background: var(--color-success); }
+.state[data-missing]::before { background: var(--color-warning); }
+.state[data-missing], .missing { color: var(--color-warning); }
+.missing { font-size: 12px; }
+.field { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.field input { width: 104px; height: 34px; padding: 0 9px; border: 1px solid var(--stats-muted); border-radius: 7px; background: var(--astra-field, #fff); color: var(--stats-text-strong); font: inherit; font-size: 14px; font-weight: 600; text-align: end; }
+.field input:focus-visible { border-color: var(--astra-brand); outline: 2px solid var(--astra-accent, var(--astra-brand)); outline-offset: -1px; }
+.buttons { display: flex; justify-content: flex-end; gap: 6px; }
+.buttons button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 84px; min-height: 34px; padding: 0 11px; border: 1px solid var(--stats-border); border-radius: 7px; background: var(--astra-field, rgb(255 255 255 / 70%)); color: var(--stats-text-strong); font-size: 12px; font-weight: 500; cursor: pointer; }
+.buttons button:not(:disabled):hover { background: var(--astra-lift-strong, #fff); color: var(--astra-link, var(--astra-brand-hover)); }
+.buttons button:disabled { opacity: .55; cursor: default; }
+.buttons .primary.primary { border-color: transparent; background: var(--astra-brand); color: #fff; }
+.buttons .primary.primary:not(:disabled):hover { background: var(--astra-brand-hover); color: #fff; }
+.editing > * { background: rgb(63 81 181 / 5%); }
+
+@media screen { @media (max-width: 1279px) {
+  .action.action { width: 96px; }
+  .buttons { flex-wrap: wrap; }
+} }
+@media (pointer: coarse) { .buttons button, .field input { min-height: 44px; } }
+@media print { .action { display: none; } }

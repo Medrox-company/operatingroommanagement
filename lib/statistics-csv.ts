@@ -1,4 +1,6 @@
 import type { StatisticsReport, StatisticsReportMetadata } from './statistics-print';
+import { tr } from './i18n/translate';
+import { getAppLocale } from './i18n/language';
 
 /**
  * Export statistik do CSV.
@@ -16,14 +18,17 @@ const SEPARATOR = ';';
 const NEWLINE = '\r\n';
 
 function escapeCell(value: string | number): string {
-  const text = String(value ?? '').replace(/ /g, ' ').trim();
+  const trimmed = String(value ?? '').replace(/ /g, ' ').trim();
+  const text = typeof value === 'string' && /^[=+\-@]/.test(trimmed) && !/^[+-]?[0-9]+(?:[.,][0-9]+)?$/.test(trimmed)
+    ? `'${trimmed}`
+    : trimmed;
   // Uvozovky jsou nutné jen u buněk s oddělovačem, uvozovkou nebo koncem řádku.
   if (/["\n\r;]/.test(text)) return `"${text.replace(/"/g, '""')}"`;
   return text;
 }
 
 function row(cells: Array<string | number>): string {
-  return cells.map(escapeCell).join(SEPARATOR);
+  return cells.map(cell => escapeCell(tr(cell))).join(SEPARATOR);
 }
 
 export function buildStatisticsCsv(report: StatisticsReport, metadata: StatisticsReportMetadata): string {
@@ -33,7 +38,7 @@ export function buildStatisticsCsv(report: StatisticsReport, metadata: Statistic
   lines.push(row(['Období', metadata.periodLabel]));
   if (metadata.hospitalName) lines.push(row(['Zařízení', metadata.hospitalName]));
   if (report.context) lines.push(row(['Kontext', report.context]));
-  lines.push(row(['Vytvořeno', metadata.generatedAt.toLocaleString('cs-CZ')]));
+  lines.push(row(['Vytvořeno', metadata.generatedAt.toLocaleString(getAppLocale())]));
 
   if (report.metrics.length > 0) {
     lines.push('');
@@ -44,7 +49,7 @@ export function buildStatisticsCsv(report: StatisticsReport, metadata: Statistic
     }
   }
 
-  for (const section of report.sections) {
+  for (const section of report.csvSections ?? report.sections) {
     lines.push('');
     lines.push(row([section.title]));
     if (section.description) lines.push(row([section.description]));

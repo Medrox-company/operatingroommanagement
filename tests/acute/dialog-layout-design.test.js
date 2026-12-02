@@ -1,10 +1,10 @@
+import { readCzechPresentationFile } from '../helpers/presentation-source.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync } from 'node:fs';
 import postcss from 'postcss';
 
 // Production source contracts complement browser checks; no clinical API calls.
-const source = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+const source = path => readCzechPresentationFile(new URL(path, import.meta.url), 'utf8');
 const dialogs = source('../../components/acute/AcuteDialogs.tsx');
 const view = source('../../components/AcuteRequestsModule.tsx');
 const css = postcss.parse(source('../../components/acute/acute-requests.css'));
@@ -48,7 +48,9 @@ test('dialog header stays accessible while its body scrolls independently', () =
 });
 
 test('Acute page inherits shared heading placement without a second centered width limit', () => {
-  assert.match(view, /<header className="acute-page-header app-module-page-header">/);
+  assert.match(view, /<header className="statistics-page-header">/);
+  assert.match(view, /className="statistics-tabs stats-commandbar"/);
+  assert.match(view, /<MobileModuleHeader /);
   assert.match(view, /<ModulePageHeading /);
   for (const prop of ['max-width', 'margin-inline', 'padding-left', 'padding-top']) {
     assert.equal(value(base('.acute-module'), prop), undefined, `Shared page shell owns ${prop}`);
@@ -77,12 +79,27 @@ test('intake uses its own landscape two-column workspace without resizing other 
   assert.equal(value(narrow, 'grid-template-columns'), 'minmax(0, 1fr)');
 });
 
-test('light phone popup remains light with readable descriptive copy', () => {
-  const light = rules.find(rule => rule.selector === ':root:not(.m-dark) .acute-dialog');
-  assert.match(light.parent.params, /max-width:\s*767px/);
-  assert.equal(value(light, 'color-scheme'), 'light');
-  assert.equal(value(light, 'background'), '#edf3fc');
-  const description = rules.find(rule => rule.selector === ':root:not(.m-dark) .acute-dialog-heading p');
+test('portalled light dialogs use the same palette as the Statistics export at every size', () => {
+  const light = base(":root[data-app-theme='light'] .acute-dialog");
+  const exportCss = postcss.parse(source('../../components/statistics/statistics-export-dialog.module.css'));
+  const exportPanel = exportCss.nodes.find(rule => rule.selector === '.dialog');
+  const shared = postcss.parse(source('../../public/dialog-theme.css'));
+  const layer = shared.nodes.find(node => node.name === 'layer' && node.params === 'dialog-theme');
+  const panel = layer.nodes.find(rule => rule.selector.includes('.timeline-popup-panel'));
+  const backdrop = layer.nodes.find(rule => rule.selector.includes('.timeline-popup-overlay'));
+  const lightTheme = shared.nodes.find(rule => rule.selector?.includes("[data-app-theme='light']"));
+  assert.equal(value(panel, 'color-scheme'), 'var(--dialog-scheme)');
+  assert.equal(value(panel, 'background'), 'var(--dialog-background)');
+  assert.equal(value(panel, 'border-radius'), 'var(--dialog-radius)');
+  assert.equal(value(backdrop, 'background'), 'var(--dialog-backdrop)');
+  assert.equal(value(lightTheme, '--dialog-scheme'), 'light');
+  assert.equal(value(lightTheme, '--dialog-background'), 'var(--app-dialog-light-background)');
+  assert.match(source('../../components/statistics/StatisticsExportDialog.tsx'), /timeline-popup-panel/);
+  assert.equal(value(light, '--acute-field'), value(lightTheme, '--dialog-field'));
+  assert.equal(value(light, '--acute-text'), value(lightTheme, '--dialog-ink'));
+  assert.equal(value(exportPanel, '--export-field'), 'var(--dialog-field)');
+  assert.equal(value(exportPanel, '--export-text'), 'var(--dialog-ink)');
+  const description = base(":root[data-app-theme='light'] .acute-dialog-heading p");
   assert.equal(value(description, 'color'), 'var(--acute-muted)');
   assert.equal(description.nodes.find(node => node.prop === 'color').important, true);
 });

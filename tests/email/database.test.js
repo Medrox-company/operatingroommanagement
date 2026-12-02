@@ -1,14 +1,24 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { localPostgresTestDatabase } from '../helpers/local-postgres-server.js';
 import test from 'node:test';
 
 // Opt-in only. Never uses DATABASE_URL, Supabase credentials or remote hosts.
 const enabled = process.env.ORM_EMAIL_ISOLATED_DB_TEST === '1';
+const host = process.env.ORM_EMAIL_TEST_PG_HOST || '127.0.0.1';
+assert.ok(host === '127.0.0.1' || host.startsWith('/'), 'only loopback or a local socket is allowed');
 const port = process.env.ORM_EMAIL_TEST_PG_PORT || '54873';
 assert.match(port, /^\d{4,5}$/);
+let localFixture = null;
+const pgBin = process.env.ORM_TEST_PG_BIN;
 const query = sql => new Promise((resolve, reject) => {
-  const child = spawn('psql', ['-h', '127.0.0.1', '-p', port, '-d', 'orm_email_test_security', '-XAt', '-v', 'ON_ERROR_STOP=1', '-c', sql], { env: { ...process.env, PGHOST: '127.0.0.1', PGPORT: port, PGDATABASE: 'orm_email_test_security', PGPASSWORD: '', PGOPTIONS: '-c statement_timeout=10000' } });
+  const command = pgBin ? join(pgBin, 'psql') : 'psql';
+  const args = localFixture ? [...localFixture.connection, '-c', localFixture.sql(sql)]
+    : ['-h', host, '-p', port, '-d', 'orm_email_test_security', '-XAt', '-v', 'ON_ERROR_STOP=1', '-c', sql];
+  const child = spawn(command, args, { env: { ...process.env, PGHOST: host, PGCONNECT_TIMEOUT: '5', PGPORT: port, PGDATABASE: 'orm_email_test_security', PGPASSWORD: '', PGOPTIONS: '-c statement_timeout=10000' } });
   let out = '', err = '';
   child.stdout.on('data', data => out += data); child.stderr.on('data', data => err += data);
   child.on('error', reject); child.on('close', code => code === 0 ? resolve(out.trim().split('\n').at(-1)) : reject(new Error(err)));
@@ -17,6 +27,18 @@ const reserve = ({ hospital = 'test-a', user = 'test-user', id = randomUUID(), i
   `SET ROLE service_role; SELECT public.reserve_email_dispatch('${hospital}','${user}','${id}','${payload}','${intent}',ARRAY[${Array.from({ length: count }, (_, i) => `'${String(i).padStart(64, 'b')}'`).join(',')}],${userLimit},${hospitalLimit},${globalLimit});`;
 
 test('isolated Postgres: real atomic quotas, deduplication, claims and grants', { skip: !enabled }, async t => {
+  if (process.env.ORM_TEST_LOCAL_SERVER === '1') {
+    assert.ok(pgBin, 'explicit local PostgreSQL binary directory is required');
+    localFixture = localPostgresTestDatabase(pgBin, 'email');
+    assert.ok(localFixture, 'must create a unique disposable database');
+    t.after(() => { localFixture.close(); localFixture = null; });
+    // No existing roles or application schemas are touched. The helper remaps
+    // every Supabase role to this fixture's unique disposable test roles.
+    await query(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;
+      CREATE TABLE public.hospitals(id text PRIMARY KEY);
+      INSERT INTO public.hospitals VALUES ('test-a'), ('test-b');`);
+    await query(readFileSync(new URL('../../supabase/migrations/20261004150718_secure_email_dispatch.sql', import.meta.url), 'utf8'));
+  }
   const marker = await query("SELECT count(*) FROM public.hospitals WHERE id IN ('test-a','test-b');");
   assert.equal(marker, '2', 'requires the synthetic test database, not the application database');
   const reset = () => query('TRUNCATE email_security.deliveries, email_security.dispatches, email_security.quotas;');

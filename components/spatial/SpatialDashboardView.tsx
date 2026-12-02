@@ -1,4 +1,9 @@
 'use client';
+// i18n-presentation-enabled
+import { t, tr } from '../../lib/i18n/translate';
+import { getAppLocale, getAppLanguage } from '../../lib/i18n/language';
+import { useAppLanguage } from '../../contexts/LanguageContext';
+
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -61,7 +66,7 @@ const formatClock = (value?: string | number | Date | null) => {
   if (!value) return '—';
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
-  return date.toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
+  return date.toLocaleTimeString(getAppLocale(), { hour: '2-digit', minute: '2-digit' });
 };
 
 const formatElapsed = (start?: string | null, now = Date.now()) => {
@@ -99,6 +104,7 @@ const SpatialCanvas = React.memo(function SpatialCanvas({
   selectedSpatialRoomId: string | null;
   onSelect: (spatialRoomId: string) => void;
 }) {
+  useAppLanguage();
   const roomVisuals = useMemo(() => new Map(project.rooms.filter((room) => room.floorId === floorId).map((spatialRoom) => {
     const applicationRoom = spatialRoom.externalId ? roomsById.get(spatialRoom.externalId) : undefined;
     const tone = roomTone(applicationRoom);
@@ -106,7 +112,7 @@ const SpatialCanvas = React.memo(function SpatialCanvas({
       statusColor: applicationRoom && tone.key !== 'ready' && tone.key !== 'unlinked' ? statusColorByRoomId.get(applicationRoom.id) || tone.color : null,
       active: isOperationalTone(tone),
     }] as const;
-  })), [floorId, project.rooms, roomsById, statusColorByRoomId]);
+  })), [floorId, project.rooms, roomsById, statusColorByRoomId, getAppLanguage()]);
   const hostRef = useRef<HTMLDivElement>(null);
   const labelsRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<DashboardViewer | null>(null);
@@ -209,7 +215,7 @@ const SpatialCanvas = React.memo(function SpatialCanvas({
     <div className="spatial-dashboard-canvas absolute inset-0">
       <div ref={hostRef} className="absolute inset-0" />
       <div ref={labelsRef} className="spatial-dashboard-labels pointer-events-none absolute inset-0" />
-      {!sceneReady && <SpatialLoadingBar label="Sestavuji 3D dispozici" progress={sceneProgress} overlay />}
+      {tr(!sceneReady && <SpatialLoadingBar label={tr("Sestavuji 3D dispozici")} progress={sceneProgress} overlay />)}
     </div>
   );
 });
@@ -220,16 +226,17 @@ function IconControl({ active, label, children, onClick }: {
   children: React.ReactNode;
   onClick: () => void;
 }) {
+  useAppLanguage();
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-label={label}
-      title={label}
+      aria-label={tr(label)}
+      title={tr(label)}
       aria-pressed={active}
       className={`spatial-icon-control ${active ? 'is-active' : ''}`}
     >
-      {children}
+      {tr(children)}
     </button>
   );
 }
@@ -240,13 +247,14 @@ function MetricTile({ icon, label, value, suffix }: {
   value: React.ReactNode;
   suffix?: React.ReactNode;
 }) {
+  useAppLanguage();
   return (
     <div className="spatial-summary-card spatial-metric-card">
-      <p>{label}</p>
+      <p>{tr(label)}</p>
       <div className="spatial-metric-value">
-        <span className="spatial-metric-icon">{icon}</span>
-        <strong>{value}</strong>
-        {suffix && <span>{suffix}</span>}
+        <span className="spatial-metric-icon">{tr(icon)}</span>
+        <strong>{tr(value)}</strong>
+        {tr(suffix && <span>{tr(suffix)}</span>)}
       </div>
     </div>
   );
@@ -258,6 +266,7 @@ function ProgramOverview({ rooms, start, end, now }: {
   end: number;
   now: number;
 }) {
+  useAppLanguage();
   const visibleRooms = useMemo(() => {
     const withActivity = rooms.filter((room) => {
       const completed = room.completedOperations?.some((operation) => {
@@ -268,7 +277,7 @@ function ProgramOverview({ rooms, start, end, now }: {
     });
     const ordered = [...withActivity, ...rooms.filter((room) => !withActivity.includes(room))];
     return ordered.slice(0, 6);
-  }, [end, rooms, start]);
+  }, [end, rooms, start, getAppLanguage()]);
 
   const rangeStart = new Date(start);
   rangeStart.setHours(DAY_START_HOUR, 0, 0, 0);
@@ -283,15 +292,15 @@ function ProgramOverview({ rooms, start, end, now }: {
     <div className="spatial-summary-card spatial-program-card">
       <div className="spatial-program-heading">
         <div>
-          <p>Dnešní program</p>
-          <span>{visibleRooms.length} zobrazených sálů</span>
+          <p>{tr("Dnešní program")}</p>
+          <span>{tr(visibleRooms.length)}{tr(" zobrazených sálů")}</span>
         </div>
         <ListChecks className="h-4 w-4 text-white/38" strokeWidth={1.7} />
       </div>
       <div className="spatial-program-axis" aria-hidden>
-        {[8, 10, 12, 14, 16, 18, 20, 22].map((hour) => (
-          <span key={hour} style={{ left: `${((hour - DAY_START_HOUR) / (DAY_END_HOUR - DAY_START_HOUR)) * 100}%` }}>{String(hour).padStart(2, '0')}:00</span>
-        ))}
+        {tr([8, 10, 12, 14, 16, 18, 20, 22].map((hour) => (
+          <span key={hour} style={{ left: `${((hour - DAY_START_HOUR) / (DAY_END_HOUR - DAY_START_HOUR)) * 100}%` }}>{tr(String(hour).padStart(2, '0'))}:00</span>
+        )))}
       </div>
       <div className="spatial-program-grid">
         <div className="spatial-program-now" style={{ left: `${nowPosition}%` }} aria-hidden />
@@ -311,13 +320,13 @@ function ProgramOverview({ rooms, start, end, now }: {
             <div className="spatial-program-row" key={room.id}>
               <span title={room.name}>{room.name}</span>
               <div>
-                {segments.map((segment, index) => (
+                {tr(segments.map((segment, index) => (
                   <i
                     key={`${room.id}-${index}`}
                     className={segment.current ? 'is-current' : ''}
                     style={{ left: `${position(segment.start)}%`, width: `${Math.max(1.5, position(segment.end) - position(segment.start))}%` }}
                   />
-                ))}
+                )))}
               </div>
             </div>
           );
@@ -336,51 +345,52 @@ function RoomDetailPanel({ room, phaseName, phaseColor, progress, now, onClose, 
   onClose: () => void;
   onOpen: () => void;
 }) {
+  useAppLanguage();
   const elapsedStart = room.operationStartedAt || room.phaseStartedAt;
   const team = staffCount(room);
   const nextTime = room.estimatedEndTime
     ? formatClock(new Date(new Date(room.estimatedEndTime).getTime() + 20 * 60_000))
     : '—';
   return (
-    <aside className="spatial-room-panel" aria-label={`Detail ${room.name}`} style={{ '--spatial-phase-color': phaseColor } as React.CSSProperties}>
+    <aside className="spatial-room-panel" aria-label={t("Detail {0}", room.name)} style={{ '--spatial-phase-color': phaseColor } as React.CSSProperties}>
       <div className="spatial-room-panel-heading">
         <div>
           <h2>{room.name}</h2>
-          <p><i style={{ backgroundColor: phaseColor }} />{phaseName}</p>
+          <p><i style={{ backgroundColor: phaseColor }} />{tr(phaseName)}</p>
         </div>
-        <button type="button" onClick={onClose} aria-label="Zavřít detail vybraného sálu"><X className="h-4 w-4" /></button>
+        <button type="button" onClick={onClose} aria-label={tr("Zavřít detail vybraného sálu")}><X className="h-4 w-4" /></button>
       </div>
 
       <div className="spatial-room-progress">
         <div><span style={{ width: `${progress}%` }} /></div>
-        <p><span>{formatElapsed(room.phaseStartedAt, now)}</span><span>{room.estimatedEndTime ? formatClock(room.estimatedEndTime) : '—'}</span></p>
+        <p><span>{tr(formatElapsed(room.phaseStartedAt, now))}</span><span>{tr(room.estimatedEndTime ? formatClock(room.estimatedEndTime) : '—')}</span></p>
       </div>
 
       <div className="spatial-room-info-grid">
         <div className="spatial-room-timing">
-          <p><Timer />Uplynulý čas</p>
-          <strong>{formatElapsed(elapsedStart, now)}</strong>
-          <span>{elapsedStart ? `Od ${formatClock(elapsedStart)}` : 'Výkon nezahájen'}</span>
+          <p><Timer />{tr("Uplynulý čas")}</p>
+          <strong>{tr(formatElapsed(elapsedStart, now))}</strong>
+          <span>{tr(elapsedStart ? `Od ${formatClock(elapsedStart)}` : 'Výkon nezahájen')}</span>
         </div>
         <div className="spatial-room-timing">
-          <p><Clock3 />Odhad konce</p>
-          <strong>{formatClock(room.estimatedEndTime)}</strong>
-          <span>{room.estimatedEndTime ? 'Dle aktuálního plánu' : 'Bez odhadu'}</span>
+          <p><Clock3 />{tr("Odhad konce")}</p>
+          <strong>{tr(formatClock(room.estimatedEndTime))}</strong>
+          <span>{tr(room.estimatedEndTime ? 'Dle aktuálního plánu' : 'Bez odhadu')}</span>
         </div>
         <div className="spatial-room-secondary-info">
-          <p><UsersRound />Tým na sále</p>
-          <strong>{team} <small>/ 3</small></strong>
-          <span>{team >= 3 ? 'Kompletní' : 'Čeká na doplnění'}</span>
+          <p><UsersRound />{tr("Tým na sále")}</p>
+          <strong>{tr(team)} <small>/ 3</small></strong>
+          <span>{tr(team >= 3 ? 'Kompletní' : 'Čeká na doplnění')}</span>
         </div>
         <div className="spatial-room-secondary-info">
-          <p><CalendarDays />Další výkon</p>
-          <strong>{room.queueCount > 0 ? nextTime : '—'}</strong>
-          <span>{room.queueCount > 0 ? `${room.queueCount} v pořadí` : 'Program dokončen'}</span>
+          <p><CalendarDays />{tr("Další výkon")}</p>
+          <strong>{tr(room.queueCount > 0 ? nextTime : '—')}</strong>
+          <span>{tr(room.queueCount > 0 ? `${room.queueCount} v pořadí` : 'Program dokončen')}</span>
         </div>
       </div>
 
       <button type="button" className="spatial-open-room" onClick={onOpen}>
-        <span>Otevřít detail sálu</span>
+        <span>{tr("Otevřít detail sálu")}</span>
         <ArrowRight className="h-5 w-5" strokeWidth={1.8} />
       </button>
     </aside>
@@ -402,6 +412,7 @@ export default function SpatialDashboardView({
   cameraMode?: CameraMode;
   onCameraModeChange?: (mode: CameraMode) => void;
 }) {
+  useAppLanguage();
   const { project, storedProject, isLoading, error } = useSpatialProject(rooms);
   const { activeHospital } = useHospital();
   const { workflowStatuses } = useWorkflowStatusesContext();
@@ -419,7 +430,7 @@ export default function SpatialDashboardView({
   const [fitSignal, setFitSignal] = useState(0);
   const [selectedSpatialRoomId, setSelectedSpatialRoomId] = useState<string | null>(null);
   const [selectionDismissed, setSelectionDismissed] = useState(false);
-  const roomsById = useMemo(() => new Map(rooms.map((room) => [room.id, room])), [rooms]);
+  const roomsById = useMemo(() => new Map(rooms.map((room) => [room.id, room])), [rooms, getAppLanguage()]);
   const statusColorByRoomId = useMemo(() => new Map(rooms.map((room) => {
     const status = workflowStatusAt(workflowStatuses, room.currentStepIndex);
     const color = room.isEmergency ? '#FB7185'
@@ -427,9 +438,9 @@ export default function SpatialDashboardView({
         : room.isPaused ? '#22D3EE'
           : status?.accent_color || roomTone(room).color;
     return [room.id, color] as const;
-  })), [rooms, workflowStatuses]);
+  })), [rooms, workflowStatuses, getAppLanguage()]);
 
-  const spatialRooms = useMemo(() => project.rooms.filter((room) => room.floorId === floorId && room.type === 'operating'), [floorId, project.rooms]);
+  const spatialRooms = useMemo(() => project.rooms.filter((room) => room.floorId === floorId && room.type === 'operating'), [floorId, project.rooms, getAppLanguage()]);
 
   useEffect(() => {
     if (!project.floors.some((floor) => floor.id === floorId)) setFloorId(project.floors[0]?.id || '');
@@ -462,12 +473,12 @@ export default function SpatialDashboardView({
       if (key in counts) counts[key] += 1;
     });
     return counts;
-  }, [rooms]);
+  }, [rooms, getAppLanguage()]);
 
   const completedToday = useMemo(() => rooms.reduce((total, room) => total + (room.completedOperations || []).filter((operation) => {
     const endedAt = new Date(operation.endedAt).getTime();
     return endedAt >= operationalWindow.start && endedAt <= operationalWindow.end;
-  }).length, 0), [operationalWindow.end, operationalWindow.start, rooms]);
+  }).length, 0), [operationalWindow.end, operationalWindow.start, rooms, getAppLanguage()]);
 
   const plannedToday = Math.max(completedToday + statusCounts.active + rooms.reduce((total, room) => total + Math.max(0, room.queueCount || 0), 0), completedToday);
   const roomsInService = rooms.filter((room) => !room.isLocked).length;
@@ -502,51 +513,51 @@ export default function SpatialDashboardView({
   };
   const mobileHeader = (
     <div className="spatial-mobile-header hidden">
-      <MobileHeader kicker="Operační sály" title="Operační blok"
+      <MobileHeader kicker={tr("Operační sály")} title={tr("Operační blok")}
         description={activeHospital?.hospital_short_name || activeHospital?.hospital_name || project.name} />
-      {project.floors.length > 1 && (
+      {tr(project.floors.length > 1 && (
         <label className="spatial-mobile-floor">
           <Building2 aria-hidden="true" />
-          <select aria-label="Podlaží operačního bloku" value={floorId} onChange={(event) => changeFloor(event.target.value)}>
-            {project.floors.map((floor) => <option key={floor.id} value={floor.id}>{floor.name}</option>)}
+          <select aria-label={tr("Podlaží operačního bloku")} value={floorId} onChange={(event) => changeFloor(event.target.value)}>
+            {tr(project.floors.map((floor) => <option key={floor.id} value={floor.id}>{tr(floor.name)}</option>))}
           </select>
         </label>
-      )}
-      {mobileViewControls || (
-        <nav className="spatial-mobile-view-controls" aria-label="Zobrazení operačních sálů">
-          <button type="button" onClick={onSwitchToCards}><LayoutGrid aria-hidden="true" />Karty</button>
-          <button type="button" aria-pressed={cameraMode === 'spatial'} onClick={() => setCameraMode('spatial')}><Cuboid aria-hidden="true" />3D pohled</button>
-          <button type="button" aria-pressed={cameraMode === 'plan'} onClick={() => setCameraMode('plan')}><MapIcon aria-hidden="true" />Půdorys</button>
+      ))}
+      {tr(mobileViewControls || (
+        <nav className="spatial-mobile-view-controls" aria-label={tr("Zobrazení operačních sálů")}>
+          <button type="button" onClick={onSwitchToCards}><LayoutGrid aria-hidden="true" />{tr("Karty")}</button>
+          <button type="button" aria-pressed={cameraMode === 'spatial'} onClick={() => setCameraMode('spatial')}><Cuboid aria-hidden="true" />{tr("3D pohled")}</button>
+          <button type="button" aria-pressed={cameraMode === 'plan'} onClick={() => setCameraMode('plan')}><MapIcon aria-hidden="true" />{tr("Půdorys")}</button>
         </nav>
-      )}
+      ))}
     </div>
   );
 
   if (isLoading) {
-    return <>{mobileHeader}<SpatialLoadingBar label="Načítám dispozici a živá data" initial={36} ceiling={68} /></>;
+    return <>{tr(mobileHeader)}<SpatialLoadingBar label={tr("Načítám dispozici a živá data")} initial={36} ceiling={68} /></>;
   }
 
   if (!storedProject && !error) {
     return (
       <section className="spatial-control-shell spatial-mobile-dashboard is-empty">
-        {mobileHeader}
+        {tr(mobileHeader)}
         <header className="spatial-control-header">
           <div className="spatial-control-title">
             <span className="spatial-control-mark"><BedDouble /></span>
             <div>
-              <h1>OPERAČNÍ BLOK</h1>
-              <p>{activeHospital?.hospital_name || '3D dispozice'}</p>
+              <h1>{tr("OPERAČNÍ BLOK")}</h1>
+              <p>{activeHospital?.hospital_name || tr('3D dispozice')}</p>
             </div>
           </div>
           <div className="spatial-view-controls">
-            <IconControl label="Karty sálů" onClick={onSwitchToCards}><LayoutGrid /></IconControl>
+            <IconControl label={tr("Karty sálů")} onClick={onSwitchToCards}><LayoutGrid /></IconControl>
           </div>
         </header>
         <div className="spatial-dashboard-empty-state">
           <span><Cuboid /></span>
-          <h2>3D dispozice není vytvořena</h2>
-          <p>Operační blok můžete znovu založit v nastavení modulu 3D dispozice.</p>
-          <button type="button" onClick={onSwitchToCards}><LayoutGrid />Zobrazit karty sálů</button>
+          <h2>{tr("3D dispozice není vytvořena")}</h2>
+          <p>{tr("Operační blok můžete znovu založit v nastavení modulu 3D dispozice.")}</p>
+          <button type="button" onClick={onSwitchToCards}><LayoutGrid />{tr("Zobrazit karty sálů")}</button>
         </div>
       </section>
     );
@@ -554,12 +565,12 @@ export default function SpatialDashboardView({
 
   return (
     <section className="spatial-control-shell spatial-mobile-dashboard">
-      {mobileHeader}
+      {tr(mobileHeader)}
       <header className="spatial-control-header">
         <div className="spatial-control-title">
           <span className="spatial-control-mark"><BedDouble /></span>
           <div>
-            <h1>OPERAČNÍ BLOK</h1>
+            <h1>{tr("OPERAČNÍ BLOK")}</h1>
             <p>{activeHospital?.hospital_name || project.name}</p>
           </div>
         </div>
@@ -567,14 +578,14 @@ export default function SpatialDashboardView({
         <div className="spatial-view-controls">
           <label className="spatial-floor-control">
             <Building2 />
-            <select value={floorId} onChange={(event) => changeFloor(event.target.value)} aria-label="Podlaží">
-              {project.floors.map((floor) => <option key={floor.id} value={floor.id}>{floor.name}</option>)}
+            <select value={floorId} onChange={(event) => changeFloor(event.target.value)} aria-label={tr("Podlaží")}>
+              {tr(project.floors.map((floor) => <option key={floor.id} value={floor.id}>{tr(floor.name)}</option>))}
             </select>
           </label>
-          <IconControl label="Karty sálů" onClick={onSwitchToCards}><LayoutGrid /></IconControl>
-          <IconControl active={cameraMode === 'spatial'} label="3D pohled" onClick={() => setCameraMode('spatial')}><Cuboid /></IconControl>
-          <IconControl active={cameraMode === 'plan'} label="Půdorys" onClick={() => setCameraMode('plan')}><MapIcon /></IconControl>
-          <IconControl label="Vycentrovat scénu" onClick={() => setFitSignal((value) => value + 1)}><Focus /></IconControl>
+          <IconControl label={tr("Karty sálů")} onClick={onSwitchToCards}><LayoutGrid /></IconControl>
+          <IconControl active={cameraMode === 'spatial'} label={tr("3D pohled")} onClick={() => setCameraMode('spatial')}><Cuboid /></IconControl>
+          <IconControl active={cameraMode === 'plan'} label={tr("Půdorys")} onClick={() => setCameraMode('plan')}><MapIcon /></IconControl>
+          <IconControl label={tr("Vycentrovat scénu")} onClick={() => setFitSignal((value) => value + 1)}><Focus /></IconControl>
         </div>
       </header>
 
@@ -582,10 +593,10 @@ export default function SpatialDashboardView({
         <div className="spatial-stage">
           <div className="spatial-stage-modes">
             <button type="button" className={cameraMode === 'spatial' ? 'is-active' : ''} onClick={() => setCameraMode('spatial')}>
-              <span><Cuboid /></span><b>3D pohled</b>
+              <span><Cuboid /></span><b>{tr("3D pohled")}</b>
             </button>
             <button type="button" className={cameraMode === 'plan' ? 'is-active' : ''} onClick={() => setCameraMode('plan')}>
-              <span><MapIcon /></span><b>Půdorys</b>
+              <span><MapIcon /></span><b>{tr("Půdorys")}</b>
             </button>
           </div>
 
@@ -603,17 +614,17 @@ export default function SpatialDashboardView({
           <button
             type="button"
             className="spatial-mobile-fit hidden"
-            aria-label="Vycentrovat scénu"
+            aria-label={tr("Vycentrovat scénu")}
             onClick={() => setFitSignal((value) => value + 1)}
           >
             <Focus aria-hidden="true" />
           </button>
 
-          <p className="spatial-stage-caption">Koncepční vizualizace · kliknutím vyberte sál</p>
-          {error && <p className="spatial-stage-error">Výchozí dispozice · {error.message}</p>}
+          <p className="spatial-stage-caption">{tr("Koncepční vizualizace · kliknutím vyberte sál")}</p>
+          {tr(error && <p className="spatial-stage-error">{tr("Výchozí dispozice · ")}{tr(error.message)}</p>)}
         </div>
 
-        {selectedRoom ? (
+        {tr(selectedRoom ? (
           <RoomDetailPanel
             room={selectedRoom}
             phaseName={phaseName}
@@ -629,32 +640,32 @@ export default function SpatialDashboardView({
         ) : (
           <aside className="spatial-room-panel spatial-room-panel-empty">
             <Cuboid />
-            <h2>Vyberte operační sál</h2>
-            <p>Klikněte na sál v prostorovém modelu pro zobrazení živých provozních dat.</p>
+            <h2>{tr("Vyberte operační sál")}</h2>
+            <p>{tr("Klikněte na sál v prostorovém modelu pro zobrazení živých provozních dat.")}</p>
           </aside>
-        )}
+        ))}
       </div>
 
       <div className="spatial-summary-grid">
         <div className="spatial-summary-overview">
-          <MetricTile icon={<BedDouble />} label="Sály v provozu" value={roomsInService} suffix={`/ ${rooms.length}`} />
-          <MetricTile icon={<CircleCheck />} label="Připravené sály" value={statusCounts.ready} />
-          <MetricTile icon={<ListChecks />} label="Dnešní výkony" value={completedToday} suffix={`/ ${plannedToday}`} />
+          <MetricTile icon={<BedDouble />} label={tr("Sály v provozu")} value={roomsInService} suffix={`/ ${rooms.length}`} />
+          <MetricTile icon={<CircleCheck />} label={tr("Připravené sály")} value={statusCounts.ready} />
+          <MetricTile icon={<ListChecks />} label={tr("Dnešní výkony")} value={completedToday} suffix={`/ ${plannedToday}`} />
           <ProgramOverview rooms={rooms} start={operationalWindow.start} end={operationalWindow.end} now={nowMs} />
         </div>
         <button type="button" className="spatial-alert-card" onClick={() => alertRoom && onSelectRoom(alertRoom.id)}>
-          <span><BellRing />Provozní upozornění</span>
-          <strong>{alertRoom?.name || 'Operační blok'}</strong>
-          <p>{alertText}</p>
-          <i>Zobrazit <ArrowRight /></i>
+          <span><BellRing />{tr("Provozní upozornění")}</span>
+          <strong>{tr(alertRoom?.name || 'Operační blok')}</strong>
+          <p>{tr(alertText)}</p>
+          <i>{tr("Zobrazit ")}<ArrowRight /></i>
         </button>
       </div>
 
       <footer className="spatial-control-footer">
-        <span>Živá provozní data</span>
+        <span>{tr("Živá provozní data")}</span>
         <span>{activeHospital?.hospital_short_name || activeHospital?.hospital_name || project.name}</span>
-        <span>ORMS v1.0</span>
-        <strong><Check />Efektivnější péče. Každý den.</strong>
+        <span>{tr("ORMS v1.0")}</span>
+        <strong><Check />{tr("Efektivnější péče. Každý den.")}</strong>
       </footer>
     </section>
   );

@@ -1,0 +1,121 @@
+/* Statistics supplies the desktop shell, toolbar and surface tokens. */
+.acute-astra.acute-module { padding-bottom: 0; }
+.statistics-desktop.acute-astra {
+  --acute-text: var(--stats-text-strong);
+  --acute-muted: var(--stats-text);
+  --acute-faint: var(--stats-muted);
+  --acute-border: var(--stats-border);
+  --acute-rule: var(--stats-border);
+  --acute-card: var(--astra-card);
+  --acute-field: var(--stats-surface-2);
+  color: var(--acute-text);
+}
+
+.statistics-desktop.acute-astra[data-stats-design='astra'] .acute-overview-measures {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.acute-astra .acute-astra-period { grid-area: 2 / 1 / auto / -1; justify-self: start; min-width: 0; }
+.acute-astra-period .acute-cycle-period { margin: 0; }
+.statistics-desktop.acute-astra .acute-astra-actions { flex-wrap: wrap; }
+.acute-astra-actions:empty { display: none; }
+
+.acute-astra .acute-day-main { padding: 16px; border-radius: 14px; background: var(--astra-card); box-shadow: var(--astra-edge); }
+.acute-astra .acute-other-day-note { margin: 0; border: 0; border-radius: 14px; background: var(--astra-card); box-shadow: var(--astra-edge); color: var(--stats-text-strong); }
+.acute-astra .acute-footer { margin: 0; padding: 4px 2px 0; border: 0; color: var(--stats-muted); }
+
+/* Clinical urgency stays visible in the labelled marker and a narrow edge. */
+:root .acute-module:is(.acute-astra, .acute-stats-mobile) .acute-card {
+  --acute-text: var(--stats-text-strong);
+  --acute-muted: var(--stats-text);
+  --acute-faint: var(--stats-muted);
+  --acute-rule: var(--stats-border);
+  border: 1px solid var(--stats-border);
+  border-inline-start: 3px solid var(--acute-urgency);
+  border-radius: 14px;
+  color: var(--acute-text);
+  background: var(--acute-field);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.acute-astra[data-astra-tone='light'] [data-urgency='emergent'] { --acute-urgency: #a82a49; }
+.acute-astra[data-astra-tone='light'] [data-urgency='urgent'] { --acute-urgency: #126443; }
+.acute-astra[data-astra-tone='light'] [data-urgency='expedited'] { --acute-urgency: #1d5a8c; }
+:root .acute-module:is(.acute-astra, .acute-stats-mobile) .acute-card :is(.acute-card-main, .acute-card-footer) {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+:root .acute-module:is(.acute-astra, .acute-stats-mobile) .acute-card .acute-card-main { padding: 14px 16px 0; }
+:root .acute-module:is(.acute-astra, .acute-stats-mobile) .acute-card .acute-card-footer { padding: 12px 16px; border-top: 1px solid var(--acute-rule); }
+:root .acute-module:is(.acute-astra, .acute-stats-mobile) .acute-card :is(.acute-card-main, .acute-card-footer)::before,
+:root .acute-module:is(.acute-astra, .acute-stats-mobile) .acute-card :is(.acute-card-main, .acute-card-footer)::after { display: none; }
+:root .acute-module:is(.acute-astra, .acute-stats-mobile) .acute-card .acute-card-rank { min-height: 34px; padding-inline-end: 48px; }
+:root .acute-module:is(.acute-astra, .acute-stats-mobile) .acute-card :is(.acute-card-title, .acute-card-metrics) { margin-inline: 0; }
+:root .acute-module:is(.acute-astra, .acute-stats-mobile) .acute-card .acute-card-title h2 { color: var(--acute-text); font-size: 18px; }
+:root .acute-module:is(.acute-astra, .acute-stats-mobile) .acute-card .acute-card-metrics dd { color: var(--acute-text); font-size: 26px; }
+:root .acute-module:is(.acute-astra, .acute-stats-mobile) .acute-card .acute-card-metrics dd span { font-size: 13px; }
+:root .acute-module:is(.acute-astra, .acute-stats-mobile) .acute-card .acute-urgency svg { filter: none; }
+:root .acute-module:is(.acute-astra, .acute-stats-mobile) .acute-card-hitarea { border-radius: 14px; }
+:root .acute-module:is(.acute-astra, .acute-stats-mobile) .acute-card-hitarea .acute-open-button {
+  top: 9px; right: 9px; bottom: auto; border-color: var(--stats-border); border-radius: 8px;
+  color: var(--stats-text-strong); background: var(--stats-surface);
+}
+:root .acute-module:is(.acute-astra, .acute-stats-mobile) .acute-card-hitarea:hover .acute-open-button {
+  background: var(--stats-surface-hover);
+}
+
+@media (max-width: 1199px) {
+  .statistics-desktop.acute-astra[data-stats-design='astra'] .acute-overview-measures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  :root .acute-stats-mobile.mobile-unified-statistics {
+    --acute-text: var(--m-text-strong);
+    --acute-muted: var(--m-text);
+    --acute-faint: var(--m-muted);
+    --acute-border: var(--m-border);
+    --acute-rule: var(--m-border);
+    --acute-card: var(--m-card);
+    --acute-field: var(--m-card-2);
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px;
+  }
+  .acute-stats-mobile .acute-mobile-tabs { margin-top: 8px; }
+  .acute-stats-mobile .acute-mobile-tabs .stats-section-tabs { width: 100%; }
+  .acute-stats-mobile .acute-mobile-tabs [role='tab'] { flex: 1 0 auto; justify-content: center; }
+  .acute-stats-mobile .acute-day-bar { margin: 0; padding: 0; }
+  .acute-stats-mobile .acute-astra-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .acute-stats-mobile .acute-astra-actions:empty { display: none; }
+  .acute-stats-mobile .acute-astra-actions button {
+    display: inline-flex; align-items: center; justify-content: center; flex: 1 1 auto; gap: 6px;
+    min-height: 44px; padding: 8px 12px; border: 1px solid var(--stats-border); border-radius: 8px;
+    color: var(--stats-text-strong); background: var(--stats-surface);
+  }
+  .acute-stats-mobile .acute-astra-actions .stats-period-export { color: #fff; background: #3f51b5; border-color: transparent; }
+  .acute-stats-mobile .acute-metric-rail { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  :root .acute-stats-mobile .acute-metric {
+    min-height: 68px; padding: 12px; border: 1px solid var(--stats-border); border-radius: var(--m-card-radius);
+    background: var(--stats-surface); box-shadow: var(--m-card-shadow);
+  }
+  :root .acute-stats-mobile .acute-metric span { color: var(--stats-muted); font-size: 12px; letter-spacing: 0; text-transform: none; }
+  :root .acute-stats-mobile .acute-metric strong { color: var(--stats-text-strong); font-weight: 600; }
+  .acute-stats-mobile .acute-footer { margin-top: 0; }
+}
+
+.acute-module:is(.acute-astra, .acute-stats-mobile) .acute-empty {
+  align-items: flex-start;
+  border-radius: 14px;
+  background: var(--acute-field);
+}
+.acute-module:is(.acute-astra, .acute-stats-mobile) .acute-empty h2 { font-size: 16px; }
+.acute-module:is(.acute-astra, .acute-stats-mobile) .acute-empty > svg { color: var(--stats-muted); }
+
+@media (min-width: 768px) and (max-width: 1199px) {
+  .statistics-desktop.acute-astra .statistics-page-header { grid-template-columns: minmax(0, 1fr) auto; }
+  .statistics-desktop.acute-astra .statistics-page-header > .astra-header-nav { grid-area: 2 / 1 / auto / -1; }
+  .statistics-desktop.acute-astra .statistics-page-header .module-live-clock { grid-area: 1 / 2; }
+}

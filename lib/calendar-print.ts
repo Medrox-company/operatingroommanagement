@@ -1,3 +1,5 @@
+import { localizePrintHtml } from './i18n/html';
+import { getAppLocale } from './i18n/language';
 import { OPERATINGROOM_REPORT_LOGO } from './statistics-print';
 
 interface CalendarPrintCell {
@@ -80,7 +82,7 @@ export function buildCalendarPrintHtml(input: CalendarPrintInput): string {
 
   const legend = input.quickValues.length ? `<section class="legend" aria-label="Legenda">${input.quickValues.map(value => `<div class="legend-item"><span class="legend-dot" style="background:${printColor(value.color, '#64748b')}"></span><strong>${text(value.label)}</strong>${value.desc ? `<span>${text(value.desc)}</span>` : ''}</div>`).join('')}</section>` : '';
 
-  return `<!DOCTYPE html>
+  return localizePrintHtml(`<!DOCTYPE html>
 <html lang="cs">
 <head>
   <meta charset="utf-8">
@@ -134,9 +136,9 @@ export function buildCalendarPrintHtml(input: CalendarPrintInput): string {
       <tbody>${bodyRows}</tbody>
     </table>
     ${legend}
-    <footer><span>Operatingroom Management System</span><span>Vytištěno: ${text(input.generatedAt.toLocaleString('cs-CZ'))}</span></footer>
+    <footer><span>Operatingroom Management System</span><span>Vytištěno: ${text(input.generatedAt.toLocaleString(getAppLocale()))}</span></footer>
   </article>
   <script>window.onload=async()=>{await Promise.allSettled([document.fonts?.ready??Promise.resolve(),...Array.from(document.images).map(image=>image.decode?image.decode():Promise.resolve())]);window.onafterprint=()=>window.close();window.print();};<\/script>
 </body>
-</html>`;
+</html>`);
 }

@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -41,7 +42,7 @@ function loadNativeGoogleClient({ native = true, platform = 'ios', storage = new
   };
 
   const exports = {};
-  new Function('require', 'exports', compiled)(name => {
+  new LocalizedFunction('require', 'exports', compiled)(name => {
     if (name === '@capacitor/core') {
       return { Capacitor: { isNativePlatform: () => native, getPlatform: () => platform } };
     }

@@ -1,4 +1,8 @@
 'use client';
+// i18n-presentation-enabled
+import { tr } from '../../lib/i18n/translate';
+import { useAppLanguage } from '../../contexts/LanguageContext';
+
 
 import React, { useEffect, useState } from 'react';
 
@@ -15,6 +19,7 @@ export default function SpatialLoadingBar({
   ceiling?: number;
   overlay?: boolean;
 }) {
+  useAppLanguage();
   const [simulatedProgress, setSimulatedProgress] = useState(initial);
 
   useEffect(() => {
@@ -35,20 +40,20 @@ export default function SpatialLoadingBar({
     <div className={`spatial-load-state${overlay ? ' is-overlay' : ''}`} aria-live="polite">
       <div className="spatial-load-content">
         <div className="spatial-load-heading">
-          <span>{label}</span>
-          <strong>{displayedProgress}%</strong>
+          <span>{tr(label)}</span>
+          <strong>{tr(displayedProgress)}%</strong>
         </div>
         <div
           className="spatial-load-track"
           role="progressbar"
-          aria-label={label}
+          aria-label={tr(label)}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={displayedProgress}
         >
           <span style={{ width: `${displayedProgress}%` }} />
         </div>
-        <p>Optimalizuji geometrii a připravuji živá data sálů</p>
+        <p>{tr("Optimalizuji geometrii a připravuji živá data sálů")}</p>
       </div>
     </div>
   );

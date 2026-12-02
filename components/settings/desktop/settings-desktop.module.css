@@ -1,0 +1,268 @@
+/* Nastavení na počítači: rozvržení, karty i tabulky sdílí se Statistikami, tady jen vlastní prvky. */
+.group { display: grid; gap: 10px; min-width: 0; }
+.group + .group { margin-top: 8px; }
+.group > h3 { display: flex; align-items: center; gap: 8px; margin: 0; }
+.group > h3 span { min-width: 22px; padding: 1px 7px; border-radius: 6px; background: var(--alerts-quiet); color: var(--stats-text-strong); font-size: 11px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+.modules { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; }
+.module { display: grid; grid-template-rows: auto 1fr auto; min-width: 0; overflow: hidden; padding: 0; border: 0; border-radius: 10px; box-shadow: var(--astra-edge); background: var(--astra-card); color: var(--stats-text); font: inherit; text-align: start; cursor: pointer; transition: background-color .2s; }
+.moduleHead { display: flex; align-items: center; gap: 11px; padding: 15px 16px 0; }
+.moduleHead b { min-width: 0; color: var(--stats-text-strong); font-size: 14px; font-weight: 600; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.moduleText { padding: 10px 16px 14px; color: var(--stats-muted); font-size: 12px; line-height: 1.5; }
+.moduleFoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 16px; border-top: 1px solid var(--stats-border); background: var(--astra-tint); color: var(--stats-text-strong); font-size: 12px; font-weight: 500; }
+.moduleFoot svg { transition: transform .22s var(--astra-ease); }
+.module:hover { background: var(--alerts-field-hover); }
+.module:hover .moduleFoot { color: var(--alerts-link); }
+.module:hover .moduleFoot svg { transform: translateX(4px); }
+.module:focus-visible { outline: 2px solid var(--alerts-focus); outline-offset: 2px; }
+
+.four.four.four { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+.table .center.center.center { text-align: center; }
+.table .action.action.action { width: 118px; text-align: end; }
+.table .run.run.run { width: 168px; }
+.run button { width: 100%; }
+.danger.danger:not(:disabled) { color: var(--astra-danger); }
+.danger.danger:not(:disabled):hover { color: var(--astra-danger); }
+.table tr[data-off] :is(th, td) { color: var(--stats-muted); }
+.table td small { display: block; color: var(--stats-muted); font-size: 11px; }
+.switch.switch { justify-content: center; min-width: 48px; }
+.name { display: block; white-space: normal; overflow-wrap: anywhere; }
+.name small { display: block; color: var(--stats-muted); font-size: 11px; font-weight: 400; }
+.locked { display: inline-grid; place-items: center; color: var(--stats-muted); }
+.inputCell input, .inputCell textarea { display: block; width: 100%; min-width: 120px; min-height: 34px; padding: 0 10px; border: 1px solid var(--stats-border); border-radius: 7px; background: var(--alerts-field); color: var(--stats-text-strong); font: inherit; font-size: 13px; font-weight: 500; }
+:global([data-astra-tone='dark']) .inputCell :is(input, textarea) { background-color: var(--astra-card); }
+.inputCell textarea { padding-block: 8px; line-height: 1.45; resize: vertical; }
+.inputCell :is(input, textarea)::placeholder { color: var(--stats-muted); font-weight: 400; opacity: 1; }
+.inputCell :is(input, textarea):focus-visible { border-color: var(--astra-brand); outline: 2px solid var(--astra-accent, var(--astra-brand)); outline-offset: -1px; }
+.inputCell :is(input, textarea):disabled { opacity: .7; }
+.table .inputCell.inputCell { width: 46%; padding-block: 6px; }
+
+/* Matice rolí a rozbalené podmoduly. */
+.roles .expand { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.expand small { display: block; color: var(--stats-muted); font-size: 11px; font-weight: 400; }
+.expand svg { flex: none; color: var(--stats-muted); transition: transform .2s; }
+.expand[aria-expanded='true'] svg { transform: rotate(180deg); }
+.link { display: inline-flex; align-items: center; min-height: 28px; padding: 0; border: 0; background: none; color: var(--alerts-link); font: inherit; font-size: 12px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.roles .sub > * { background: var(--astra-tint); }
+.roles .sub th .name { padding-inline-start: 14px; font-weight: 500; }
+.block { display: grid; gap: 14px; min-width: 0; }
+.actionHead { display: inline-flex; align-items: center; gap: 4px; }
+.refresh { display: inline-grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 6px; background: none; color: inherit; cursor: pointer; }
+.refresh:hover { background: var(--alerts-field-hover); color: var(--alerts-link); }
+.icons.icons { flex-wrap: nowrap; }
+.icons.icons button { min-width: 34px; padding: 0 8px; }
+
+.table .wrap.wrap.wrap { padding-block: 10px; white-space: normal; line-height: 1.5; }
+.list { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }
+.list li { display: grid; grid-template-columns: 5px minmax(0, 1fr); align-items: baseline; gap: 8px; }
+.list li::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--stats-muted); transform: translateY(-2px); }
+.pick { position: relative; display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 12px; border: 1px dashed var(--astra-line-strong); border-radius: 7px; background: var(--alerts-field); color: var(--stats-text-strong); font-weight: 500; white-space: nowrap; cursor: pointer; }
+.pick:hover { background: var(--alerts-field-hover); color: var(--alerts-link); }
+.pick input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.pick:has(input:focus-visible) { outline: 2px solid var(--alerts-focus); outline-offset: 2px; }
+.file { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.file > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.file svg { flex: none; }
+.file button { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 6px; background: none; color: var(--stats-muted); cursor: pointer; }
+.file button:hover { background: var(--alerts-field-hover); color: var(--alerts-link); }
+
+.table .wide.wide { width: 40%; text-align: start; }
+.bar { display: block; height: 8px; overflow: hidden; border-radius: 4px; background: var(--stats-ghost); }
+.bar i { display: block; height: 100%; border-radius: inherit; background: var(--astra-data); }
+.progress { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; color: var(--stats-text-strong); font-variant-numeric: tabular-nums; }
+.progress::before { content: ''; grid-area: 1 / 1; height: 8px; border-radius: 4px; background: var(--stats-ghost); }
+.progress i { grid-area: 1 / 1; height: 8px; border-radius: 4px; background: var(--astra-data); transition: width .25s; }
+
+/* Okna. */
+.dialog.dialog { grid-template-rows: auto minmax(0, 1fr); width: min(560px, calc(100vw - 24px)); }
+.dialog > header { grid-template-columns: minmax(0, 1fr) auto; }
+.form { display: grid; align-content: start; min-height: 0; overflow-y: auto; }
+.content { display: grid; gap: 14px; padding: 16px 20px 18px; }
+.lead { margin: 0; color: var(--export-text); line-height: 1.55; }
+.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; border-radius: 8px; background: var(--export-card); box-shadow: inset 0 0 0 1px var(--export-line); }
+.facts > div { min-width: 0; padding: 9px 12px; }
+.facts > div + div { border-inline-start: 1px solid var(--export-line); }
+.facts dt { color: var(--export-muted); font-size: 11px; }
+.facts dd { margin: 1px 0 0; color: var(--export-text); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.formField { display: grid; align-content: start; gap: 5px; min-width: 0; }
+.formField span { color: var(--export-muted); font-size: 12px; }
+.formField input { width: 100%; min-width: 0; min-height: 38px; padding: 0 10px; border: 1px solid var(--export-line); border-radius: 7px; background: var(--export-field); color: var(--export-text); font-size: 13px; }
+.formField input::placeholder { color: var(--export-muted); opacity: 1; }
+.passwords { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.reveal { display: inline-flex; align-items: center; justify-self: start; gap: 7px; min-height: 30px; padding: 0; border: 0; background: none; color: var(--export-muted); font: inherit; font-size: 12px; cursor: pointer; }
+.reveal:hover { color: var(--export-text); }
+.result { margin: 0; color: var(--export-ok); font-weight: 500; }
+.result[data-error] { color: var(--export-danger); }
+.form footer p { color: var(--export-muted); font-size: 12px; }
+.dialogPrimary, .dialogSecondary, .dialogDanger { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: var(--export-control); padding: 0 13px; border: 0; border-radius: 7px; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.dialogPrimary { background: var(--export-brand); color: #fff; }
+.dialogPrimary:not(:disabled):hover { background: var(--export-brand-hover); }
+.dialogDanger { background: #a3251c; color: #fff; }
+.dialogDanger:not(:disabled):hover { background: #85190f; }
+.dialogSecondary { background: var(--export-field); color: var(--export-text); box-shadow: inset 0 0 0 1px var(--export-line); }
+.dialogSecondary:not(:disabled):hover { box-shadow: inset 0 0 0 1px var(--export-muted); }
+:is(.dialogPrimary, .dialogSecondary, .dialogDanger):disabled { background: transparent; box-shadow: inset 0 0 0 1px var(--export-line); color: var(--export-muted); cursor: not-allowed; }
+
+@media (max-width: 1279px) {
+  .modules { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+  .moduleHead { gap: 9px; padding: 12px 12px 0; }
+  .moduleText { padding: 8px 12px 12px; }
+  .moduleFoot { padding: 8px 12px; }
+  .four.four.four { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .table .run.run.run { width: 148px; }
+  .table .action.action.action { width: 104px; }
+}
+@media (pointer: coarse) {
+  .switch.switch, .inputCell input, .formField input, .link, .pick, .reveal { min-height: 44px; }
+  .refresh, .file button { width: 44px; height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .module, .moduleFoot svg, .expand svg, .progress i { transition: none; } }
+
+/* Karusel modulů: výchozí rozcestník. */
+.carousel.carousel { box-sizing: border-box; height: 100%; min-height: 0; width: 100%; overflow: hidden; padding: 40px 40px 0 128px; }
+.carousel > div { height: 100%; }
+.carouselHost { height: 100%; }
+.carouselHost > div { height: 100%; grid-template-rows: auto 0 minmax(0, 1fr); }
+/* Jeviště sahá až k postrannímu menu a k pravému okraji okna. */
+.stage { position: relative; grid-area: 3 / 1; display: grid; place-items: center; min-height: 0; margin-inline: -40px; overflow: hidden; --card-text: #e8edf7; --icon: #b3bfd3; }
+.slide { --carousel-card-accent: var(--settings-accent); position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; padding: var(--carousel-card-padding); border: 1px solid transparent; border-radius: 24px; color: var(--card-text); text-align: start; cursor: pointer; }
+.slide:focus-visible { outline: 2px solid var(--alerts-focus) !important; outline-offset: 4px !important; }
+.slideIcon { width: clamp(3.25rem, 5vw, 4rem); height: clamp(3.25rem, 5vw, 4rem); margin-bottom: 28px; color: var(--icon); }
+.slide[aria-current='true'] .slideIcon { color: var(--settings-accent); }
+.carouselEmpty { color: var(--stats-muted); font-size: 14px; }
+[data-astra-tone='light'] .stage { --icon: #d6e5ff; }
+[data-astra-tone='light'] .slide[aria-current='true'] .slideIcon { color: inherit; }
+.carouselHost [data-astra-tone='light'] :global(.module-header-tool[aria-pressed='true']) { color: var(--module-tool-active); }
+@media (max-width: 767px) { .carousel { display: none; } }
+
+/* Formuláře v oknech modulů Nastavení (obory, personál, management…). */
+.formGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.formGrid > .full { grid-column: 1 / -1; }
+.formField :is(textarea, select) { width: 100%; min-width: 0; min-height: 38px; padding: 8px 10px; border: 1px solid var(--export-line); border-radius: 7px; background: var(--export-field); color: var(--export-text); font: inherit; font-size: 13px; line-height: 1.45; resize: vertical; }
+.formField textarea::placeholder { color: var(--export-muted); opacity: 1; }
+.formField small { color: var(--export-muted); font-size: 11px; }
+.colors { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.colors button { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--export-line); border-radius: 7px; cursor: pointer; }
+.colors button[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--export-text); }
+.colors label { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 9px; border: 1px solid var(--export-line); border-radius: 7px; color: var(--export-muted); font-size: 12px; }
+.colors input[type='color'] { width: 28px; height: 22px; padding: 0; border: 0; background: none; cursor: pointer; }
+.toggleRow { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 12px; border-radius: 8px; background: var(--export-card); box-shadow: inset 0 0 0 1px var(--export-line); cursor: pointer; }
+.toggleRow b { display: block; color: var(--export-text); font-size: 13px; font-weight: 600; }
+.toggleRow small { display: block; color: var(--export-muted); font-size: 11px; }
+.toggleRow input { width: 18px; height: 18px; accent-color: var(--export-brand); }
+/* Barevná zkratka oboru, místnosti či role v první buňce tabulky. */
+.code { display: inline-grid; place-items: center; min-width: 48px; height: 26px; margin-inline-end: 10px; padding-inline: 6px; border-radius: 6px; background: color-mix(in srgb, var(--code) 18%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--code) 55%, transparent); color: var(--stats-text-strong); font-size: 11px; font-weight: 700; letter-spacing: .02em; }
+.identityRow { display: inline-flex; align-items: center; min-width: 0; }
+@media (pointer: coarse) { .colors button, .colors label { min-width: 44px; min-height: 44px; } }
+
+/* Kalendář sálů: měsíc jako tabulka s úplnou mřížkou. */
+.select { display: block; width: 230px; }
+.capital::first-letter { text-transform: uppercase; }
+.monthPanel { display: grid; min-width: 0; border-radius: 10px; background: var(--astra-card); box-shadow: var(--astra-edge); overflow: hidden; }
+.monthCaption { display: flex; align-items: baseline; gap: 10px; padding: 14px 16px; color: var(--stats-muted); font-size: 12px; }
+.monthCaption h3 { margin: 0; color: var(--stats-text-strong); font-size: 14px; font-weight: 600; }
+.monthCaption span { flex: 1; }
+.monthScroll { overflow-x: auto; }
+.month { width: 100%; min-width: 900px; table-layout: fixed; border-collapse: collapse; }
+.month th { padding: 8px; border: 1px solid var(--stats-border); background: var(--astra-tint); color: var(--stats-muted); font-size: 11px; font-weight: 600; letter-spacing: .08em; text-align: center; }
+.month td { height: 132px; padding: 0; border: 1px solid var(--stats-border); vertical-align: top; }
+.month td[data-out] { background: rgb(var(--astra-ink, 29 47 59) / 4%); }
+.month td[data-holiday] { background: color-mix(in srgb, var(--color-warning) 8%, transparent); }
+.month td button { display: grid; align-content: start; gap: 3px; width: 100%; height: 100%; min-height: 132px; padding: 7px; border: 0; background: none; color: var(--stats-text); font: inherit; text-align: start; cursor: pointer; }
+.month td button:hover { background: var(--alerts-field-hover); }
+.month td button[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--astra-accent, var(--astra-brand)); background: var(--alerts-field); }
+.month td button:focus-visible { outline: 2px solid var(--alerts-focus); outline-offset: -2px; }
+.dayHead { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--stats-muted); }
+.dayHead b { color: var(--stats-text-strong); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.dayHead b[data-today] { display: inline-grid; place-items: center; min-width: 24px; height: 22px; border-radius: 6px; background: var(--astra-brand); color: #fff; }
+.dayHead small, .more { color: var(--stats-muted); font-size: 10px; }
+.dayHead svg { color: var(--color-warning); }
+.holiday { overflow: hidden; color: var(--color-warning); font-size: 10px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.dayRow { display: grid; grid-template-columns: minmax(36px, .9fr) minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 2px; height: 18px; }
+.dayRow i { overflow: hidden; color: var(--stats-muted); font-size: 10px; font-style: normal; white-space: nowrap; text-overflow: ellipsis; }
+.calSlot { overflow: hidden; padding: 1px 4px; border-radius: 4px; background: color-mix(in srgb, var(--code) 22%, transparent); box-shadow: inset 2px 0 0 var(--code); color: var(--stats-text-strong); font-size: 10px; font-weight: 600; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+.calSlot[data-wide] { grid-column: span 2; }
+.calEmpty { color: var(--stats-muted); font-size: 10px; text-align: center; opacity: .6; }
+.dayTable { width: 100%; border-collapse: collapse; font-size: 12px; }
+.dayTable :is(th, td) { padding: 6px 8px; border: 1px solid var(--stats-border); text-align: start; }
+.dayTable thead th { color: var(--stats-muted); font-size: 11px; font-weight: 600; }
+.dayTable tbody th { overflow: hidden; max-width: 120px; color: var(--stats-text-strong); font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
+.dayTable td { width: 30%; text-align: center; }
+.dayTable .calSlot { display: block; }
+.checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.checks label { display: flex; align-items: center; gap: 9px; min-height: 36px; padding: 0 10px; border-radius: 7px; background: var(--export-card); box-shadow: inset 0 0 0 1px var(--export-line); color: var(--export-text); font-size: 13px; cursor: pointer; }
+.checks input { width: 16px; height: 16px; accent-color: var(--export-brand); }
+.yes { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 5px; background: var(--astra-brand); color: #fff; }
+.table td .link { display: flex; align-items: center; gap: 6px; color: var(--stats-text); white-space: nowrap; text-decoration: none; }
+.table td .link + .link { margin-top: 2px; color: var(--stats-muted); font-size: 11px; }
+.table td .link:hover { color: var(--alerts-link); text-decoration: underline; }
+@media (pointer: coarse) { .checks label { min-height: 44px; } }
+.checks label small { color: var(--export-muted); font-size: 11px; }
+.choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.choices label { position: relative; display: inline-grid; place-items: center; min-width: 48px; min-height: 34px; padding: 0 10px; border-radius: 7px; background: var(--export-card); box-shadow: inset 0 0 0 1px var(--export-line); color: var(--export-text); font-size: 13px; font-weight: 600; cursor: pointer; }
+.choices input { position: absolute; opacity: 0; pointer-events: none; }
+.choices label:has(input:checked) { background: var(--export-brand); box-shadow: none; color: #fff; }
+.choices label:has(input:focus-visible) { outline: 2px solid var(--export-text); outline-offset: 2px; }
+.range { width: 100%; accent-color: var(--export-brand); }
+.meterCell { display: grid; grid-template-columns: minmax(60px, 1fr) auto; align-items: center; gap: 10px; }
+.meterCell b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.flags { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.flags > span { display: inline-flex; align-items: center; gap: 5px; }
+@media (pointer: coarse) { .choices label { min-height: 44px; } }
+/* Přehled personálu — buňka s přiřazením otevírá výběr personálu. */
+.assign { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; max-width: 100%; padding: 0 8px; margin: -4px -8px; border: 0; border-radius: 6px; background: transparent; color: var(--stats-text-strong); font: inherit; text-align: start; cursor: pointer; }
+.assign:hover { background: color-mix(in srgb, var(--astra-brand) 14%, transparent); }
+.assign:focus-visible { outline: 2px solid var(--astra-brand); outline-offset: 1px; }
+.assign svg { flex: none; color: var(--stats-muted); }
+/* Operační sály — týdenní provozní doba v tabulce a v dialogu. */
+.hours span { display: inline-grid; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.hours small { color: var(--stats-muted); font-size: 11px; }
+.table th[data-today], .table td[data-today] { background: color-mix(in srgb, var(--astra-brand) 9%, transparent); }
+.week { min-width: 0; margin: 0; padding: 0; border: 0; }
+.week:disabled { opacity: .6; }
+.week input[type="time"], .week input[type="number"] { width: 100%; min-width: 0; min-height: 32px; padding: 0 6px; border: 1px solid var(--export-line); border-radius: 6px; background: var(--export-field); color: var(--export-text); font: inherit; font-variant-numeric: tabular-nums; color-scheme: inherit; }
+.week input:disabled { opacity: .45; }
+.week input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--export-brand); }
+.week tr[data-off] th { color: var(--stats-muted); }
+.alertLine { display: flex; align-items: flex-start; gap: 6px; }
+.table abbr { text-decoration: none; }
+.table button:disabled { opacity: .35; cursor: default; }
+.week td:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* 3D dispozice — editor pod lištou ve vzhledu Statistik. */
+.spatialStatus { margin: 0; align-self: center; color: var(--stats-muted); font-size: 12px; }
+.spatialStatus[data-state="dirty"] { color: var(--stats-text-strong); }
+.spatialStatus[data-state="error"] { color: var(--astra-danger); }
+.spatialFrame { margin-top: 12px; padding: 0; }
+/* Karusel jako v původní verzi: nadpis volně bez panelu hlavičky Statistik (kreslí ho ::before)
+   a karty se zaoblením 24 px – výslovné přání uživatele, platí jen pro karusel. */
+.carouselHost :global(.statistics-module)::before { display: none; }
+
+/* Styl Statistik (statistics-glass.css): hledání a hlavní akce s hranami 6 px a výškou 40 px, vybraná akce modrá #3f51b5. */
+.search.search { width: 240px; min-height: 40px; border: 1px solid var(--glass-button-line, var(--stats-border)); border-radius: 6px; background: var(--glass-button, transparent); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.search.search svg { color: var(--stats-muted); }
+.search.search input { border-radius: 6px; color: var(--stats-text-strong); font-size: 13px; }
+.search.search input::placeholder { color: var(--stats-muted); }
+.search.search:focus-within { border-color: #3f51b5; box-shadow: 0 0 0 2px rgb(63 81 181 / 22%); }
+.add.add { gap: 7px; min-height: 40px; padding: 0 16px; border-radius: 6px; background: #3f51b5; color: #fff; font-size: 13px; font-weight: 500; box-shadow: none; }
+.add.add svg { width: 15px; height: 15px; padding: 0; border-radius: 0; background: none; }
+.add.add.add.add:not(:disabled):hover { background: #303f9f; color: #fff; }
+.add.add:focus-visible { outline: 2px solid #3f51b5; outline-offset: 2px; }
+
+/* Boční karta jako ve Statistikách: skleněná karta 14 px, záhlaví s ikonou a řádky hodnot oddělené linkou. */
+.side.side { gap: 12px; padding: 16px; border-radius: 14px; background: var(--astra-card); box-shadow: var(--astra-edge); color: var(--stats-text-strong); font-size: 12px; -webkit-backdrop-filter: none; backdrop-filter: none; animation: none; }
+.side > header { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.side > header > span { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--stats-ghost); color: var(--stats-text-strong); }
+.side > header h3 { margin: 0; color: var(--stats-text-strong); font-size: 13px; font-weight: 600; }
+.side > header p { margin: 2px 0 0; color: var(--stats-muted); font-size: 11px; }
+.side dl { display: grid; margin: 0; }
+.side dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--stats-border); }
+.side dt { min-width: 0; color: var(--stats-muted); font-size: 12px; }
+.side dd { margin: 0; color: var(--stats-text-strong); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: end; overflow-wrap: anywhere; }
+@media (pointer: coarse) { .search.search, .add.add { min-height: 44px; } }
+/* Panel hlavičky jako ve Statistikách: ve světlém vzhledu zaoblená karta (Upozornění ho vypínají), v tmavém bez panelu. */
+.shell.shell :global(.statistics-desktop[data-stats-design='astra']:not([data-astra-tone='dark']))::before { content: ''; }
+/* Hledání a hlavní akce v jednom řádku. */
+.searchRow { display: flex; align-items: center; gap: 8px; min-width: 0; }
+/* V oblasti filtrů platí pravidla přepínačů Statistik; hlavní akce si drží modrou. */
+.searchRow > .add.add { background: #3f51b5 !important; color: #fff !important; box-shadow: none !important; }
+.searchRow > .add.add:not(:disabled):hover { background: #303f9f !important; color: #fff !important; }
+.searchRow > .add.add svg { display: block !important; color: #fff !important; }

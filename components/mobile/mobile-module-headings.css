@@ -1,0 +1,56 @@
+/* One phone heading contract, matching the accepted room overview.
+   Higher priority prevents lazy-loaded module styles from moving the title. */
+@media screen and (max-width: 767px) {
+  html[data-app-design="cliniq"] {
+    --m-module-title-size: clamp(21px, 6.25vw, 27px);
+    --m-module-top: calc(24px + env(safe-area-inset-top, 0px));
+  }
+  html[data-app-design="cliniq"] body :is(.mobile-heading-toolbar, .mro-orbit-header) {
+    display: grid !important;
+    grid-template-columns: 44px minmax(0, 1fr) 44px !important;
+    align-items: start !important;
+    gap: 6px !important;
+    padding-inline: 9px !important;
+    width: 100%;
+    max-width: 480px;
+    margin-inline: auto;
+    min-height: 44px;
+  }
+  html[data-app-design="cliniq"] body .mobile-heading-toolbar > h1 {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+  }
+  html[data-app-design="cliniq"] body .mobile-heading-actions {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+  }
+  html[data-app-design="cliniq"] body :is(.mobile-ios-header h1, .mro-orbit-heading h1, .admin-mobile-heading h1) {
+    margin: 3px 0 0 !important;
+    font-size: var(--m-module-title-size) !important;
+    font-weight: 400 !important;
+    line-height: 1.15 !important;
+    letter-spacing: -.035em !important;
+    text-align: center !important;
+    text-transform: none !important;
+    white-space: normal;
+    overflow-wrap: break-word;
+    hyphens: none;
+  }
+  html[data-app-design="cliniq"] body .mobile-heading-copy { margin-top: 4px; }
+  html[data-app-design="cliniq"] body :is(
+    .mobile-secondary-host > .mobile-module-container.mobile-safe-top,
+    .acute-mobile-shell > .mobile-module-container.mobile-safe-top,
+    .settings-carousel-heading,
+    .mtl-screen
+  ) { padding-top: var(--m-module-top) !important; }
+  html[data-app-design="cliniq"] body .mtl-header { display: block !important; }
+  html[data-app-design="cliniq"] body .settings-admin-orbit .admin-mobile-heading {
+    padding-top: var(--m-module-top);
+    padding-inline: 26px;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    gap: 6px;
+    align-items: start;
+  }
+}

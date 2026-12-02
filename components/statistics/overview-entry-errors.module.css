@@ -1,0 +1,40 @@
+/* Rám, hlavičku, řádky a mřížku určuje room-metrics-table.module.css; zde jsou jen počty, délky a sloučené buňky. */
+.table.table { table-layout: auto; }
+.table.table thead th { width: auto; padding-inline: 10px; }
+.table.table :is(tbody, tfoot) :is(th, td) { padding-inline: 10px; }
+.table.table tbody th { white-space: nowrap; overflow-wrap: normal; }
+.table.table tbody td { font-size: 13px; }
+.table.table tfoot :is(th, td) { padding-block: 7px; border-bottom: 0; font-size: 13px; font-weight: 600; text-align: left; }
+.table.table tfoot .numeric, .table.table tfoot td { text-align: right; }
+.table.table tbody:not(:last-child) tr:last-child > * { border-bottom: 1px solid var(--stats-border); }
+.table.table tfoot { background: var(--stats-surface-hover); }
+.table small { margin-inline-start: 6px; color: var(--stats-muted); font-size: 11px; font-weight: 400; }
+.table tbody th small, .cycle small { display: block; margin: 2px 0 0; }
+.counts.counts thead th { font-size: 11px; line-height: 1.3; white-space: normal; vertical-align: bottom; }
+.phaseHead { position: relative; }
+.phaseHead i { position: absolute; inset: 0 0 auto; height: 3px; }
+.bad { color: var(--color-danger, #ef8f88); font-weight: 600; }
+.strong { color: var(--color-danger, #ef8f88); font-weight: 700; }
+.phase { display: inline-flex; align-items: center; gap: 8px; }
+.phase i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.cycle { width: 100%; min-height: 24px; border-radius: 4px; color: inherit; font-size: 13px; text-align: start; white-space: nowrap; cursor: pointer; }
+.cycle[aria-pressed='true'] { color: var(--stats-text-strong); font-weight: 600; }
+.cycle:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+/* Sál a cyklus jsou sloučené přes svá zadání, zvýrazní se jen buňky zadání. */
+.table.table tbody tr[data-selected] > td { background: var(--stats-surface-active); }
+
+@media screen {
+  :global([data-stats-design='astra']) .table.table td > .bad.bad.bad.bad, :global([data-stats-design='astra']) .table.table td > .strong.strong.strong.strong { color: var(--astra-danger) !important; }
+  /* Stejné jemné políčko jako u krátké fáze v tabulce výkonů. */
+  :global([data-stats-design='astra']) .table :is(.bad, .strong) { display: inline-block; min-width: 26px; padding: 1px 6px; border-radius: 4px; background: var(--astra-danger-fill); text-align: right; }
+  :global([data-stats-design='astra']) .table.table tbody :is(th, td)[rowspan] { padding-block: 7px; vertical-align: top; border-bottom-color: var(--astra-line-strong); }
+  :global([data-stats-design='astra']) .table.table tfoot { background: var(--astra-tint); }
+  :global([data-stats-design='astra']) .table.table.table { min-width: 0; }
+  :global([data-stats-design='astra']) .table.table tfoot th { padding-inline-start: 18px; }
+  @media (max-width: 1399px) {
+    :global([data-stats-design='astra']) .table.table :is(th, td) { padding-inline: 7px; font-size: 12px; }
+    :global([data-stats-design='astra']) .counts.counts thead th { font-size: 10px; letter-spacing: -.01em; }
+  }
+}
+@media (pointer: coarse) { .cycle { min-height: 44px; } }
+@media print { .phaseHead i, .phase i { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }

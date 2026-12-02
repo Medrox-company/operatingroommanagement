@@ -1,7 +1,7 @@
 .panel {
   min-width: 0;
   border: 1px solid var(--stats-border);
-  border-radius: 12px;
+  border-radius: 6px;
   overflow: hidden;
   background: var(--stats-surface);
 }
@@ -31,16 +31,18 @@
 }
 
 .caption {
-  padding: 11px 16px;
+  padding: 9px 12px;
   text-align: left;
   color: var(--stats-muted);
   font-size: 11px;
   border-bottom: 1px solid var(--stats-border);
 }
+/* Nadpis tabulky stojí na stejném řádku před vysvětlivkou. */
+.table .caption > h3 { display: inline; margin: 0 12px 0 0; color: var(--stats-text-strong); }
 
 .table th,
 .table td {
-  padding: 14px 16px;
+  padding: 7px 12px;
   text-align: left;
   vertical-align: middle;
   border-bottom: 1px solid var(--stats-border);
@@ -51,23 +53,31 @@
 }
 
 .table thead th {
-  padding-block: 12px;
+  padding-block: 8px;
   color: var(--stats-muted);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  white-space: nowrap;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
-.table thead th:nth-child(1) { width: 21%; }
-.table thead th:nth-child(2) { width: 13%; }
+.table thead th:nth-child(1) { width: 19%; }
+.table thead th:nth-child(2) { width: 17%; }
 .table thead th:nth-child(3) { width: 14%; }
 .table thead th:nth-child(4) { width: 6%; }
 .table thead th:nth-child(5) { width: 12%; }
-.table thead th:nth-child(6) { width: 9%; }
-.table thead th:nth-child(7) { width: 15%; }
+.table thead th:nth-child(6) { width: 8%; }
+.table thead th:nth-child(7) { width: 14%; }
 .table thead th:nth-child(8) { width: 10%; }
+
+.table.summary { min-width: 0; }
+.table.summary thead th:nth-child(1) { width: 48%; }
+.table.summary thead th:nth-child(2) { width: 23%; }
+.table.summary thead th:nth-child(3) { width: 29%; }
+.summary .caption { color: var(--stats-text); font-size: 13px; font-weight: 600; }
+.table.summary tr > * { border-right: 0; }
+.table.summary tbody tr { height: 34px; }
+.table.summary tbody th, .table.summary tbody td { padding-block: 6px; font-size: 12px; }
 
 .table tbody th {
   font-size: 14px;
@@ -77,12 +87,12 @@
 }
 
 .table tbody td {
-  font-size: 20px;
-  font-weight: 300;
+  font-size: 14px;
+  font-weight: 400;
   line-height: 1.25;
 }
 
-.table tbody tr { height: 64px; }
+.table tbody tr { height: 44px; }
 
 .table tbody tr:last-child > * { border-bottom: 0; }
 
@@ -101,27 +111,36 @@
   white-space: nowrap;
 }
 
-.table .capacity { font-size: 16px; }
+.table .capacity { font-size: 14px; }
 
 .status {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  padding: 4px 12px 4px 4px;
+  border-radius: 999px;
+  background: var(--stats-surface-hover);
   font-size: 13px;
-  font-weight: 400;
+  font-weight: 500;
+  white-space: nowrap;
 }
 
-.dot {
-  width: 6px;
-  height: 6px;
-  flex-shrink: 0;
+/* Oblá ikona v barvě stavu; text vedle ní je neutrální, aby byl čitelný u každé barvy. */
+.stateIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   background: currentColor;
 }
+.stateIcon svg { color: #0b1020; }
+.stateLabel { color: var(--stats-text); }
 
 .flags {
   display: block;
-  padding-left: 14px;
+  padding-left: 36px;
   font-size: 10px;
   font-weight: 600;
   margin-top: 3px;
@@ -129,15 +148,16 @@
 
 .utilization {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
+  align-items: center;
+  gap: 6px;
 }
 
 .track {
   display: block;
   height: 3px;
-  min-width: 36px;
+  flex: 1;
+  min-width: 0;
+  max-width: 60px;
   border-radius: 3px;
   overflow: hidden;
   background: var(--stats-ghost);
@@ -150,7 +170,7 @@
 }
 
 .percent {
-  font-weight: 300;
+  font-weight: 500;
   text-align: left;
   white-space: nowrap;
 }
@@ -159,7 +179,7 @@
 
 .empty { color: var(--stats-muted); }
 
-.overtime { font-size: 18px; font-weight: 300; }
+.overtime { font-size: 14px; font-weight: 400; }
 
 .table .emptyState {
   padding: 32px 18px;
@@ -181,10 +201,14 @@
   .table thead .identity { z-index: 2; }
 
   .table th,
-  .table td { padding-inline: 14px; }
+  .table td { padding-inline: 10px; }
+  .table.summary .identity { position: static; background: transparent; }
 }
 
 @media print {
+  .status { padding: 0; background: none; }
+  .stateIcon { width: 10px; height: 10px; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .stateIcon svg { display: none; }
   .panel,
   .scroll { overflow: visible; }
 
@@ -200,4 +224,53 @@
   .table th,
   .table td { padding: 6px; }
   .table .identity { position: static; }
+}
+
+/* Design Astra Hub: tabulka je průsvitná karta s úplnou mřížkou svislých i vodorovných linek. */
+@media screen {
+  :global([data-stats-design='astra']) .panel { overflow: hidden; border: 0; border-radius: 6px; box-shadow: var(--astra-edge); background: var(--astra-card); }
+  :global([data-stats-design='astra']) .table { font-size: 13px; }
+  :global([data-stats-design='astra']) .table thead th { padding-block: 9px; font-size: 11px; font-weight: 600; background: var(--astra-tint); }
+  /* Vysvětlivka se zalomí do viditelné šířky, i když je tabulka širší a posouvá se. */
+  :global([data-stats-design='astra']) .scroll { container-type: inline-size; }
+  :global([data-stats-design='astra']) .caption { padding: 14px calc(max(0px, 100% - 100cqw) + 18px) 13px 18px; font-size: 11px; }
+  :global([data-stats-design='astra']) .table tr > th:first-child { padding-inline-start: 18px; }
+  :global([data-stats-design='astra']) .table tbody tr { height: 34px; }
+  :global([data-stats-design='astra']) .table .empty { color: var(--astra-quiet); }
+  :global([data-stats-design='astra']) .table tbody :is(th, td) { padding-block: 3px; font-size: 13px; }
+  :global([data-stats-design='astra']) .table tbody th { font-size: 12px; font-weight: 600; color: var(--stats-text-strong); }
+  :global([data-stats-design='astra']) .status { gap: 6px; padding: 2px 8px 2px 3px; border-radius: 5px; background: color-mix(in srgb, currentColor 9%, transparent); font-size: 12px; font-weight: 500; }
+  /* Při posunu do strany zakryje čísla stejný podklad, jaký je pod tabulkou (viz --astra-canvas). */
+  @media (max-width: 1279px) {
+    :global([data-stats-design='astra']) .table:not(.summary) tbody .identity { background: transparent; }
+    :global([data-stats-design='astra']) [data-scrolled] > .table:not(.summary) .identity { background: var(--astra-canvas) fixed; }
+  }
+  :global([data-stats-design='astra']) .stateIcon { width: 16px; height: 16px; }
+  :global([data-stats-design='astra']) .stateIcon svg { width: 10px; height: 10px; }
+  :global([data-stats-design='astra']) .flags { padding-left: 25px; color: var(--astra-danger) !important; }
+  :global([data-stats-design='astra']) .table:has(td:nth-child(8)) { min-width: 900px; }
+  /* Na menším monitoru se tabulka vejde celá, bez posunu do strany. */
+  @media (max-width: 1399px) {
+    :global([data-stats-design='astra']) .table:has(td:nth-child(8)) { min-width: 0; table-layout: auto; }
+    :global([data-stats-design='astra']) .table:has(td:nth-child(8)) thead th { width: auto; }
+    :global([data-stats-design='astra']) .table:has(td:nth-child(8)) :is(th, td) { padding-inline: 8px; }
+    :global([data-stats-design='astra']) .table:has(td:nth-child(8)) thead .numeric { white-space: normal; }
+    :global([data-stats-design='astra']) .table:has(td:nth-child(8)) tbody th { overflow-wrap: normal; font-size: 11px; }
+    :global([data-stats-design='astra']) .table:has(td:nth-child(8)) tr > th:first-child { padding-inline-start: 18px; }
+  }
+  :global([data-stats-design='astra']) .track { min-width: 36px; height: 4px; border-radius: 4px; max-width: 64px; }
+  @media (max-width: 1120px) {
+    :global([data-stats-design='astra']) .table:has(td:nth-child(8)) :is(th, td) { padding-inline: 5px; }
+    :global([data-stats-design='astra']) .table:has(td:nth-child(8)) :is(td, .hours, .capacity) { font-size: 12px; }
+    :global([data-stats-design='astra']) .track { min-width: 22px; }
+  }
+  /* Barvu nese pruh a ikona; číslo je tmavé, aby mělo na světlé ploše kontrast nad 4,5:1. */
+  :global([data-stats-design='astra']) .percent, :global([data-stats-design='astra']) .operations, :global([data-stats-design='astra']) .table td.numeric > span:not(.overtime, .empty) { color: var(--stats-text-strong) !important; }
+  :global([data-stats-design='astra']) .overtime { color: var(--astra-danger) !important; font-size: 13px; font-weight: 600; }
+  :global([data-stats-design='astra']) .unit { font-weight: 400; }
+}
+
+/* Styl Přehledu pro všechny záložky: tabulka jako skleněná karta se zaoblením 14 px. */
+@media screen {
+  :global(.statistics-desktop[data-stats-design='astra']) .panel { border-radius: 14px; }
 }

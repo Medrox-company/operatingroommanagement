@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -5,7 +6,7 @@ import ts from 'typescript';
 
 const source = readFileSync(new URL('../../lib/operativity-navigation.ts', import.meta.url), 'utf8');
 const api = {};
-new Function('exports', ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(api);
+new LocalizedFunction('exports', ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(api);
 
 test('host navigation has unique view IDs and accepts only known permission-aware sections', () => {
   const views = api.OPERATIVITY_NAVIGATION.flatMap(group => group.items.map(item => item.id));

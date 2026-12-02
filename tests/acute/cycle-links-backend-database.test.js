@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync, spawn } from 'node:child_process';
 import test from 'node:test';
+import { localPostgresTestDatabase } from '../helpers/local-postgres-server.js';
 
 const PG_BIN = process.env.ACUTE_TEST_PG_BIN || '/opt/homebrew/bin';
 const available = ['initdb', 'pg_ctl', 'psql'].every(name => existsSync(join(PG_BIN, name)));
@@ -24,16 +25,20 @@ test('real PostgreSQL cycle link: atomic ready-only start, idempotency, immutabl
   // Synthetic isolated cluster; no environment credentials or clinical data.
   const directory = mkdtempSync(join(tmpdir(), 'orm-acute-cycles-postgres-'));
   const cluster = join(directory, 'cluster');
-  const run = (name, args, options = {}) => spawnSync(join(PG_BIN, name), args, { encoding: 'utf8', ...options });
-  const connection = ['-h', directory, '-p', '55586', '-U', 'acute_test_owner', '-d', 'postgres', '-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1'];
-  const query = (sql, success = true) => { const result = run('psql', connection, { input: sql }); if (success) assert.equal(result.status, 0, result.stderr); return result; };
+  // Bez platného LC_ALL se PostgreSQL na macOS nespustí (postmaster became multithreaded).
+  const run = (name, args, options = {}) => spawnSync(join(PG_BIN, name), args, { encoding: 'utf8', env: { ...process.env, LC_ALL: 'C' }, ...options });
+  const localDatabase = localPostgresTestDatabase(PG_BIN, 'cycle');
+  const connection = localDatabase?.connection ?? ['-h', directory, '-p', '55586', '-U', 'acute_test_owner', '-d', 'postgres', '-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1'];
+  const query = (sql, success = true) => { const result = run('psql', connection, { input: localDatabase ? localDatabase.sql(sql) : sql }); if (success) assert.equal(result.status, 0, result.stderr); return result; };
   const scalar = sql => query(sql).stdout.trim();
   let started = false;
   try {
+    if (!localDatabase) {
     const init = run('initdb', ['-D', cluster, '-A', 'trust', '-U', 'acute_test_owner', '--no-locale']);
     assert.equal(init.status, 0, init.stderr);
     const server = run('pg_ctl', ['-D', cluster, '-l', join(directory, 'server.log'), '-o', `-k ${directory} -p 55586 -c listen_addresses=''`, '-w', 'start']);
     assert.equal(server.status, 0, server.stderr); started = true;
+    }
     query(`CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN BYPASSRLS;
       CREATE TABLE public.hospitals (id text PRIMARY KEY);
       CREATE TABLE public.app_users (id uuid PRIMARY KEY, name text, role text, is_active boolean);
@@ -152,7 +157,7 @@ test('real PostgreSQL cycle link: atomic ready-only start, idempotency, immutabl
     const concurrent = request => new Promise(resolve => {
       const child = spawn(join(PG_BIN,'psql'),connection,{stdio:['pipe','pipe','pipe']}); let stdout='',stderr='';
       child.stdout.on('data',chunk=>{stdout+=chunk;}); child.stderr.on('data',chunk=>{stderr+=chunk;});
-      child.on('exit',status=>resolve({status,stdout,stderr})); child.stdin.end(rpc(request,4));
+      child.on('exit',status=>resolve({status,stdout,stderr})); child.stdin.end(localDatabase ? localDatabase.sql(rpc(request,4)) : rpc(request,4));
     });
     const raced = await Promise.all([concurrent(second), concurrent(third)]);
     assert.equal(raced.filter(result=>result.status===0).length,1);
@@ -178,6 +183,7 @@ test('real PostgreSQL cycle link: atomic ready-only start, idempotency, immutabl
     assert.equal(JSON.parse(scalar("SET ROLE service_role; SELECT public.get_acute_cycle_links('a','1999-01-01','2001-01-01')")).length,1); // Only a's live link, not b's histories.
   } finally {
     if(started) run('pg_ctl',['-D',cluster,'-m','fast','-w','stop']);
+    localDatabase?.close();
     rmSync(directory,{recursive:true,force:true});
   }
 });

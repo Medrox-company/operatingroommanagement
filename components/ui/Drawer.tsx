@@ -1,4 +1,8 @@
 'use client';
+// i18n-presentation-enabled
+import { tr } from '../../lib/i18n/translate';
+import { useAppLanguage } from '../../contexts/LanguageContext';
+
 
 import * as React from 'react';
 import { Drawer as Vaul } from 'vaul';
@@ -28,30 +32,28 @@ export const Drawer: React.FC<DrawerProps> = ({
   children,
   title,
   className,
-}) => (
+}) => { useAppLanguage(); return (
   <Vaul.Root open={open} onOpenChange={onOpenChange}>
     <Vaul.Portal>
-      <Vaul.Overlay className="fixed inset-0 z-[90] bg-black/60 backdrop-blur-sm" />
+      <Vaul.Overlay className="app-dialog-backdrop fixed inset-0 z-[90]" />
       <Vaul.Content
         className={cn(
           'fixed bottom-0 left-0 right-0 z-[95] flex flex-col',
-          'max-h-[92vh] rounded-t-3xl outline-none',
-          'bg-[#0b1220]/98 border-t border-white/12 backdrop-blur-2xl',
-          'shadow-[0_-12px_48px_rgba(0,0,0,0.6)]',
+          'app-dialog-surface app-dialog-bottom-sheet max-h-[92dvh] outline-none',
           className,
         )}
       >
         {/* úchyt pro táhnutí */}
-        <div className="mx-auto mt-3 mb-1 h-1.5 w-12 shrink-0 rounded-full bg-white/20" />
-        {title && (
+        <div className="mx-auto mt-3 mb-1 h-1.5 w-12 shrink-0 rounded-full bg-[var(--dialog-line)]" />
+        {tr(title && (
           <Vaul.Title className="px-5 pt-2 pb-3 text-lg font-bold text-white">
-            {title}
+            {tr(title)}
           </Vaul.Title>
-        )}
+        ))}
         <div className="overflow-y-auto px-5 pb-[max(env(safe-area-inset-bottom),1.25rem)]">
-          {children}
+          {tr(children)}
         </div>
       </Vaul.Content>
     </Vaul.Portal>
   </Vaul.Root>
-);
+); };

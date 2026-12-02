@@ -1,0 +1,51 @@
+/* Správa statusů na počítači: rozvržení, tabulku i okno sdílí se Statistikami, tady jen vlastní prvky. */
+.table .center.center.center { text-align: center; }
+.table td.center:first-child, .table th.center:first-child { width: 76px; }
+.table .action.action.action { width: 118px; text-align: end; }
+.table tr[data-off] :is(th, td) { color: var(--stats-muted); }
+.order { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; color: var(--stats-text-strong); font-weight: 600; font-variant-numeric: tabular-nums; }
+.order i { flex: none; width: 5px; height: 20px; border-radius: 2px; }
+.switch.switch { justify-content: center; min-width: 48px; }
+.hint { max-width: 520px; color: var(--stats-muted); line-height: 1.45; white-space: normal; }
+.value input[aria-invalid='true'] { border-color: var(--astra-danger); }
+.value.value small { margin-top: 4px; color: var(--astra-danger); }
+.four.four.four { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+
+/* Průběh workflow: fáze pod sebou spojené linkou v pořadí výkonu. */
+.flow { display: grid; margin: 0; padding: 4px 0 0; list-style: none; }
+.flow li { position: relative; display: flex; align-items: center; gap: 10px; min-height: 30px; color: var(--stats-text-strong); line-height: 1.35; }
+.flow li i { position: relative; z-index: 1; flex: none; width: 11px; height: 11px; border-radius: 3px; }
+.flow li + li::before { content: ''; position: absolute; left: 5px; bottom: 50%; width: 1px; height: 100%; background: var(--stats-border-active); }
+.flow li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.flow li b { color: var(--stats-muted); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Okno úpravy. */
+.dialog.dialog { grid-template-rows: auto minmax(0, 1fr); width: min(680px, calc(100vw - 24px)); }
+.dialog > header { grid-template-columns: minmax(0, 1fr) auto; }
+.swatch { display: inline-block; width: 12px; height: 12px; margin-inline-end: 10px; border-radius: 3px; }
+.form { display: grid; align-content: start; min-height: 0; overflow-y: auto; }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 16px 20px 0; }
+.fields > * { display: grid; align-content: start; gap: 5px; min-width: 0; }
+.fields span { color: var(--export-muted); font-size: 12px; }
+.fields input { width: 100%; min-width: 0; min-height: 38px; padding: 0 10px; border: 1px solid var(--export-line); border-radius: 7px; background: var(--export-field); color: var(--export-text); font-size: 13px; }
+.fields input::placeholder { color: var(--export-muted); opacity: 1; }
+.fields input[aria-invalid='true'] { border-color: var(--export-danger); }
+.fields small { color: var(--export-danger); font-size: 11px; }
+.color { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 8px; }
+.fields .color input[type='color'] { padding: 4px; cursor: pointer; }
+.options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 14px 20px 18px; }
+.options label { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 8px 12px; border-radius: 8px; background: var(--export-card); box-shadow: inset 0 0 0 1px var(--export-line); cursor: pointer; }
+.options b { display: block; color: var(--export-text); font-weight: 600; }
+.options small { display: block; color: var(--export-muted); font-size: 11px; }
+.options input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.options i { position: relative; flex: none; width: 38px; height: 22px; border-radius: 10px; background: color-mix(in srgb, var(--export-muted) 45%, transparent); transition: background-color .2s; }
+.options i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 8px; background: #fff; transition: transform .22s; }
+.options input:checked + i { background: var(--export-brand); }
+.options input:checked + i::after { transform: translateX(16px); }
+.options input:focus-visible + i { outline: 2px solid var(--export-text); outline-offset: 2px; }
+.form footer p { color: var(--export-muted); font-size: 12px; }
+
+@media (max-width: 1279px) { .table .action.action.action { width: 104px; } }
+@media (pointer: coarse) { .switch.switch, .fields input { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .options i, .options i::after { transition: none; } }
+@media screen { :global([data-stats-design="astra"]) .table table tfoot th.total.total.total { padding-inline-start: 10px; } @media (max-width: 1399px) { :global([data-stats-design="astra"]) .table table tfoot th.total.total.total { padding-inline-start: 7px; } } }

@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -15,9 +16,10 @@ function load(path, imports = {}) {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
   });
   const module = { exports: {} };
-  new Function('require', 'module', 'exports', outputText)(name => {
+  new LocalizedFunction('require', 'module', 'exports', outputText)(name => {
     if (Object.hasOwn(imports, name)) return imports[name];
     if (name.endsWith('.css')) return {};
+    if (name === './LiveClock') return () => null;
     return require(name);
   }, module, module.exports);
   return module.exports;
@@ -46,8 +48,12 @@ const uiImports = {
   '../lib/acute-module-cycles': cycles,
   '../lib/acute-day-view': days,
   '../lib/acute-circular-timeline': {},
+  './mobile/MobileShell': { MobileModuleHeader: ({ title }) => React.createElement('header', null, React.createElement('h1', null, title)) },
   './ModulePageHeading': load('components/ModulePageHeading.tsx'),
+  './statistics/OverviewDayMetrics': { OverviewMeasures: ({ items }) => React.createElement('dl', null, items.map(item => React.createElement('div', { key: item.label }, React.createElement('dt', null, item.label), React.createElement('dd', null, item.value)))) },
   './statistics/AppCharts': { DayNavigator: () => null, GlassCalendar: () => null },
+  // Přepínač vzhledu Statistik v hlavičce na počítači; v testu výchozí tmavý vzhled.
+  './statistics/AstraAppearance': { AstraToneSwitch: () => null, useAstraTone: () => ({ tone: 'dark', switchTone() {} }) },
   './acute/display': load('components/acute/display.ts'),
   './acute/AcuteDialogs': {},
   './acute/AcuteCircularTimeline': {},
@@ -68,7 +74,7 @@ const requestsPanel = html => {
   return html.slice(opening.index + opening[0].length, html.indexOf('<footer'));
 };
 const metric = (html, label) => {
-  const match = html.match(new RegExp(`<span>${label}</span><strong>([^<]+)</strong>`));
+  const match = html.match(new RegExp(`<dt>${label}</dt><dd>([^<]+)</dd>`));
   assert.ok(match, `The ${label} metric exists`);
   return match[1];
 };
@@ -173,7 +179,7 @@ test('Requests panel starts with an honest no-waiting context and retains begun 
     if (links.length > 1) markers.push('<h2>Zahájené operační cykly</h2>', '<strong>Frozen procedure begun-only</strong>');
     markers.push('<h2>Provedené akutní výkony</h2>', '<strong>Frozen procedure completed-only</strong>');
     assertInOrder(panel, markers);
-    assert.doesNotMatch(panel, /class="acute-empty"|class="acute-card-grid"|Čekání od přijetí|Odhad výkonu/);
+    assert.doesNotMatch(panel, /class="acute-state acute-empty"|class="acute-card-grid"|Čekání od přijetí|Odhad výkonu/);
   }
 });
 

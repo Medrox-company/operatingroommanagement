@@ -1,4 +1,9 @@
 'use client';
+// i18n-presentation-enabled
+import { tr } from '../lib/i18n/translate';
+import { getAppLocale, getAppLanguage } from '../lib/i18n/language';
+import { useAppLanguage } from '../contexts/LanguageContext';
+
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Browser } from '@capacitor/browser';
@@ -71,6 +76,7 @@ export default function NativeGoogleAuthOverlay({
   onClose,
   onAuthenticated,
 }: NativeGoogleAuthOverlayProps) {
+  useAppLanguage();
   const [stage, setStage] = useState<Stage>('opening');
   const [error, setError] = useState<string | null>(null);
   const [qrCode, setQrCode] = useState<string | null>(null);
@@ -156,7 +162,7 @@ export default function NativeGoogleAuthOverlay({
 
     const { data, error: enrollError } = await supabase.auth.mfa.enroll({
       factorType: 'totp',
-      friendlyName: `Operatingroom iOS ${new Date().toLocaleDateString('cs-CZ')}`,
+      friendlyName: `Operatingroom iOS ${new Date().toLocaleDateString(getAppLocale())}`,
     });
 
     if (enrollError || !data) {
@@ -356,7 +362,7 @@ export default function NativeGoogleAuthOverlay({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Přihlášení superadministrátora"
+      aria-label={tr("Přihlášení superadministrátora")}
       className="fixed inset-0 z-[200] flex min-h-[100dvh] items-center justify-center overflow-y-auto bg-[#06101D] px-5 pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(24px,env(safe-area-inset-top))] text-white"
     >
       <div
@@ -367,71 +373,70 @@ export default function NativeGoogleAuthOverlay({
       <div aria-hidden className="login-aurora-flow pointer-events-none absolute" />
       <div aria-hidden className="login-aurora-vignette pointer-events-none absolute inset-0" />
 
-      <main className="login-glass relative z-10 w-full max-w-[430px] rounded-[26px] p-7">
+      <main className="app-dialog-surface relative z-10 w-full max-w-[430px] p-7">
         <button
           type="button"
           onClick={() => void closeFlow()}
-          className="absolute right-4 top-4 grid h-9 w-9 place-items-center rounded-full text-white/45 transition-colors hover:bg-white/5 hover:text-white"
-          aria-label="Zavřít přihlášení"
+          className="app-dialog-close absolute right-4 top-4 grid h-9 w-9 place-items-center transition-colors"
+          aria-label={tr("Zavřít přihlášení")}
         >
           <X className="h-4 w-4" />
         </button>
 
-        {(stage === 'opening' || stage === 'waiting' || stage === 'exchanging' || stage === 'finishing') && (
+        {tr((stage === 'opening' || stage === 'waiting' || stage === 'exchanging' || stage === 'finishing') && (
           <div className="flex flex-col items-center px-2 py-8 text-center">
             <Loader2 className="h-7 w-7 animate-spin text-[#64C2D2]" />
             <h1 className="mt-5 text-[20px] font-extrabold tracking-[-0.03em]">
-              {stage === 'opening' && 'Otevíráme Google'}
-              {stage === 'waiting' && 'Dokončete přihlášení'}
-              {stage === 'exchanging' && 'Ověřujeme Google účet'}
-              {stage === 'finishing' && 'Dokončujeme přihlášení'}
+              {tr(stage === 'opening' && 'Otevíráme Google')}
+              {tr(stage === 'waiting' && 'Dokončete přihlášení')}
+              {tr(stage === 'exchanging' && 'Ověřujeme Google účet')}
+              {tr(stage === 'finishing' && 'Dokončujeme přihlášení')}
             </h1>
             <p className="mt-2 max-w-[290px] text-[12px] leading-relaxed text-white/45">
-              {stage === 'waiting'
+              {tr(stage === 'waiting'
                 ? 'Pokračujte v bezpečném systémovém prohlížeči. Po ověření se automaticky vrátíte do aplikace.'
-                : 'Chvíli prosím počkejte…'}
+                : 'Chvíli prosím počkejte…')}
             </p>
           </div>
-        )}
+        ))}
 
-        {stage === 'enroll' && (
+        {tr(stage === 'enroll' && (
           <>
             <AuthHeading
               icon={ShieldCheck}
-              title="Nastavení dvoufázového ověření"
-              description="Superadministrátorský přístup vyžaduje druhý krok ověření. Nastavuje se pouze jednou."
+              title={tr("Nastavení dvoufázového ověření")}
+              description={tr("Superadministrátorský přístup vyžaduje druhý krok ověření. Nastavuje se pouze jednou.")}
             />
 
             <ol className="mb-5 space-y-2.5 text-[12px] text-white/55">
               <li className="flex gap-2.5">
                 <Smartphone className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#64C2D2]" />
-                <span>Otevřete Google Authenticator, 1Password nebo podobnou aplikaci.</span>
+                <span>{tr("Otevřete Google Authenticator, 1Password nebo podobnou aplikaci.")}</span>
               </li>
               <li className="flex gap-2.5">
                 <KeyRound className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#64C2D2]" />
-                <span>Naskenujte QR kód a opište zobrazené šestimístné číslo.</span>
+                <span>{tr("Naskenujte QR kód a opište zobrazené šestimístné číslo.")}</span>
               </li>
             </ol>
 
-            {qrCode && (
+            {tr(qrCode && (
               <div className="mx-auto mb-4 w-[188px] rounded-2xl bg-white p-3">
                 {/* Supabase returns the QR code as a self-contained data URI. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={qrCode} alt="QR kód pro dvoufázové ověření" className="h-full w-full" />
+                <img src={qrCode} alt={tr("QR kód pro dvoufázové ověření")} className="h-full w-full" />
               </div>
-            )}
+            ))}
 
-            {secret && (
+            {tr(secret && (
               <details className="mb-5">
                 <summary className="cursor-pointer text-center text-[11px] font-semibold text-white/35">
-                  QR kód nejde naskenovat?
-                </summary>
-                <p className="mt-2 text-center text-[11px] text-white/40">Zadejte tento klíč ručně:</p>
+                  {tr("QR kód nejde naskenovat?")}</summary>
+                <p className="mt-2 text-center text-[11px] text-white/40">{tr("Zadejte tento klíč ručně:")}</p>
                 <p className="login-glass-field mt-1.5 break-all rounded-xl px-3 py-2.5 text-center font-mono text-[12px] tracking-wider text-white/75">
-                  {secret}
+                  {tr(secret)}
                 </p>
               </details>
-            )}
+            ))}
 
             <CodeForm
               code={code}
@@ -439,17 +444,17 @@ export default function NativeGoogleAuthOverlay({
               busy={busy}
               error={error}
               onSubmit={submitCode}
-              label="Dokončit nastavení"
+              label={tr("Dokončit nastavení")}
             />
           </>
-        )}
+        ))}
 
-        {stage === 'challenge' && (
+        {tr(stage === 'challenge' && (
           <>
             <AuthHeading
               icon={KeyRound}
-              title="Ověřovací kód"
-              description="Opište šestimístné číslo z autentizační aplikace."
+              title={tr("Ověřovací kód")}
+              description={tr("Opište šestimístné číslo z autentizační aplikace.")}
             />
             <CodeForm
               code={code}
@@ -457,34 +462,32 @@ export default function NativeGoogleAuthOverlay({
               busy={busy}
               error={error}
               onSubmit={submitCode}
-              label="Přihlásit se"
+              label={tr("Přihlásit se")}
             />
           </>
-        )}
+        ))}
 
-        {stage === 'error' && (
+        {tr(stage === 'error' && (
           <div className="px-1 py-3 text-center">
             <span className="mx-auto grid h-11 w-11 place-items-center rounded-2xl bg-red-400/12 text-red-300">
               <AlertCircle className="h-5 w-5" />
             </span>
-            <h1 className="mt-4 text-[20px] font-extrabold tracking-[-0.03em]">Přihlášení se nezdařilo</h1>
-            <p className="mt-2.5 text-[12px] leading-relaxed text-white/45">{error}</p>
+            <h1 className="mt-4 text-[20px] font-extrabold tracking-[-0.03em]">{tr("Přihlášení se nezdařilo")}</h1>
+            <p className="mt-2.5 text-[12px] leading-relaxed text-white/45">{tr(error)}</p>
             <button
               type="button"
               onClick={() => void retry()}
               className="mt-6 h-[48px] w-full rounded-xl bg-[#E7F2F6] text-[12px] font-extrabold text-[#09243D] transition-colors active:scale-[0.99]"
             >
-              Zkusit znovu
-            </button>
+              {tr("Zkusit znovu")}</button>
             <button
               type="button"
               onClick={() => void closeFlow()}
               className="mt-3 h-10 w-full text-[11px] font-bold text-white/40"
             >
-              Zpět na přihlášení
-            </button>
+              {tr("Zpět na přihlášení")}</button>
           </div>
-        )}
+        ))}
       </main>
     </div>
   );
@@ -497,13 +500,14 @@ interface AuthHeadingProps {
 }
 
 function AuthHeading({ icon: Icon, title, description }: AuthHeadingProps) {
+  useAppLanguage();
   return (
     <div className="mb-6 text-center">
       <span className="mx-auto grid h-11 w-11 place-items-center rounded-2xl bg-[#64C2D2]/12 text-[#64C2D2]">
         <Icon className="h-5 w-5" />
       </span>
-      <h1 className="mt-4 text-[21px] font-extrabold tracking-[-0.03em]">{title}</h1>
-      <p className="mt-2 text-[12px] leading-relaxed text-white/40">{description}</p>
+      <h1 className="mt-4 text-[21px] font-extrabold tracking-[-0.03em]">{tr(title)}</h1>
+      <p className="mt-2 text-[12px] leading-relaxed text-white/40">{tr(description)}</p>
     </div>
   );
 }
@@ -518,6 +522,7 @@ interface CodeFormProps {
 }
 
 function CodeForm({ code, setCode, busy, error, onSubmit, label }: CodeFormProps) {
+  useAppLanguage();
   return (
     <form onSubmit={onSubmit}>
       <input
@@ -528,23 +533,23 @@ function CodeForm({ code, setCode, busy, error, onSubmit, label }: CodeFormProps
         maxLength={CODE_LENGTH}
         value={code}
         onChange={event => setCode(event.target.value.replace(/\D/g, '').slice(0, CODE_LENGTH))}
-        placeholder="000000"
+        placeholder={tr("000000")}
         className="login-glass-field h-[56px] w-full rounded-xl text-center font-mono text-[24px] font-bold tracking-[0.4em] text-white outline-none placeholder:text-white/15 focus:border-[#64B9CD]/45"
       />
 
-      {error && (
+      {tr(error && (
         <p className="mt-3 flex items-start gap-2 text-[11.5px] font-semibold leading-snug text-red-300">
           <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          {error}
+          {tr(error)}
         </p>
-      )}
+      ))}
 
       <button
         type="submit"
         disabled={busy || code.length !== CODE_LENGTH}
         className="mt-4 flex h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-[#E7F2F6] text-[12px] font-extrabold text-[#09243D] transition-colors disabled:opacity-40"
       >
-        {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Ověřujeme…</> : label}
+        {tr(busy ? <><Loader2 className="h-4 w-4 animate-spin" />{tr(" Ověřujeme…")}</> : label)}
       </button>
     </form>
   );

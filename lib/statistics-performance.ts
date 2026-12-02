@@ -1,3 +1,4 @@
+import { getAppLocale } from './i18n/language';
 import type { OperatingRoom } from '../types';
 import type { StatusHistoryRow } from './db';
 
@@ -55,6 +56,21 @@ export interface MonthlyPerformanceReport {
   excludedSynthetic: number;
 }
 
+const STEPS = [.25, .5, 1, 2, 5, 10, 15, 20, 30, 60, 90, 120, 180, 240, 300, 360, 480, 600];
+type TrendValues = { average: number | null; median: number | null; p90: number | null };
+
+/** Měřítko podle průměrů. Ojedinělý 90. percentil je nesmí zploštit, proto smí přesáhnout horní okraj a pak nese číslo. */
+export function performanceTrendScale(months: readonly { values: TrendValues }[]): { top: number; ticks: number[] } | null {
+  const peak = (value: (values: TrendValues) => number | null) => Math.max(0, ...months.map(month => value(month.values) ?? 0));
+  const average = Math.max(peak(values => values.average), peak(values => values.median));
+  const p90 = peak(values => values.p90);
+  if (!(average > 0)) return null;
+  const limit = p90 <= average * 2 ? Math.max(average, p90) : average * 1.5;
+  const step = STEPS.find(item => limit / item <= 4) ?? Math.ceil(limit / 240) * 60;
+  const count = Math.ceil(limit * 1.03 / step);
+  return { top: step * count, ticks: Array.from({ length: count + 1 }, (_, index) => index * step) };
+}
+
 type MonthParts = { year: number; month: number; day: number; hour: number; minute: number; second: number };
 type Samples = { durations: number[]; observed: number; missingDuration: number; nonPositive: number; underOneMinute: number };
 type MonthSamples = Record<PerformanceMetricKind, Samples>;
@@ -67,7 +83,7 @@ const partsFormatter = new Intl.DateTimeFormat('en-GB', {
   timeZone: PERFORMANCE_TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit',
   hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
 });
-const labelFormatter = new Intl.DateTimeFormat('cs-CZ', { timeZone: PERFORMANCE_TIMEZONE, month: 'long', year: 'numeric' });
+const labelFormatter = { format: (date: Date) => new Intl.DateTimeFormat(getAppLocale(), { timeZone: PERFORMANCE_TIMEZONE, month: 'long', year: 'numeric' }).format(date) };
 function pragueParts(instant: number): MonthParts {
   return Object.fromEntries(partsFormatter.formatToParts(new Date(instant))
     .filter(part => part.type !== 'literal').map(part => [part.type, Number(part.value)])) as MonthParts;
@@ -179,8 +195,14 @@ function phaseKind(value: string | null | undefined): PhaseKind | null {
   if (/^priprava salu(\b|$)/.test(name)) return 'preparation';
   return null;
 }
-function previousPhaseName(event: StatusHistoryRow): string | null {
+function previousPhaseName(event: Pick<StatusHistoryRow, 'step_name' | 'metadata'>): string | null {
   return typeof event.metadata?.previous_step === 'string' ? event.metadata.previous_step : event.step_name;
+}
+/** Ukončená fáze chirurgického výkonu; „Operace“ a „Zákrok“ jsou její starší názvy. */
+export function isSurgeryPhaseEvent(event: Pick<StatusHistoryRow, 'event_type' | 'step_name' | 'metadata'>): boolean {
+  if (event.event_type !== 'step_change') return false;
+  const name = previousPhaseName(event);
+  return phaseKind(name) === 'surgery' || /^(operace|zakrok)$/.test(normalize(name));
 }
 function metricForPhase(kind: PhaseKind | null): PerformanceMetricKind | null {
   if (kind === 'arrival' || kind === 'anesthesiaStart') return 'aroStart';

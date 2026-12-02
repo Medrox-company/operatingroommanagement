@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -12,7 +13,7 @@ const compile = path => ts.transpileModule(read(path), { compilerOptions: {
   module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React, esModuleInterop: true,
 } }).outputText;
 const model = { exports: {} };
-new Function('exports', 'module', compile('lib/mobile-phase-breakdown.ts'))(model.exports, model);
+new LocalizedFunction('exports', 'module', compile('lib/mobile-phase-breakdown.ts'))(model.exports, model);
 const { mobilePhaseBreakdown: breakdown, phaseDurationLabel: duration } = model.exports;
 const at = minute => Date.UTC(2026, 9, 18, 8, minute);
 const entry = (minute, stepIndex, extra = {}) => ({ startedAt: new Date(at(minute)).toISOString(), stepIndex, ...extra });
@@ -64,7 +65,7 @@ function render(room, cycleEndedAt) {
     './mobile-timeline-room-detail.css': {},
   };
   const module = { exports: {} };
-  new Function('require', 'exports', 'module', 'document', compile('components/mobile/MobileTimelineRoomDetail.tsx'))(
+  new LocalizedFunction('require', 'exports', 'module', 'document', compile('components/mobile/MobileTimelineRoomDetail.tsx'))(
     name => { assert.ok(name in imports, name); return imports[name]; }, module.exports, module, { body: {} });
   return module.exports.default({ room, statuses, cycleEndedAt, onClose: () => {} });
 }
@@ -92,10 +93,11 @@ test('completed cycle default on a ready room stays fixed; ready room without a 
   assert.doesNotMatch(empty, /60 min/);
 });
 
-test('only new phone design replaces the popup, preserving underlying timeline and global dock', () => {
+test('phone viewport replaces the popup, preserving underlying timeline and global dock', () => {
   const source = read('components/TimelineModule.tsx');
   assert.match(source, /useMediaQuery\('\(max-width: 767px\)'\)/);
-  assert.match(source, /mobilePhaseDetail = phoneViewport && design === 'cliniq'/);
+  assert.match(source, /mobilePhaseDetail = phoneViewport;/);
+  assert.doesNotMatch(source, /useAppDesign/);
   assert.match(source, /detailRoom && \(mobilePhaseDetail \? <MobileTimelineRoomDetail/);
   assert.match(source, /inert=\{mobilePhaseDetail && Boolean\(detailRoom\)\}/);
   assert.match(source, /<RoomDetailPopup/);

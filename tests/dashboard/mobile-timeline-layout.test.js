@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -24,7 +25,7 @@ function compile(sourceText, filename, dependencies = {}) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React, esModuleInterop: true },
   });
   const mod = { exports: {} };
-  new Function('require', 'exports', 'module', outputText)(name => {
+  new LocalizedFunction('require', 'exports', 'module', outputText)(name => {
     assert.ok(Object.hasOwn(dependencies, name), `Unexpected dependency: ${name}`);
     return dependencies[name];
   }, mod.exports, mod);
@@ -32,6 +33,10 @@ function compile(sourceText, filename, dependencies = {}) {
 }
 const display = compile(read('lib/mobile-room-display.ts'), 'mobile-room-display.ts');
 const timeline = compile(read('lib/mobile-timeline.ts'), 'mobile-timeline.ts', { './mobile-room-display': display });
+const visibleRange = compile(read('lib/timeline-visible-range.ts'), 'timeline-visible-range.ts');
+const shiftEndMarker = compile(read('components/timeline/TimelineShiftEndMarker.tsx'), 'TimelineShiftEndMarker.tsx', {
+  react: React, '../../lib/timeline-visible-range': visibleRange,
+});
 const operationalWarnings = compile(read('lib/timeline-operational-warnings.ts'), 'timeline-operational-warnings.ts');
 const unusedMinutes = compile(read('lib/timeline-unused-minutes.ts'), 'timeline-unused-minutes.ts', {
   '../types': { DEFAULT_DAILY_BREAK_MINUTES: 30 },
@@ -74,6 +79,8 @@ function render(rooms, stateOverride = {}, warningsByRoom) {
     'lucide-react': { ChevronLeft: 'ChevronLeft', ChevronRight: 'ChevronRight', LocateFixed: 'LocateFixed' },
     '../../lib/mobile-room-display': display,
     '../../lib/mobile-timeline': timeline,
+    '../../lib/timeline-visible-range': visibleRange,
+    '../timeline/TimelineShiftEndMarker': shiftEndMarker,
     '../../lib/timeline-operational-warnings': operationalWarnings,
     '../../lib/timeline-unused-minutes': unusedMinutes,
     '../../lib/acute-cycle-links': compile(read('lib/acute-cycle-links.ts'), 'acute-cycle-links.ts'),
@@ -109,6 +116,20 @@ function findAll(node, predicate) {
 }
 const byClass = (tree, cls) => findAll(tree, node => node.props.className?.split(/\s+/).includes(cls));
 const byLabel = (tree, label) => findAll(tree, node => node.props['aria-label'] === label)[0];
+
+test('mobile shows the shift end on the day axis and omits it when outside the visible window', () => {
+  const scheduled = room(1);
+  const dayView = render([scheduled], { 0: 'day' }).tree;
+  const frame = byClass(dayView, 'mtl-track-frame')[0];
+  assert.equal(frame.props['data-shift-end'], true);
+  const markers = findAll(frame, node => node.type === shiftEndMarker.TimelineShiftEndMarker);
+  assert.equal(markers.length, 1);
+  assert.equal(new Date(markers[0].props.endMs).getHours(), 15);
+  const morning = new Date(now).setHours(10, 0, 0, 0);
+  const morningView = render([scheduled], { 0: '4', 2: morning }).tree;
+  assert.equal(byClass(morningView, 'mtl-track-frame')[0].props['data-shift-end'], undefined);
+});
+
 function text(node) {
   if (typeof node === 'string' || typeof node === 'number') return String(node);
   return React.Children.toArray(node?.props?.children).map(text).join('');
@@ -134,7 +155,7 @@ test('mobile timeline stays viewport-bounded with one room-list scroll fallback'
   assert.equal(base('.mtl-rows')['grid-auto-rows'], 'minmax(32px, 1fr)');
   assert.equal(base('.mtl-row')['min-height'], '32px');
   assert.doesNotMatch(source, /overflow-[xy]-auto|MobileScreen|timeline-mobile-axis-scroll/);
-  assert.match(read('App.tsx'), /currentView === 'dashboard' \|\| acuteRoomEnabled \? 'pb-0' : 'pb-20'/);
+  assert.match(read('App.tsx'), /<main key=\{currentView\} className=\{`flex-1 overflow-hidden relative isolate pb-0/);
   assert.match(read('components/TimelineModule.tsx'), /w-full h-full text-white overflow-hidden flex flex-col/);
 });
 

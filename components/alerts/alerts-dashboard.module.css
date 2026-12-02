@@ -1,0 +1,344 @@
+/* Upozornění na počítači ve vzhledu „Workspace“: velké tenké nadpisy s podtrženým počtem,
+   obrysové pilulky, karty se zářezem v rohu, velká čísla a černé kulaté tlačítko akce.
+   Hlavička modulu a tabulka se sdílí se Statistikami. */
+.host {
+  /* Sklo podle předlohy: průsvitné plochy s rozostřením a světlou hranou; ve světlém vzhledu modrý akcent jako na dashboardu. */
+  --crm-card: rgb(255 255 255 / 50%);
+  --crm-card-solid: #fff;
+  --crm-soft: rgb(255 255 255 / 46%);
+  --crm-glass-blur: blur(18px) saturate(150%);
+  --crm-glass-edge: inset 0 0 0 1px rgb(255 255 255 / 70%), inset 0 1px 0 rgb(255 255 255 / 95%);
+  --crm-line: rgb(20 36 66 / 13%);
+  --crm-ink: #0f1a2b;
+  --crm-text: #2c3a52;
+  --crm-muted: #4a5870;
+  /* Modrý akcent; bílé písmo na něm má kontrast nad 4,5:1. */
+  --crm-blue: #3f51b5;
+  --crm-blue-soft: rgb(63 81 181 / 12%);
+  --crm-blue-ink: #303f9f;
+  --crm-selected: #3f51b5;
+  --crm-ok: var(--crm-blue);
+  --crm-black: #0f1a2b;
+  --crm-on-black: #fff;
+  --crm-track: rgb(20 36 66 / 18%);
+  --crm-dot: rgb(20 36 66 / 16%);
+  --crm-dot-on: #0f1a2b;
+  --crm-shadow: var(--crm-glass-edge), 0 1px 2px rgb(15 26 43 / 6%), 0 14px 30px -18px rgb(15 26 43 / 30%);
+  --crm-focus: #303f9f;
+  --alerts-field: rgb(255 255 255 / 48%);
+  --alerts-field-hover: rgb(255 255 255 / 66%);
+  --alerts-box: rgb(255 255 255 / 62%);
+  --alerts-box-hover: #fff;
+  --alerts-link: #303f9f;
+  --alerts-bar: rgb(255 255 255 / 66%);
+  --alerts-bar-edge: 0 0 0 1px rgb(20 36 66 / 12%), 0 20px 40px -18px rgb(15 26 43 / 45%);
+}
+
+/* Bez průsvitného panelu pod nadpisem a horním menu (ve Statistikách zůstává). */
+.host :global(.statistics-desktop[data-stats-design='astra'])::before { content: none; }
+
+/* Všechny plochy jsou sklo: rozostří, co je pod nimi. */
+.room, .card, .search, .pills button, .empty, .status, .bar, .secondary { -webkit-backdrop-filter: var(--crm-glass-blur); backdrop-filter: var(--crm-glass-blur); }
+.search, .pills button:not([aria-pressed='true']), .secondary { box-shadow: var(--crm-glass-edge); border-color: transparent; }
+
+/* ── Rozvržení: velká čísla, řada sálů a pod ní detail vybraného sálu ── */
+.board { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr); gap: 30px; min-width: 0; margin-top: 2px; }
+.board > *, .lane { min-width: 0; }
+
+/* Velká čísla jako „Sales This Month“: tenké číslo, tečková mřížka podílu a štítek s procenty. */
+.kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 40px; }
+.kpi { position: relative; display: grid; align-content: start; gap: 10px; min-width: 0; padding: 2px 0 16px; border-bottom: 1px solid var(--crm-line); }
+.kpi h3 { margin: 0; color: var(--crm-ink); font-size: 13px; font-weight: 400; letter-spacing: .01em; }
+.kpi p { display: flex; align-items: baseline; gap: 8px; margin: 0; }
+.kpi b { color: var(--crm-ink); font-size: 54px; font-weight: 200; line-height: 1; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.kpi p small { color: var(--crm-muted); font-size: 14px; font-weight: 300; }
+.kpi > small { color: var(--crm-muted); font-size: 10px; }
+.delta { position: absolute; top: 0; right: 0; padding: 4px 11px; border-radius: 999px; background: var(--crm-soft); box-shadow: var(--crm-glass-edge); color: var(--crm-ink); font-size: 11px; font-style: normal; font-variant-numeric: tabular-nums; -webkit-backdrop-filter: var(--crm-glass-blur); backdrop-filter: var(--crm-glass-blur); }
+.dotgrid { display: grid; grid-template-columns: repeat(16, 5px); gap: 5px; min-height: 5px; }
+.dotgrid i { width: 5px; height: 5px; border-radius: 50%; background: var(--crm-dot); }
+.dotgrid i[data-on] { background: var(--crm-dot-on); }
+
+/* Nadpis sekce s podtrženým počtem a řadou kulatých filtrů. */
+.laneHead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 10px; }
+.laneHead h2 { margin: 0 14px 0 0; color: var(--crm-ink); font-size: 22px; font-weight: 300; letter-spacing: -.015em; }
+.laneHead u, .cardHead u { display: inline-flex; align-items: baseline; gap: 4px; margin-right: 14px; color: var(--crm-ink); font-size: 17px; font-weight: 400; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; font-variant-numeric: tabular-nums; }
+.laneHead u small, .cardHead u small { color: var(--crm-muted); font-size: 11px; }
+.search { position: relative; display: flex; align-items: center; width: 220px; min-height: 40px; border: 1px solid var(--crm-line); border-radius: 999px; background: var(--crm-card); }
+.search svg { position: absolute; left: 13px; color: var(--crm-muted); pointer-events: none; }
+.search input { width: 100%; min-height: 38px; padding: 0 12px 0 34px; border: 0; border-radius: 999px; background: transparent; color: var(--crm-ink); font-size: 12px; }
+.search input::placeholder { color: var(--crm-muted); opacity: 1; }
+.search:focus-within { box-shadow: 0 0 0 2px var(--crm-blue-soft); border-color: var(--crm-blue); }
+.pills { display: flex; gap: 6px; }
+.pills button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 16px; border: 1px solid var(--crm-line); border-radius: 999px; background: transparent; color: var(--crm-ink); font-size: 12px; cursor: pointer; transition: background-color .2s, color .2s, border-color .2s; }
+.pills button span { min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--crm-soft); color: var(--crm-text); font-size: 10px; font-weight: 600; line-height: 18px; font-variant-numeric: tabular-nums; }
+.pills button:hover { border-color: rgb(20 36 66 / 28%); }
+.pills button[aria-pressed='true'] { border-color: transparent; background: var(--crm-black); color: var(--crm-on-black); box-shadow: 0 6px 16px -10px rgb(15 26 43 / 45%); }
+.pills button[aria-pressed='true'] span { background: transparent; color: inherit; }
+
+/* Sály v mřížce: všechny najednou, stejně velké dlaždice, žádné posouvání do strany. */
+.rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.room { position: relative; display: grid; grid-template-rows: auto 1fr auto; gap: 8px; width: 100%; height: 100%; min-height: 120px; padding: 12px 14px 12px; border: 0; border-radius: 14px; background: var(--crm-card); color: var(--crm-ink); font: inherit; text-align: start; cursor: pointer; transition: background-color .25s; animation: crm-in .4s cubic-bezier(.2, .8, .2, 1) backwards; }
+.room:focus-visible { outline: 2px solid var(--crm-focus); outline-offset: 2px; }
+.avatar { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--crm-card-solid); color: var(--crm-blue-ink); font-size: 10.5px; font-weight: 600; letter-spacing: .02em; box-shadow: 0 4px 10px -6px rgb(15 26 43 / 35%); }
+.roomName { display: grid; align-content: end; min-width: 0; }
+.roomName b { color: inherit; font-size: 15px; font-weight: 400; line-height: 1.2; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.roomName small { margin-top: 2px; color: var(--crm-muted); font-size: 10px; line-height: 1.3; overflow-wrap: anywhere; }
+.roomFoot { display: flex; align-items: center; gap: 8px; }
+.roomFoot > small { flex: 1; color: var(--crm-muted); font-size: 9.5px; }
+/* Sloupky kategorií jako malý sloupcový graf v předloze. */
+.dots { display: flex; align-items: end; gap: 3px; height: 18px; margin-inline-start: auto; }
+.dots i { width: 3px; height: 9px; border-radius: 2px; background: var(--crm-track); }
+.dots i[data-on] { height: 18px; background: var(--crm-blue); }
+.roomCount { color: var(--crm-ink); font-size: 34px; font-weight: 200; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.roomCount:not([data-on]) { color: var(--crm-muted); }
+.roomFoot > small { flex: 0 1 auto; line-height: 1.3; }
+.roomName b { font-size: 13px; }
+/* Název nesmí zajet pod kulaté tlačítko ve výkroji. */
+/* Název i popis sálu se zalomí celé; jen první řádek ustoupí kulatému tlačítku ve výkroji. */
+.room .roomName { display: block; }
+.room .roomName :is(b, small) { display: block; }
+.room .roomName::before { content: ''; float: right; width: calc(var(--n) - 12px); height: calc(var(--n) - 18px); }
+.room[data-off] { opacity: .62; }
+.room[aria-pressed='true'] { --surface: var(--crm-selected); color: #fff; }
+.room[aria-pressed='true'] :is(.roomName small, .roomFoot > small, .roomCount) { color: rgb(255 255 255 / 88%); }
+.room[aria-pressed='true'] .dots i { background: rgb(255 255 255 / 35%); }
+.room[aria-pressed='true'] .dots i[data-on] { background: #fff; }
+.room[aria-pressed='true'] .corner { border-color: rgb(255 255 255 / 55%); }
+.empty { margin: 0; padding: 18px; border-radius: 14px; background: var(--crm-card); color: var(--crm-muted); font-size: 12px; }
+
+/* ── Výkroj v pravém horním rohu: karta kolem kulatého tlačítka plynule ustoupí (jako v předloze). ── */
+.notched { --n: 46px; --nr: 10px; position: relative; isolation: isolate; background: transparent !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+/* Plochu karty nese pseudoprvek s maskou; obsah i tlačítko ve výkroji zůstanou celé. */
+.notched::before {
+  content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; pointer-events: none;
+  background: var(--surface, var(--crm-card)); box-shadow: var(--crm-glass-edge);
+  -webkit-backdrop-filter: var(--crm-glass-blur); backdrop-filter: var(--crm-glass-blur);
+  transition: background-color .25s;
+  -webkit-mask: linear-gradient(#000 0 0) left top / calc(100% - var(--n) - var(--nr)) 100% no-repeat,
+    linear-gradient(#000 0 0) right var(--n) bottom 0 / var(--nr) calc(100% - var(--nr)) no-repeat,
+    radial-gradient(circle at 0 100%, #000 calc(var(--nr) - .5px), transparent var(--nr)) right var(--n) top 0 / var(--nr) var(--nr) no-repeat,
+    linear-gradient(#000 0 0) left 0 bottom 0 / calc(100% - var(--nr)) calc(100% - var(--n)) no-repeat,
+    linear-gradient(#000 0 0) right 0 bottom 0 / var(--nr) calc(100% - var(--n) - var(--nr)) no-repeat,
+    radial-gradient(circle at 0 100%, #000 calc(var(--nr) - .5px), transparent var(--nr)) right 0 top var(--n) / var(--nr) var(--nr) no-repeat,
+    radial-gradient(circle at 100% 0, transparent calc(var(--nr) - .5px), #000 var(--nr)) right calc(var(--n) - var(--nr)) top calc(var(--n) - var(--nr)) / var(--nr) var(--nr) no-repeat;
+  mask: linear-gradient(#000 0 0) left top / calc(100% - var(--n) - var(--nr)) 100% no-repeat,
+    linear-gradient(#000 0 0) right var(--n) bottom 0 / var(--nr) calc(100% - var(--nr)) no-repeat,
+    radial-gradient(circle at 0 100%, #000 calc(var(--nr) - .5px), transparent var(--nr)) right var(--n) top 0 / var(--nr) var(--nr) no-repeat,
+    linear-gradient(#000 0 0) left 0 bottom 0 / calc(100% - var(--nr)) calc(100% - var(--n)) no-repeat,
+    linear-gradient(#000 0 0) right 0 bottom 0 / var(--nr) calc(100% - var(--n) - var(--nr)) no-repeat,
+    radial-gradient(circle at 0 100%, #000 calc(var(--nr) - .5px), transparent var(--nr)) right 0 top var(--n) / var(--nr) var(--nr) no-repeat,
+    radial-gradient(circle at 100% 0, transparent calc(var(--nr) - .5px), #000 var(--nr)) right calc(var(--n) - var(--nr)) top calc(var(--n) - var(--nr)) / var(--nr) var(--nr) no-repeat;
+}
+/* Tlačítko ve výkroji leží mimo masku, proto je sourozenec obsahu uvnitř obalu. */
+.corner { position: absolute; top: 0; right: 0; width: calc(var(--n) - 6px); height: calc(var(--n) - 6px); }
+.room .corner { display: grid; place-items: center; border: 1px solid var(--crm-line); border-radius: 50%; color: inherit; }
+
+
+/* Kulaté obrysové tlačítko z předlohy; mimo tlačítko jen jako značka. */
+.round { display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--crm-line); border-radius: 50%; background: transparent; color: var(--crm-ink); cursor: inherit; transition: background-color .2s, border-color .2s, color .2s; }
+button.round { cursor: pointer; }
+button.round:not(:disabled):hover { border-color: var(--crm-ink); background: var(--crm-soft); }
+button.round:disabled { opacity: .4; cursor: default; }
+button.round:focus-visible { outline: 2px solid var(--crm-focus); outline-offset: 2px; }
+
+.detail { display: grid; gap: 14px; min-width: 0; outline: 0; }
+/* Mezi nastavením vybraného sálu a tabulkou všech sálů je oddíl s linkou. */
+.detail > .matrix { margin-top: 16px; padding-top: 26px; border-top: 1px solid var(--crm-line); }
+
+/* ── Nadpis sekce: velké tenké písmo, podtržený počet, akce vpravo (jako „New Leads 7 Leads“). ── */
+.sectionHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; min-width: 0; }
+.sectionHead h2 { margin: 0; overflow: hidden; color: var(--crm-ink); font-size: 26px; font-weight: 300; letter-spacing: -.02em; text-overflow: ellipsis; white-space: nowrap; }
+.sectionHead u { display: inline-flex; align-items: baseline; gap: 4px; color: var(--crm-ink); font-size: 17px; font-weight: 400; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; font-variant-numeric: tabular-nums; }
+.sectionHead u small { color: var(--crm-muted); font-size: 11px; }
+.sub { color: var(--crm-muted); font-size: 11px; }
+.save { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; align-self: center; }
+.save > p { display: flex; align-items: center; gap: 7px; margin: 0; color: var(--crm-muted); font-size: 11px; }
+.save > p svg { color: var(--crm-ok); }
+.save > p[data-dirty] { color: var(--crm-ink); font-weight: 600; }
+.save > p i { width: 8px; height: 8px; border-radius: 50%; background: var(--crm-blue); }
+
+/* ── Kategorie: řada obrysových pilulek, vybraná je plná. ── */
+.filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.filters button { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 16px; border: 1px solid var(--crm-line); border-radius: 999px; background: transparent; color: var(--crm-ink); font: inherit; font-size: 12px; cursor: pointer; transition: background-color .2s, border-color .2s; }
+.filters button:hover { border-color: rgb(20 36 66 / 28%); }
+.filters button span { min-width: 30px; padding: 0 6px; border-radius: 999px; background: var(--crm-soft); color: var(--crm-muted); font-size: 10px; font-weight: 600; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+.filters button[data-filled] span { background: var(--crm-blue-soft); color: var(--crm-blue-ink); }
+.filters button[aria-pressed='true'] { border-color: transparent; background: var(--crm-black); color: var(--crm-on-black); box-shadow: 0 6px 16px -10px rgb(15 26 43 / 45%); }
+.filters button[aria-pressed='true'] span { background: transparent; color: inherit; }
+.filters button:focus-visible { outline: 2px solid var(--crm-focus); outline-offset: 2px; }
+
+/* ── Karty: velké zaoblení, malá hlavička s kruhem, velký tenký nadpis, popisky „Status“. ── */
+.cards { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, .65fr); gap: 10px; align-items: stretch; }
+.card { display: grid; align-content: start; gap: 8px; min-width: 0; padding: 12px 14px 14px; border-radius: 14px; background: var(--crm-card); box-shadow: var(--crm-shadow); color: var(--crm-text); font-size: 11.5px; animation: crm-in .45s cubic-bezier(.2, .8, .2, 1) backwards; }
+.card.notched { --n: 50px; --nr: 12px; --surface: var(--crm-card); }
+.card.notched::before { box-shadow: var(--crm-glass-edge); }
+.card .corner { z-index: 1; }
+.cardHead { display: flex; align-items: center; gap: 10px; min-width: 0; padding-right: var(--n, 0px); }
+.cardHead p { display: grid; margin: 0; min-width: 0; }
+.cardHead b { overflow: hidden; color: var(--crm-ink); font-size: 13px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.cardHead small { overflow: hidden; color: var(--crm-muted); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.badge { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--crm-card-solid); color: var(--crm-ink); box-shadow: 0 4px 10px -6px rgb(15 26 43 / 35%); }
+.title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 6px 0 0; color: var(--crm-ink); font-size: 28px; font-weight: 300; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.title small { color: var(--crm-muted); font-size: 12px; font-weight: 400; letter-spacing: 0; }
+.lead { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--crm-muted); font-size: 11px; line-height: 1.45; }
+.label { margin-top: 4px; color: var(--crm-muted); font-size: 10px; }
+
+/* Události jako stavové pilulky s kruhem vlevo (jako „Call scheduled“); zapnutá má plný kruh. */
+.options { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.options button { display: inline-flex; align-items: center; gap: 9px; min-height: 40px; padding: 4px 16px 4px 4px; border: 1px solid var(--crm-line); border-radius: 999px; background: transparent; color: var(--crm-ink); font: inherit; font-size: 11.5px; text-align: start; cursor: pointer; transition: background-color .2s, border-color .2s; }
+.options button:not(:disabled):hover { border-color: rgb(20 36 66 / 28%); }
+.options button[aria-pressed='true'] { border-color: transparent; background: var(--crm-soft); }
+.options button:disabled { cursor: default; opacity: .55; }
+.options button:focus-visible { outline: 2px solid var(--crm-focus); outline-offset: 1px; }
+.dot { position: relative; display: grid; flex: none; place-items: center; width: 30px; height: 30px; border: 1.5px solid var(--crm-line); border-radius: 50%; color: #fff; transition: background-color .2s, border-color .2s; }
+.dot::after { content: ''; position: absolute; right: -1px; bottom: -1px; width: 9px; height: 9px; border: 2px solid var(--crm-card-solid); border-radius: 50%; background: var(--c, var(--crm-muted)); }
+.options button[aria-pressed='true'] .dot { border-color: var(--crm-blue); background: var(--crm-blue); }
+
+/* Stav doručování jako pilulka s kruhem, akce jako černé kulaté tlačítko (jako videohovor v předloze). */
+.statusRow { display: flex; align-items: center; gap: 8px; }
+.statusPill { display: inline-flex; flex: 1; align-items: center; gap: 9px; min-height: 40px; padding: 4px 16px 4px 4px; border: 1px solid var(--crm-line); border-radius: 999px; color: var(--crm-ink); font-size: 11.5px; }
+.statusPill i { width: 30px; height: 30px; border-radius: 50%; background: var(--crm-track); }
+.statusPill[data-on] i { background: var(--crm-ok); }
+.action { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--crm-black); color: var(--crm-on-black); cursor: pointer; transition: transform .2s, opacity .2s; }
+.action:not(:disabled):hover { transform: scale(1.05); }
+.action:disabled { opacity: .4; cursor: default; }
+.round[aria-pressed='true'] { border-color: transparent; background: var(--crm-card-solid); color: var(--crm-blue-ink); }
+.hint { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--crm-muted); font-size: 10px; line-height: 1.5; }
+.hint svg { flex: none; margin-top: 2px; }
+
+.primary, .secondary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 18px 0 6px; border: 0; border-radius: 999px; background: var(--crm-card-solid); color: var(--crm-ink); font-size: 12px; font-weight: 500; white-space: nowrap; cursor: pointer; box-shadow: 0 6px 16px -10px rgb(15 26 43 / 40%); transition: opacity .2s, transform .2s; }
+/* Ikona v kruhu na začátku tlačítka, jako „+ New Task“. */
+.primary svg, .secondary svg { box-sizing: content-box; padding: 7px; border-radius: 50%; background: var(--crm-soft); }
+.primary { background: var(--crm-black); color: var(--crm-on-black); }
+.primary svg { background: rgb(255 255 255 / 16%); }
+.primary:not(:disabled):active, .secondary:not(:disabled):active { transform: scale(.98); }
+.primary:disabled { background: var(--crm-track); color: var(--crm-muted); box-shadow: none; cursor: default; }
+.secondary:disabled { cursor: default; opacity: .55; }
+.card > .secondary { justify-self: start; }
+.status { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 18px; border-radius: 14px; background: var(--crm-card); box-shadow: var(--crm-shadow); color: var(--crm-ink); }
+.status p { flex: 1; margin: 0; }
+
+/* ── Pokrytí v nadpisu tabulky: kolik událostí kategorie je vybráno u dostupných sálů. ── */
+.share { display: inline-flex; align-items: center; gap: 10px; margin-inline-start: auto; align-self: center; color: var(--crm-muted); font-size: 11px; }
+.share b { color: var(--crm-ink); font-size: 15px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.share i { padding: 4px 11px; border-radius: 999px; background: var(--crm-soft); box-shadow: var(--crm-glass-edge); color: var(--crm-ink); font-style: normal; font-variant-numeric: tabular-nums; }
+
+/* ── Tabulka pro hromadné nastavení: stejné plochy, linky a písmo jako karty; úplná mřížka zůstává. ── */
+.matrix { display: grid; gap: 8px; --stats-border: var(--crm-line); --astra-tint: var(--crm-soft); --astra-card: transparent; --astra-edge: none; --astra-canvas: var(--crm-card-solid); padding-bottom: 12px; }
+.matrix > div:last-child { overflow: hidden; border-radius: 14px; background: var(--crm-card); box-shadow: var(--crm-shadow); -webkit-backdrop-filter: var(--crm-glass-blur); backdrop-filter: var(--crm-glass-blur); }
+.matrix table { font-size: 11px; }
+.matrix caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.matrix thead th { background: var(--crm-soft); color: var(--crm-muted); font-size: 9.5px; font-weight: 500; }
+.matrix thead th:first-child { vertical-align: middle; }
+.matrix tbody tr { transition: background-color .15s; }
+.matrix tbody tr:hover { background: var(--crm-soft); }
+.matrix tbody tr[data-selected] { background: var(--crm-blue-soft); }
+.matrix tbody th button { display: flex; align-items: center; gap: 7px; min-height: 32px; padding: 0; border: 0; background: none; color: var(--crm-ink); font-size: 11px; font-weight: 500; }
+.matrix tbody th button > span:last-child { display: grid; min-width: 0; }
+.matrix tbody th button small { color: var(--crm-muted); font-size: 9px; font-weight: 400; }
+.matrix tbody th .avatar { width: 22px; height: 22px; font-size: 9px; }
+.matrix tbody tr[data-selected] th button { color: var(--crm-blue-ink); }
+.matrix tbody tr[data-selected] .avatar { background: var(--crm-blue); color: #fff; }
+.matrix tfoot :is(th, td) { background: var(--crm-soft); color: var(--crm-ink); font-size: 11px; font-weight: 600; }
+/* Všechny kategorie mají stejnou tabulku: pevné rozvržení, sál a součet mají stálou šířku,
+   sloupce událostí se dělí o zbytek rovným dílem. Obsah je vystředěný a nikde nepřesahuje. */
+.matrix table { table-layout: fixed !important; width: 100%; min-width: 0 !important; }
+.matrix :is(th, td) { overflow: hidden; }
+.matrix th:first-child { width: 220px !important; min-width: 0 !important; }
+.matrix th.total, .matrix tbody td:last-child, .matrix tfoot td:last-child { width: 96px !important; text-align: center !important; }
+.matrix :is(.option, .cell, .sum) { text-align: center !important; }
+.matrix .option { min-width: 0; padding: 0 !important; vertical-align: middle; }
+/* Proužek nad sloupcem: barva fáze z nastavení nemocnice, u ostatních kategorií neutrální. */
+.matrix .option i { background: var(--crm-track); }
+.option button { display: grid; place-items: center; width: 100%; min-height: 48px; padding: 9px 8px 7px; border: 0; background: none; color: inherit; font: inherit; line-height: 1.3; text-align: center; overflow-wrap: anywhere; hyphens: auto; cursor: pointer; }
+.option button:not(:disabled):hover { background: var(--crm-soft); color: var(--alerts-link); }
+.option button[aria-pressed='true'] { color: var(--stats-text-strong); }
+.option button:disabled { cursor: default; }
+.matrix .cell.cell.cell { height: 32px; padding: 0 !important; }
+.cell label { display: grid; place-items: center; width: 100%; height: 32px; cursor: pointer; }
+.cell input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.cell label > span { display: grid; place-items: center; width: 18px; height: 18px; border: 1.5px solid var(--crm-track); border-radius: 50%; background: var(--crm-card); color: transparent; transition: background-color .18s, border-color .18s, transform .18s cubic-bezier(.2, .8, .2, 1); }
+.cell label:hover > span { border-color: var(--crm-blue); }
+.cell svg { transform: scale(.3); transition: transform .24s cubic-bezier(.3, 1.6, .5, 1); }
+.cell input:checked + span { border-color: var(--crm-blue); background: var(--crm-blue); color: #fff; }
+.cell input:checked + span svg { transform: none; }
+.cell label:active > span { transform: scale(.88); }
+.cell input:focus-visible + span { outline: 2px solid var(--crm-focus); outline-offset: 2px; }
+.cell input:disabled + span { opacity: .5; }
+.cell label:has(:disabled) { cursor: default; }
+.matrix .sum { font-variant-numeric: tabular-nums; }
+.row button { min-height: 32px; padding: 0 8px; border: 0; border-radius: 999px; background: none; color: var(--stats-muted); font: inherit; cursor: pointer; transition: background-color .15s, color .15s; }
+.row button:not(:disabled):hover { background: var(--crm-soft); color: var(--alerts-link); }
+.row button:disabled { cursor: default; }
+
+.spin { animation: alerts-spin 1s linear infinite; }
+
+/* Neuložené změny zůstávají na očích i po posunu dlouhé stránky. */
+.bar { position: sticky; z-index: 5; bottom: 14px; display: flex; align-items: center; gap: 10px; margin-top: 18px; padding: 10px 10px 10px 22px; border-radius: 999px; background: var(--alerts-bar); box-shadow: var(--alerts-bar-edge); animation: crm-in .32s cubic-bezier(.2, .8, .2, 1); }
+.bar > div { flex: 1; display: grid; min-width: 0; }
+.bar b { color: var(--crm-ink); font-size: 13px; font-weight: 600; }
+.bar span { color: var(--crm-muted); font-size: 11px; }
+.foot { margin: 16px 4px 0; color: var(--crm-muted); font-size: 11px; }
+
+/* Tmavý vzhled: stejné tvary, karty jako jemné sklo na pozadí aplikace. */
+@media screen {
+  /* Neutrální šedé sklo; výběr a zaškrtnutí modrou #3f51b5 jako ve světlém vzhledu. */
+  .dark.dark[data-stats-design='astra'] {
+    --crm-card: rgb(255 255 255 / 6%);
+    --crm-glass-edge: inset 0 0 0 1px rgb(255 255 255 / 14%), inset 0 1px 0 rgb(255 255 255 / 10%);
+    --crm-card-solid: #2a2f38;
+    --crm-soft: rgb(255 255 255 / 7%);
+    --crm-line: rgb(255 255 255 / 16%);
+    --crm-ink: #f2f4f7;
+    --crm-text: #d6dae0;
+    --crm-muted: #aab1bc;
+    --crm-blue: #3f51b5;
+    --crm-blue-soft: rgb(63 81 181 / 32%);
+    --crm-blue-ink: #c5cae9;
+    --crm-selected: #3f51b5;
+    --crm-ok: #7986cb;
+    --crm-black: #f2f4f7;
+    --crm-on-black: #14181e;
+    --crm-track: rgb(255 255 255 / 20%);
+    --crm-dot: rgb(255 255 255 / 15%);
+    --crm-dot-on: #f2f4f7;
+    --crm-shadow: var(--crm-glass-edge), 0 14px 30px -18px rgb(0 0 0 / 60%);
+    --crm-focus: #e6e9ee;
+    --alerts-link: #fff;
+    --alerts-bar: rgb(30 34 42 / 78%);
+    --alerts-bar-edge: inset 0 0 0 1px rgb(255 255 255 / 16%), 0 20px 40px -18px rgb(0 0 0 / 70%);
+  }
+  /* Vybraný sál: modrá dlaždice s bílým písmem (kontrast nad 4,5:1). */
+  .dark.dark .room[aria-pressed='true'] :is(.roomName small, .roomFoot > small, .roomCount) { color: rgb(255 255 255 / 90%); }
+  .dark.dark .room[aria-pressed='true'] .corner { border-color: rgb(255 255 255 / 55%); color: #fff; }
+  /* Na modrém kruhu bílá fajfka. */
+  .dark.dark :is(.cell input:checked + span, .options button[aria-pressed='true'] .dot, .matrix tbody tr[data-selected] .avatar) { color: #fff; }
+  .dark.dark .primary:not(:disabled):hover { background: #fff; }
+}
+
+@keyframes alerts-spin { to { transform: rotate(360deg); } }
+@keyframes crm-in { from { opacity: 0; transform: translateY(8px); } }
+@media (max-width: 1399px) {
+  .cards { grid-template-columns: 1fr; }
+  .matrix th:first-child { width: 180px !important; }
+  .option button { padding-inline: 4px; }
+}
+@media (max-width: 1100px) { .save > p { display: none; } .cards { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .room, .card, .bar { animation: none; transition: none; } }
+/* Na dotykové obrazovce mají ovládací prvky zásahovou plochu alespoň 44 px. */
+@media (pointer: coarse) {
+  .room, .search, .search input, .pills button, .options button, .primary, .secondary, .matrix tbody th button { min-height: 44px; }
+  .cell label, .matrix .cell.cell.cell { height: 44px; }
+  .filters button, .options button, .statusPill { min-height: 44px; }
+}
+
+/* Přepínač (Switch) sdílený s tabulkami Nastavení. */
+.sound { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; cursor: pointer; }
+.sound input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.sound > i { position: relative; flex: none; width: 38px; height: 22px; border-radius: 10px; background: var(--alerts-track, var(--crm-track)); transition: background-color .2s; }
+.sound > i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 8px; background: #fff; box-shadow: 0 1px 3px rgb(15 34 51 / 35%); transition: transform .22s var(--astra-ease, ease); }
+.sound input:checked + i { background: var(--astra-brand, var(--crm-blue)); }
+.sound input:checked + i::after { transform: translateX(16px); }
+.sound input:focus-visible + i { outline: 2px solid var(--alerts-focus, var(--crm-focus)); outline-offset: 2px; }
+.sound input:disabled + i { opacity: .6; }
+.sound:has(:disabled) { cursor: default; }

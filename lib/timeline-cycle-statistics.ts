@@ -37,11 +37,11 @@ export function cyclePhaseMinutes(
 }
 
 /** Daily activity is independent of opening hours (including emergency/weekend work). */
-export function dailyCycleStatistics(room: OperatingRoom, now: Date) {
+export function dailyCycleStatistics(room: OperatingRoom, now: Date, window?: { startMs: number; endMs: number }) {
   const dayStart = new Date(now); dayStart.setHours(0, 0, 0, 0);
   const dayEnd = new Date(dayStart); dayEnd.setDate(dayEnd.getDate() + 1);
-  const startMs = dayStart.getTime();
-  const endMs = Math.min(dayEnd.getTime(), now.getTime());
+  const startMs = window?.startMs ?? dayStart.getTime();
+  const endMs = Math.min(window?.endMs ?? dayEnd.getTime(), now.getTime());
   let operations = 0;
   let durationMs = 0;
   let pausedMs = 0;

@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -6,7 +7,7 @@ import ts from 'typescript';
 const source = readFileSync(new URL('../../lib/timeline-cycle-statistics.ts', import.meta.url), 'utf8');
 const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
 const module = { exports: {} };
-new Function('exports', 'module', outputText)(module.exports, module);
+new LocalizedFunction('exports', 'module', outputText)(module.exports, module);
 const { completedCycleSnapshot, cyclePhaseMinutes, dailyCycleStatistics } = module.exports;
 const at = (day, hour, minute = 0) => new Date(2026, 9, day, hour, minute);
 const iso = (day, hour, minute = 0) => at(day, hour, minute).toISOString();

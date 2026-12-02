@@ -39,14 +39,20 @@ const reportPrograms = Object.fromEntries(['FinanceTab', 'RoomsTab', 'PhasesTab'
   visit(source);
   assert.ok(registration, `${name} must register a report`);
   const helpers = ['formatNumber', 'formatMinutes', 'formatPercent'].map(helper => declaration(shared, helper));
-  if (name === 'FinanceTab') helpers.push(...['localDateKey', 'formatDuration', 'reportMoney', 'reportHours', 'reportScope', 'financeReportReady'].map(helper => declaration(source, helper)));
+  if (name === 'FinanceTab') helpers.push(
+    ...['localDateKey', 'formatDuration', 'reportMoney', 'reportHours', 'reportScope', 'financeReportReady'].map(helper => declaration(source, helper)),
+    declaration(sourceFile('FinanceDashboard'), 'FINANCE_DELAY_COST_NOTE'),
+  );
   if (name === 'PhasesTab') helpers.push(declaration(source, 'activePeriodLabel'));
   const code = `${helpers.join('\n')}\n({ tab: ${registration.arguments[0].getText(source)}, report: ${registration.arguments[1].getText(source)} });`;
   return [name, ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText];
 }));
 
 function capture(name, data) {
-  return JSON.parse(JSON.stringify(vm.runInNewContext(reportPrograms[name], { ...roomScope, ...data })));
+  return JSON.parse(JSON.stringify(vm.runInNewContext(reportPrograms[name], {
+    getAppLocale: () => 'cs-CZ', getAppLanguage: () => 'cs', tr: value => value,
+    dashboard: undefined, phaseReportView: undefined, ...roomScope, ...data,
+  })));
 }
 function section(report, title) {
   const found = report.sections.find(item => item.title === title);
@@ -71,7 +77,7 @@ function actualFinanceMetrics(rooms, history, calendarDay) {
   const source = sourceFile('FinanceTab');
   const names = ['DAY_KEYS', 'PERIOD_DAYS', 'localDateKey', 'isIdlePhaseName', 'roomCapacityHours', 'roomWorkingOverlapByDay', 'roomWorkingOverlapSeconds', 'isInsideRoomWorkingHours', 'roomBusyHours', 'roomScheduledBusyHours', 'roomFinance', 'workingAvgUtilization'];
   const code = `${names.map(name => declaration(source, name)).join('\n')}\n({ roomFinance, workingAvgUtilization, actual: roomWorkingOverlapSeconds(rooms[0], new Date(2026,8,14,8),new Date(2026,8,14,9),true), downtime: roomWorkingOverlapSeconds(rooms[0], new Date(2026,8,14,8),new Date(2026,8,14,9)) });`;
-  const scope = { rooms, calculationHistory: history, calculationPeriod: 'den', calculationAnchorDate: calendarDay, roomOperationalMetrics: new Map(), getRate: room => room.hourlyOperatingCost, useMemo: factory => factory() };
+  const scope = { getAppLanguage: () => 'cs', rooms, calculationHistory: history, calculationPeriod: 'den', calculationAnchorDate: calendarDay, roomOperationalMetrics: new Map(), getRate: room => room.hourlyOperatingCost, useMemo: factory => factory() };
   return vm.runInNewContext(ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText, scope);
 }
 
@@ -110,7 +116,6 @@ const rooms = Array.from({ length: 8 }, (_, index) => ({
   configured: index !== 7, utilizationPct: 61.7, opsCount: 10,
   downtimeMinutes: 12, downtimeIntervals: 2, downtimeCost: index === 7 ? null : index === 6 ? 0 : 200,
   delayedStartMinutes: 5, delayedStartDays: 1, scheduledDaysWithOperation: index === 7 ? 0 : 2,
-  delayedStartCost: index === 7 ? null : index === 6 ? 0 : 83,
   lateSurgeon: 1, lateAnesthesiologist: 0, patientNotReady: 0,
   surgeonSpecialties: [{ name: 'Chirurgie', count: 1 }],
   currentStepIndex: 0, queueCount: 0, status: 'volny',
@@ -143,6 +148,11 @@ test('Finance exports all rooms and phase costs beyond the UI top five with comp
   assert.equal(section(report, 'Náklady všech operačních sálů').rows.length, 8);
   assert.equal(section(report, 'Náklady jednotlivých fází podle sálů').rows.length, 6);
   assert.equal(section(report, 'Pozdní operatér podle odbornosti v rozpisu').rows.length, 8);
+  const delays = section(report, 'Pozdní začátek programu');
+  assert.deepEqual(delays.columns.map(column => column.label), ['Sál', 'Zpoždění', 'Pozdní / vyhodnocené dny']);
+  assert.deepEqual(delays.rows[0], ['Sál 1', '5 min', '1 / 2']);
+  assert.match(delays.description, /Hlášení o pozdním příchodu neuvádí délku zpoždění.*prvního výkonu dne/);
+  assert.deepEqual(section(report, 'Hlášení provozních příčin').rows[0], ['Sál 1', 1, 0, 0]);
   assert.equal(section(report, 'Náklady všech operačních sálů').rows[0][4].replace(/\s/g, ' '), '123 457 Kč');
   assert.equal(metric(report, 'Celkové náklady provozu').replace(/\s/g, ' '), '740 741 Kč');
   assert.match(section(report, 'Denní vývoj nákladů').description, /posledních 30 kalendářních dnů/);

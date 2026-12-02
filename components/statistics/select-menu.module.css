@@ -1,0 +1,53 @@
+/* Výběrové pole a jeho seznam ve vzhledu Přehledu. Seznam se vykresluje mimo modul, proto má barvy zapsané přímo. */
+.field { display: grid; gap: 4px; min-width: 0; }
+.label { color: var(--stats-muted); font-size: 11px; }
+.trigger { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-width: 0; min-height: 34px; padding: 0 9px 0 10px; border: 1px solid var(--stats-border); border-radius: 7px; background: var(--astra-field, rgb(255 255 255 / 60%)); color: var(--stats-text-strong); font: inherit; font-size: 13px; text-align: start; cursor: pointer; transition: background 160ms ease-out, border-color 160ms ease-out; }
+.trigger:hover, .trigger[data-state='open'] { border-color: var(--stats-border-hover); background: var(--astra-lift, rgb(255 255 255 / 88%)); }
+.trigger:focus-visible { outline: 2px solid var(--astra-accent, var(--astra-brand)); outline-offset: 2px; }
+.trigger > span { flex: 1; min-width: 0; font-weight: 400; text-align: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trigger > svg { flex: none; color: var(--stats-muted); transition: transform 200ms cubic-bezier(.2, .8, .2, 1); }
+.trigger[data-state='open'] > svg { transform: rotate(180deg); }
+
+.list {
+  position: relative;
+  z-index: 120;
+  width: var(--radix-dropdown-menu-trigger-width);
+  min-width: 190px;
+  max-height: min(340px, var(--radix-dropdown-menu-content-available-height));
+  padding: 5px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #dbe4e9, #eef2f4);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 70%), 0 0 0 1px rgb(21 52 79 / 14%), 0 22px 44px -18px rgb(15 34 51 / 50%), 0 2px 6px rgb(15 34 51 / 12%);
+  color: #0f2233;
+  color-scheme: light;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.005em;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(21 52 79 / 34%) transparent;
+  transform-origin: var(--radix-dropdown-menu-content-transform-origin);
+  animation: select-in 180ms cubic-bezier(.2, .8, .2, 1);
+  -webkit-font-smoothing: antialiased;
+}
+.option { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; padding: 5px 9px; border-radius: 6px; outline: none; line-height: 1.3; cursor: pointer; user-select: none; }
+.option + .option { margin-top: 1px; }
+.option > span { min-width: 0; overflow-wrap: anywhere; }
+.option > svg { flex: none; }
+.option[data-highlighted] { background: rgb(255 255 255 / 78%); }
+.option[data-state='checked'] { background: #3f51b5; color: #fff; font-weight: 600; }
+.option[data-state='checked'][data-highlighted] { background: #303f9f; }
+
+/* Tmavý vzhled: seznam leží mimo modul, pozná ho podle něj. */
+:global(html:has(.statistics-desktop[data-astra-tone='dark'])) .list { background: linear-gradient(180deg, #24346f, #1a2757); box-shadow: inset 0 0 0 1px rgb(184 206 241 / 22%), 0 22px 44px -18px rgb(0 0 0 / 75%); color: #f2f5ff; color-scheme: dark; scrollbar-color: rgb(184 206 241 / 45%) transparent; }
+:global(html:has(.statistics-desktop[data-astra-tone='dark'])) .option[data-highlighted]:not([data-state='checked']) { background: rgb(192 209 242 / 16%); }
+:global(html:has(.statistics-desktop[data-astra-tone='dark'])) .option[data-state='checked'][data-highlighted] { background: #5062c4; }
+
+@keyframes select-in { from { opacity: 0; transform: translateY(-5px) scale(.985); } }
+@media (pointer: coarse) { .trigger, .option { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) {
+  .list { animation: none; }
+  .trigger, .trigger > svg { transition: none; }
+}

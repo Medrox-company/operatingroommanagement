@@ -1,3 +1,5 @@
+import { loaderDialModule } from '../helpers/loader-dial.js';
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -11,7 +13,7 @@ function load(path, imports = {}) {
   const code = ts.transpileModule(read(path), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React, esModuleInterop: true },
   }).outputText;
-  new Function('require', 'exports', 'module', code)(name => {
+  new LocalizedFunction('require', 'exports', 'module', code)(name => {
     assert.ok(Object.hasOwn(imports, name), `Unexpected dependency ${name}`);
     return imports[name];
   }, module.exports, module);
@@ -20,7 +22,7 @@ function load(path, imports = {}) {
 const helper = load('lib/statistics-loading-progress.ts');
 const { StatisticsPreloader } = load('components/statistics/StatisticsPreloader.tsx', {
   react: React, '../../lib/statistics-loading-progress': helper,
-  './performance-preloader.css': {}, './statistics-preloader.css': {},
+  './loader-dial': loaderDialModule, './performance-preloader.css': {}, './statistics-preloader.css': {},
 });
 const walk = (node, predicate) => Array.isArray(node) ? node.flatMap(child => walk(child, predicate))
   : React.isValidElement(node) ? [...(predicate(node) ? [node] : []), ...walk(node.props.children, predicate)] : [];

@@ -1,0 +1,236 @@
+/* Calendar-inspired desktop presentation. Keep the shared time geometry,
+   hospital phase colors, page header and application navigation intact. */
+.timeline-desktop-workspace .timeline-calendar-layout {
+  display: flex;
+  flex: 1;
+  gap: clamp(12px, 1.2vw, 22px);
+  min-width: 0;
+  min-height: 0;
+}
+
+.timeline-desktop-workspace .timeline-calendar-layout > .timeline-scheduler-shell {
+  min-width: 0;
+  border-radius: 14px;
+  border: 1px solid rgba(174, 195, 232, .13);
+  box-shadow: none;
+}
+
+.timeline-desktop-workspace .timeline-room-filters {
+  border-radius: 8px;
+  background: rgba(174, 195, 232, .045);
+  box-shadow: none;
+}
+
+.timeline-desktop-workspace .timeline-room-filter {
+  border-radius: 6px;
+}
+
+.timeline-desktop-workspace .timeline-room-filter[aria-pressed="true"] {
+  background: rgba(185, 207, 245, .14) !important;
+  color: #f2f6ff !important;
+  box-shadow: none;
+}
+
+.timeline-desktop-workspace .timeline-room-row::after {
+  background: rgba(174, 195, 232, .11);
+}
+
+.timeline-desktop-workspace .timeline-room-track > .timeline-operation-block {
+  border-radius: 0;
+}
+
+.timeline-desktop-workspace .timeline-operation-completed .timeline-phase-segment {
+  container: timeline-calendar-phase / inline-size;
+  display: flex;
+  align-items: center;
+}
+
+.timeline-calendar-phase-name { display: none; }
+
+@container timeline-calendar-phase (min-width: 110px) {
+  .timeline-desktop-workspace .timeline-calendar-phase-name {
+    display: block;
+    padding: 0 12px;
+    min-width: 0;
+    overflow: hidden;
+    color: #f7f9ff;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+}
+
+.timeline-desktop-workspace .timeline-day-overview {
+  display: flex;
+  flex: 0 0 clamp(185px, 12vw, 200px);
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  min-height: 0;
+  padding: 4px 2px 2px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(174, 195, 232, .22) transparent;
+  background: transparent;
+  color: #f1f5ff;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline-desktop-workspace .timeline-overview-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 6px 8px;
+  color: #96a2c2;
+}
+
+.timeline-desktop-workspace .timeline-overview-heading h2 {
+  margin: 0;
+  color: #eef3ff;
+  font-size: 20px;
+  font-weight: 300;
+  line-height: 1.4;
+  letter-spacing: -.02em;
+  text-transform: uppercase;
+}
+
+.timeline-desktop-workspace .timeline-overview-heading p {
+  margin: 6px 0 0;
+  color: #96a2c2;
+  font-size: 10px;
+  line-height: 1.4;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.timeline-desktop-workspace .timeline-overview-card {
+  padding: 12px 6px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.timeline-desktop-workspace .timeline-overview-card h3 {
+  margin: 0;
+  color: #96a2c2;
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.timeline-desktop-workspace .timeline-overview-number {
+  margin: 12px 0 16px;
+  color: #f5f7ff;
+  font-size: 46px;
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -.045em;
+}
+
+.timeline-desktop-workspace .timeline-overview-number > span {
+  margin-left: 5px;
+  color: #96a2c2;
+  font-size: 24px;
+  font-weight: 300;
+}
+
+.timeline-desktop-workspace .timeline-overview-capacity-values {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid rgba(174, 195, 232, .12);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.timeline-desktop-workspace .timeline-overview-capacity-values > div,
+.timeline-desktop-workspace .timeline-overview-phases > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.timeline-desktop-workspace .timeline-overview-capacity-values dt { color: #96a2c2; }
+.timeline-desktop-workspace .timeline-overview-capacity-values dd { flex: none; margin: 0; text-align: right; }
+
+.timeline-desktop-workspace .timeline-overview-chart {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 10px;
+  margin: 8px 0 16px;
+}
+
+.timeline-desktop-workspace .timeline-overview-chart > div:last-child {
+  display: grid;
+  gap: 4px;
+  text-align: center;
+}
+.timeline-desktop-workspace .timeline-overview-chart strong { font-size: 20px; font-weight: 300; }
+.timeline-desktop-workspace .timeline-overview-chart span { color: #96a2c2; font-size: 11px; }
+
+.timeline-desktop-workspace .timeline-overview-phases {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.timeline-desktop-workspace .timeline-overview-phases dt {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  color: #96a2c2;
+  overflow-wrap: anywhere;
+}
+.timeline-desktop-workspace .timeline-overview-phases dt > span {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 2px;
+  opacity: .35;
+}
+.timeline-desktop-workspace .timeline-overview-phases dd { flex: none; margin: 0; text-align: right; }
+.timeline-desktop-workspace .timeline-overview-empty { margin: 18px 0 4px; color: #a0b0cd; font-size: 12px; }
+
+.timeline-desktop-workspace .timeline-overview-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid rgba(174, 195, 232, .12);
+}
+.timeline-desktop-workspace .timeline-overview-metrics dt { color: #96a2c2; font-size: 11px; }
+.timeline-desktop-workspace .timeline-overview-metrics dd { margin: 7px 0 0; font-size: 30px; line-height: 1.2; font-weight: 300; }
+
+
+/* Preserve a useful time canvas on laptops. The existing statistics tool
+   still exposes this data when the supporting panel has no room. */
+@container timeline-workspace (max-width: 1240px) {
+  .timeline-desktop-workspace .timeline-day-overview { display: none; }
+}
+.timeline-module-root:is(:fullscreen, .timeline-tv-mode) .timeline-day-overview { display: none; }
+
+/* Keep the desktop workspace inside the available application viewport. */
+@media (min-width: 768px) {
+  .app-module-shell.app-module-fill:has(> .timeline-module-root) { height: 100dvh; max-height: 100dvh; min-height: 0; overflow: hidden; box-sizing: border-box; }
+  .timeline-desktop-workspace { min-height: 0; overflow: hidden; }
+  .timeline-desktop-workspace .timeline-rows { min-height: 0; }
+  .timeline-desktop-workspace .timeline-room-row { min-height: 0; }
+  .timeline-desktop-workspace .timeline-room-label { min-height: 0; overflow: hidden; }
+  .timeline-desktop-workspace .timeline-room-label .room-name-nobreak { font-size: clamp(8px, calc(var(--tl-row-height) * .26), 16px); line-height: 1.1; }
+  .timeline-desktop-workspace .timeline-room-department { font-size: clamp(6px, calc(var(--tl-row-height) * .18), 11px); line-height: 1.1; }
+}

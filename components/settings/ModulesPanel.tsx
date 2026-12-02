@@ -1,4 +1,8 @@
 'use client';
+// i18n-presentation-enabled
+import { t, tr } from '../../lib/i18n/translate';
+import { useAppLanguage } from '../../contexts/LanguageContext';
+
 
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
@@ -63,30 +67,19 @@ export const MODULE_ICON_MAP: Record<string, LucideIcon> = {
   Siren,
 };
 
-export const ModulesPanel: React.FC<ModulesPanelProps> = ({ isAdmin, canManageRoles, modules, submodules, onToggleModule, onToggleRole, onToggleSubmodule, onToggleSubmoduleRole }) => {
+/** Přepínání modulů a rolí s hlídáním oprávnění; sdílí ho mobilní panel a počítačová tabulka. */
+export function useModuleToggles({ canManageRoles, onToggleModule, onToggleRole, onToggleSubmodule, onToggleSubmoduleRole }: Pick<ModulesPanelProps, 'canManageRoles' | 'onToggleModule' | 'onToggleRole' | 'onToggleSubmodule' | 'onToggleSubmoduleRole'>) {
   const [pendingKey, setPendingKey] = useState<string | null>(null);
-  const [expandedModule, setExpandedModule] = useState<string | null>(null);
   const [toggleError, setToggleError] = useState('');
   const confirm = useConfirm();
 
-  if (!isAdmin) {
-    return (
-      <div className="flex items-center gap-2 p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-sm">
-        <Lock className="w-5 h-5" />
-        <span>Správa modulů je dostupná pouze pro administrátora.</span>
-      </div>
-    );
-  }
-
-  const sortedModules = [...modules].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
-
   const handleGlobalToggle = async (moduleId: string, currentEnabled: boolean) => {
     if (!canManageRoles) return;
-    if (moduleId === 'acute-requests' && currentEnabled && !(await confirm({
+    if (moduleId === 'acute-requests' && currentEnabled && !(await confirm(tr({
       title: 'Vypnout akutní výkony?',
       description: 'Případné čekající požadavky již nebudou viditelné v pořadníku ani časové ose. Jejich vyřízení koordinujte přímo. Požadavky a historie se nesmažou a po opětovném zapnutí zůstanou dostupné.',
       confirmLabel: 'Vypnout modul',
-    }))) return;
+    })))) return;
     const key = `g:${moduleId}`;
     setPendingKey(key);
     setToggleError('');
@@ -115,6 +108,33 @@ export const ModulesPanel: React.FC<ModulesPanelProps> = ({ isAdmin, canManageRo
     setPendingKey(null);
   };
 
+  const handleSubmoduleRoleToggle = async (submoduleId: string, role: UserRole, currentEnabled: boolean) => {
+    if (!canManageRoles) return;
+    const key = `sub:${submoduleId}:${role}`;
+    setPendingKey(key);
+    await onToggleSubmoduleRole(submoduleId, role, !currentEnabled);
+    setPendingKey(null);
+  };
+
+  return { pendingKey, toggleError, handleGlobalToggle, handleSubmoduleToggle, handleRoleToggle, handleSubmoduleRoleToggle };
+}
+
+export const ModulesPanel: React.FC<ModulesPanelProps> = ({ isAdmin, canManageRoles, modules, submodules, onToggleModule, onToggleRole, onToggleSubmodule, onToggleSubmoduleRole }) => {
+  useAppLanguage();
+  const [expandedModule, setExpandedModule] = useState<string | null>(null);
+  const { pendingKey, toggleError, handleGlobalToggle, handleSubmoduleToggle, handleRoleToggle, handleSubmoduleRoleToggle } = useModuleToggles({ canManageRoles, onToggleModule, onToggleRole, onToggleSubmodule, onToggleSubmoduleRole });
+
+  if (!isAdmin) {
+    return (
+      <div className="flex items-center gap-2 p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-sm">
+        <Lock className="w-5 h-5" />
+        <span>{tr("Správa modulů je dostupná pouze pro administrátora.")}</span>
+      </div>
+    );
+  }
+
+  const sortedModules = [...modules].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+
   /** Jedna přepínatelná dlaždice role u modulu. */
   const renderRoleTile = (mod: AppModule, role: RoleDef) => {
     const RoleIcon = role.icon;
@@ -130,9 +150,9 @@ export const ModulesPanel: React.FC<ModulesPanelProps> = ({ isAdmin, canManageRo
         disabled={disabled || pending}
         aria-pressed={allowed}
         title={
-          disabled
+          tr(disabled
             ? (!canManageRoles ? 'Měnit smí pouze superadministrátor' : 'Modul je vypnutý')
-            : allowed ? `Odebrat přístup roli ${role.label}` : `Povolit přístup roli ${role.label}`
+            : allowed ? `Odebrat přístup roli ${role.label}` : `Povolit přístup roli ${role.label}`)
         }
         className="flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45"
         style={allowed ? { ...TILE_ACTIVE, color: '#FFFFFF' } : { ...TILE, color: 'rgba(255,255,255,0.42)' }}
@@ -140,26 +160,18 @@ export const ModulesPanel: React.FC<ModulesPanelProps> = ({ isAdmin, canManageRo
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.06]">
           <RoleIcon className="h-3.5 w-3.5" style={{ color: allowed ? role.color : 'rgba(255,255,255,0.22)' }} />
         </span>
-        <span className="min-w-0 flex-1 truncate text-left">{role.label}</span>
+        <span className="min-w-0 flex-1 truncate text-left">{tr(role.label)}</span>
         <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-white/[0.05]">
-          {pending ? (
+          {tr(pending ? (
             <Loader2 className="h-3 w-3 animate-spin text-white/60" />
           ) : allowed ? (
             <Check className="h-3 w-3 text-emerald-400" />
           ) : (
             <X className="h-3 w-3 text-white/25" />
-          )}
+          ))}
         </span>
       </button>
     );
-  };
-
-  const handleSubmoduleRoleToggle = async (submoduleId: string, role: UserRole, currentEnabled: boolean) => {
-    if (!canManageRoles) return;
-    const key = `sub:${submoduleId}:${role}`;
-    setPendingKey(key);
-    await onToggleSubmoduleRole(submoduleId, role, !currentEnabled);
-    setPendingKey(null);
   };
 
   /** Dlaždice role u podmodulu — stejná logika, jen menší měřítko. */
@@ -182,45 +194,45 @@ export const ModulesPanel: React.FC<ModulesPanelProps> = ({ isAdmin, canManageRo
           className="h-3.5 w-3.5 shrink-0"
           style={{ color: allowed ? role.color : 'rgba(255,255,255,0.2)' }}
         />
-        <span className="flex-1 truncate text-left">{role.label}</span>
-        {pending ? (
+        <span className="flex-1 truncate text-left">{tr(role.label)}</span>
+        {tr(pending ? (
           <Loader2 className="h-3 w-3 shrink-0 animate-spin text-white/60" />
         ) : allowed ? (
           <Check className="h-3 w-3 shrink-0 text-emerald-400" />
         ) : (
           <X className="h-3 w-3 shrink-0 text-white/20" />
-        )}
+        ))}
       </button>
     );
   };
 
   return (
     <div className="space-y-4">
-      {toggleError && <p role="alert" className="rounded-xl border border-red-400/25 bg-red-500/10 p-3 text-sm text-red-200">{toggleError}</p>}
+      {tr(toggleError && <p role="alert" className="rounded-xl border border-red-400/25 bg-red-500/10 p-3 text-sm text-red-200">{tr(toggleError)}</p>)}
       {/* ── Záhlaví: kdo jsem + hierarchie + čísla ─────────────────────────
           Materiál (rádius, nádech okraje, vnitřní světlo) odpovídá ostatním
           sekcím Nastavení, aby panel nevypadal jako cizí prvek. */}
       <section className="relative overflow-hidden rounded-xl p-5" style={SURFACE}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-[8px] font-bold uppercase tracking-[0.22em] text-white/38">Oprávnění</p>
-            <h2 className="mt-1.5 text-lg font-semibold tracking-tight text-white">Správa modulů a rolí</h2>
+            <p className="text-[8px] font-bold uppercase tracking-[0.22em] text-white/38">{tr("Oprávnění")}</p>
+            <h2 className="mt-1.5 text-lg font-semibold tracking-tight text-white">{tr("Správa modulů a rolí")}</h2>
             <p className="mt-1 text-[12px] text-white/38">
-              {canManageRoles
+              {tr(canManageRoles
                 ? 'Nastavte, které role uvidí jednotlivé moduly a podmoduly. Změny se ukládají okamžitě.'
-                : 'Přehled oprávnění vašeho zařízení. Změny provádí superadministrátor.'}
+                : 'Přehled oprávnění vašeho zařízení. Změny provádí superadministrátor.')}
             </p>
           </div>
           <div className="flex items-center gap-3 rounded-xl px-4 py-2.5" style={TILE}>
             <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/[0.05]">
-              {canManageRoles
+              {tr(canManageRoles
                 ? <Crown className="h-[18px] w-[18px]" style={{ color: TIER_COLOR.superadmin }} />
-                : <ShieldCheck className="h-[18px] w-[18px]" style={{ color: TIER_COLOR.admin }} />}
+                : <ShieldCheck className="h-[18px] w-[18px]" style={{ color: TIER_COLOR.admin }} />)}
             </span>
             <div className="leading-tight">
-              <p className="text-[8px] font-bold uppercase tracking-[0.18em] text-white/38">Přihlášen jako</p>
+              <p className="text-[8px] font-bold uppercase tracking-[0.18em] text-white/38">{tr("Přihlášen jako")}</p>
               <p className="mt-0.5 text-[13px] font-semibold text-white">
-                {canManageRoles ? 'Superadministrátor' : 'Administrátor'}
+                {tr(canManageRoles ? 'Superadministrátor' : 'Administrátor')}
               </p>
             </div>
           </div>
@@ -229,7 +241,7 @@ export const ModulesPanel: React.FC<ModulesPanelProps> = ({ isAdmin, canManageRo
 
       {/* ── Moduly ──────────────────────────────────────────────────────── */}
       <div className="grid gap-3.5 md:grid-cols-2 2xl:grid-cols-3">
-        {sortedModules.map((mod) => {
+        {tr(sortedModules.map((mod) => {
           const accent = mod.accent_color || '#64748B';
           const isSettingsModule = mod.id === 'settings';
           const globalPending = pendingKey === `g:${mod.id}`;
@@ -251,17 +263,17 @@ export const ModulesPanel: React.FC<ModulesPanelProps> = ({ isAdmin, canManageRo
                   className="flex h-11 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border px-1 text-[11px] font-black uppercase leading-none"
                   style={{ borderColor: `${accent}58`, backgroundColor: `${accent}1f`, color: accent }}
                 >
-                  <span className="truncate">{mod.name.slice(0, 3)}</span>
+                  <span className="truncate">{tr(mod.name.slice(0, 3))}</span>
                 </span>
 
                 <div className="min-w-0 flex-1">
-                  <h3 className="truncate text-[15px] font-bold leading-tight text-white/90">{mod.name}</h3>
+                  <h3 className="truncate text-[15px] font-bold leading-tight text-white/90">{tr(mod.name)}</h3>
                   <p className="mt-1 flex items-center gap-1.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-white/30">
                     <span
                       className="inline-block h-1.5 w-1.5 rounded-full"
                       style={{ background: mod.is_enabled ? COLORS.green : 'rgba(255,255,255,0.22)' }}
                     />
-                    {mod.is_enabled ? 'Zapnuto' : 'Vypnuto'}
+                    {tr(mod.is_enabled ? 'Zapnuto' : 'Vypnuto')}
                   </p>
                 </div>
 
@@ -269,8 +281,8 @@ export const ModulesPanel: React.FC<ModulesPanelProps> = ({ isAdmin, canManageRo
                   type="button"
                   onClick={() => handleGlobalToggle(mod.id, mod.is_enabled)}
                   disabled={!canManageRoles || globalPending}
-                  aria-label={`Globální přepínač modulu ${mod.name}`}
-                  title={canManageRoles ? `${mod.is_enabled ? 'Vypnout' : 'Zapnout'} modul ${mod.name}` : 'Měnit smí pouze superadministrátor'}
+                  aria-label={t("Globální přepínač modulu {0}", tr(mod.name))}
+                  title={tr(canManageRoles ? `${mod.is_enabled ? 'Vypnout' : 'Zapnout'} modul ${mod.name}` : 'Měnit smí pouze superadministrátor')}
                   className={`relative h-5 w-10 shrink-0 rounded-full transition-colors ${
                     mod.is_enabled ? 'bg-emerald-500' : 'bg-white/12'
                   } disabled:cursor-not-allowed disabled:opacity-45`}
@@ -280,23 +292,22 @@ export const ModulesPanel: React.FC<ModulesPanelProps> = ({ isAdmin, canManageRo
                     transition={{ type: 'spring', stiffness: 500, damping: 30 }}
                     className="absolute top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-white shadow"
                   >
-                    {globalPending && <Loader2 className="h-2.5 w-2.5 animate-spin text-emerald-500" />}
+                    {tr(globalPending && <Loader2 className="h-2.5 w-2.5 animate-spin text-emerald-500" />)}
                   </motion.div>
                 </button>
               </div>
 
               <p className="mt-3 min-h-[30px] text-[11.5px] leading-[15px] text-white/42 line-clamp-2">
-                {mod.description || 'Bez doplňujícího popisu'}
+                {tr(mod.description || 'Bez doplňujícího popisu')}
               </p>
 
               <div className="mt-3 border-t border-white/[0.055] pt-2.5">
                 <div className="flex min-w-0 flex-col gap-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[9px] font-bold uppercase tracking-[0.14em] text-white/35">
-                      Přístup rolí
-                    </span>
+                      {tr("Přístup rolí")}</span>
                     <span className="rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[9px] font-bold tabular-nums text-white/50">
-                      {ROLE_DEFS.filter(r => mod.allowed_roles?.includes(r.id)).length}/{ROLE_DEFS.length}
+                      {tr(ROLE_DEFS.filter(r => mod.allowed_roles?.includes(r.id)).length)}/{tr(ROLE_DEFS.length)}
                     </span>
                   </div>
 
@@ -308,46 +319,44 @@ export const ModulesPanel: React.FC<ModulesPanelProps> = ({ isAdmin, canManageRo
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.06]">
                       <Crown className="h-3.5 w-3.5" style={{ color: TIER_COLOR.superadmin }} />
                     </span>
-                    <span className="min-w-0 flex-1 truncate">Superadministrátor</span>
+                    <span className="min-w-0 flex-1 truncate">{tr("Superadministrátor")}</span>
                     <Lock className="h-3.5 w-3.5 shrink-0 text-white/25" />
                   </div>
 
-                  {renderRoleTile(mod, ADMIN_ROLE)}
+                  {tr(renderRoleTile(mod, ADMIN_ROLE))}
 
                   <div className="grid grid-cols-2 gap-1.5">
-                    {OPERATIONAL_ROLES.map(role => renderRoleTile(mod, role))}
+                    {tr(OPERATIONAL_ROLES.map(role => renderRoleTile(mod, role)))}
                   </div>
 
-                  {!canManageRoles && (
+                  {tr(!canManageRoles && (
                     <span className="inline-flex items-center gap-1.5 text-[9px] font-semibold text-amber-300/60">
                       <Lock className="h-2.5 w-2.5" />
-                      Přepínat smí pouze superadministrátor
-                    </span>
-                  )}
+                      {tr("Přepínat smí pouze superadministrátor")}</span>
+                  ))}
                 </div>
               </div>
 
               {/* Poznámky a podmoduly přes celou šířku karty */}
               <div className="mt-3">
-                {isSettingsModule && (
+                {tr(isSettingsModule && (
                   <p className="mt-3 flex items-center gap-1.5 rounded-lg border border-white/8 bg-white/[0.02] px-2.5 py-2 text-[11px] text-white/35">
                     <Info className="h-3 w-3 shrink-0" />
-                    Odebráním administrátora ztratí přístup ke správě systému.
-                  </p>
-                )}
-                {!mod.is_enabled && (
+                    {tr("Odebráním administrátora ztratí přístup ke správě systému.")}</p>
+                ))}
+                {tr(!mod.is_enabled && (
                   <p className="mt-3 flex items-center gap-1.5 rounded-lg border border-amber-500/20 bg-amber-500/[0.07] px-2.5 py-2 text-[11px] text-amber-300/80">
                     <AlertTriangle className="h-3 w-3 shrink-0" />
-                    {mod.id === 'acute-requests'
+                    {tr(mod.id === 'acute-requests'
                       ? 'Modul je vypnutý i pro superadministrátora. Požadavky a historie zůstávají uložené; role lze nastavovat až po zapnutí.'
-                      : 'Modul je vypnutý — role nelze nastavovat.'}
+                      : 'Modul je vypnutý — role nelze nastavovat.')}
                   </p>
-                )}
+                ))}
 
                 {/* ── Podmoduly ───────────────────────────────────────────
                     Části uvnitř modulu s vlastním oprávněním. Rozbalují se,
                     aby karta zůstala přehledná i u modulů bez podmodulů. */}
-                {moduleSubmodules.length > 0 && (
+                {tr(moduleSubmodules.length > 0 && (
                   <div className="mt-4 border-t border-[rgba(125,165,185,0.12)] pt-3">
                     <button
                       type="button"
@@ -355,9 +364,9 @@ export const ModulesPanel: React.FC<ModulesPanelProps> = ({ isAdmin, canManageRo
                       className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-[11px] font-semibold text-white/70 transition-colors hover:text-white" style={TILE}
                     >
                       <Layers className="h-4 w-4 shrink-0 text-white/40" />
-                      <span className="flex-1 text-left">Podmoduly</span>
+                      <span className="flex-1 text-left">{tr("Podmoduly")}</span>
                       <span className="rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[10px] tabular-nums text-white/55">
-                        {moduleSubmodules.length}
+                        {tr(moduleSubmodules.length)}
                       </span>
                       <ChevronDown
                         className={`h-4 w-4 shrink-0 text-white/40 transition-transform ${
@@ -366,9 +375,9 @@ export const ModulesPanel: React.FC<ModulesPanelProps> = ({ isAdmin, canManageRo
                       />
                     </button>
 
-                    {expandedModule === `sub:${mod.id}` && (
+                    {tr(expandedModule === `sub:${mod.id}` && (
                       <div className="mt-2 space-y-2">
-                        {moduleSubmodules.map(sub => {
+                        {tr(moduleSubmodules.map(sub => {
                           const superadminOnly = sub.id === SETTINGS_TAB_SUBMODULE.hospital;
                           const controlPlane = sub.id === SETTINGS_TAB_SUBMODULE.modules;
                           const enabledPending = pendingKey === `sub-enabled:${sub.id}`;
@@ -379,13 +388,13 @@ export const ModulesPanel: React.FC<ModulesPanelProps> = ({ isAdmin, canManageRo
                                   className="h-1.5 w-1.5 shrink-0 rounded-full"
                                   style={{ background: sub.is_enabled ? COLORS.green : 'rgba(255,255,255,0.22)' }}
                                 />
-                                <p className="min-w-0 flex-1 truncate text-[11px] font-bold text-white/80">{sub.name}</p>
+                                <p className="min-w-0 flex-1 truncate text-[11px] font-bold text-white/80">{tr(sub.name)}</p>
                                 <button
                                   type="button"
                                   onClick={() => handleSubmoduleToggle(sub.id, sub.is_enabled)}
                                   disabled={!canManageRoles || !mod.is_enabled || controlPlane || enabledPending}
-                                  aria-label={`${sub.is_enabled ? 'Vypnout' : 'Zapnout'} podmodul ${sub.name}`}
-                                  title={controlPlane ? 'Řídicí podmodul musí zůstat aktivní' : canManageRoles ? `${sub.is_enabled ? 'Vypnout' : 'Zapnout'} podmodul` : 'Měnit smí pouze superadministrátor'}
+                                  aria-label={t("{0} podmodul {1}", tr(sub.is_enabled ? 'Vypnout' : 'Zapnout'), tr(sub.name))}
+                                  title={tr(controlPlane ? 'Řídicí podmodul musí zůstat aktivní' : canManageRoles ? `${sub.is_enabled ? 'Vypnout' : 'Zapnout'} podmodul` : 'Měnit smí pouze superadministrátor')}
                                   className={`relative h-4 w-8 shrink-0 rounded-full transition-colors ${sub.is_enabled ? 'bg-emerald-500' : 'bg-white/12'} disabled:cursor-not-allowed disabled:opacity-45`}
                                 >
                                   <motion.span
@@ -393,47 +402,46 @@ export const ModulesPanel: React.FC<ModulesPanelProps> = ({ isAdmin, canManageRo
                                     transition={{ type: 'spring', stiffness: 500, damping: 30 }}
                                     className="absolute top-0.5 flex h-3 w-3 items-center justify-center rounded-full bg-white shadow"
                                   >
-                                    {enabledPending && <Loader2 className="h-2 w-2 animate-spin text-emerald-500" />}
+                                    {tr(enabledPending && <Loader2 className="h-2 w-2 animate-spin text-emerald-500" />)}
                                   </motion.span>
                                 </button>
                                 <span className="shrink-0 rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white/50">
-                                  {superadminOnly ? 'Pouze superadmin' : `${ROLE_DEFS.filter(r => sub.allowed_roles?.includes(r.id)).length}/${ROLE_DEFS.length}`}
+                                  {tr(superadminOnly ? 'Pouze superadmin' : `${ROLE_DEFS.filter(r => sub.allowed_roles?.includes(r.id)).length}/${ROLE_DEFS.length}`)}
                                 </span>
                               </div>
-                              {superadminOnly ? (
+                              {tr(superadminOnly ? (
                                 <div className="flex items-center gap-2 rounded-lg border border-rose-300/[0.12] bg-rose-300/[0.04] px-2.5 py-2 text-[10px] font-semibold text-white/52">
                                   <Crown className="h-3.5 w-3.5 shrink-0" style={{ color: TIER_COLOR.superadmin }} />
-                                  Globální konfigurace bez možnosti přidělení jiné roli
-                                </div>
+                                  {tr("Globální konfigurace bez možnosti přidělení jiné roli")}</div>
                               ) : (
                                 <>
-                                  <div className="mb-1.5">{renderSubmoduleRoleTile(mod, sub, ADMIN_ROLE)}</div>
+                                  <div className="mb-1.5">{tr(renderSubmoduleRoleTile(mod, sub, ADMIN_ROLE))}</div>
                                   <div className="grid grid-cols-2 gap-1.5">
-                                    {OPERATIONAL_ROLES.map(role => renderSubmoduleRoleTile(mod, sub, role))}
+                                    {tr(OPERATIONAL_ROLES.map(role => renderSubmoduleRoleTile(mod, sub, role)))}
                                   </div>
                                 </>
-                              )}
+                              ))}
                             </div>
                           );
-                        })}
+                        }))}
                       </div>
-                    )}
+                    ))}
                   </div>
-                )}
+                ))}
 
                 {/* Devices module - expandable management section */}
-                {mod.id === 'devices' && mod.is_enabled && (
+                {tr(mod.id === 'devices' && mod.is_enabled && (
                   <div className="mt-4 pt-4 border-t border-white/10">
                     <button
                       onClick={() => setExpandedModule(expandedModule === 'devices' ? null : 'devices')}
                       className="flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-white/[0.06] bg-white/[0.025] px-4 text-[9px] font-semibold uppercase tracking-[0.08em] text-white/52 transition-colors hover:text-white"
                     >
                       <Smartphone className="w-4 h-4" />
-                      {expandedModule === 'devices' ? 'Skrýt správu zařízení' : 'Spravovat zařízení'}
+                      {tr(expandedModule === 'devices' ? 'Skrýt správu zařízení' : 'Spravovat zařízení')}
                       <ChevronDown className={`w-4 h-4 transition-transform ${expandedModule === 'devices' ? 'rotate-180' : ''}`} />
                     </button>
                     
-                    {expandedModule === 'devices' && (
+                    {tr(expandedModule === 'devices' && (
                       <motion.div
                         initial={{ opacity: 0, height: 0 }}
                         animate={{ opacity: 1, height: 'auto' }}
@@ -443,21 +451,19 @@ export const ModulesPanel: React.FC<ModulesPanelProps> = ({ isAdmin, canManageRo
                       >
                         <DevicesSettingsPanel />
                       </motion.div>
-                    )}
+                    ))}
                   </div>
-                )}
+                ))}
               </div>
             </article>
           );
-        })}
+        }))}
       </div>
 
       <div className="flex items-start gap-2.5 rounded-xl p-3.5 text-[11.5px] leading-relaxed text-white/38" style={CARD}>
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-white/35" />
         <span>
-          Změny se ukládají okamžitě. Superadministrátor má trvalý přístup a jako jediný může měnit dostupnost modulů,
-          podmodulů i oprávnění rolí. Vypnutá část zmizí všem ostatním rolím bez ohledu na jejich přiřazení.
-        </span>
+          {tr("Změny se ukládají okamžitě. Superadministrátor má trvalý přístup a jako jediný může měnit dostupnost modulů, podmodulů i oprávnění rolí. Vypnutá část zmizí všem ostatním rolím bez ohledu na jejich přiřazení.")}</span>
       </div>
     </div>
   );

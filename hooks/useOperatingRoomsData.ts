@@ -6,9 +6,10 @@ import type { OperatingRoom } from '../types';
 import {
   fetchOperatingRoomById,
   fetchOperatingRooms,
-  fetchOperatingRoomsLight,
+  fetchOperatingRoomsSnapshot,
   transformSingleRoom,
   type DBOperatingRoom,
+  type OperatingRoomsSnapshot,
 } from '../lib/db';
 import { useHospital } from '../contexts/HospitalContext';
 import { useHospitalRealtime, useRealtimeContext } from '../contexts/RealtimeContext';
@@ -40,11 +41,13 @@ function mergeFetchedRooms(
   incoming: OperatingRoom[],
   pendingLocalWrites: Map<string, number>,
 ) {
-  if (pendingLocalWrites.size === 0) return incoming;
   const now = Date.now();
   const currentById = new Map(current.map((room) => [room.id, room]));
 
   return incoming.map((room) => {
+    const local = currentById.get(room.id);
+    if (local && typeof local.stateRevision === 'number' && typeof room.stateRevision === 'number'
+      && room.stateRevision < local.stateRevision) return local;
     const markedAt = pendingLocalWrites.get(room.id);
     if (markedAt === undefined) return room;
 
@@ -53,7 +56,6 @@ function mergeFetchedRooms(
       return room;
     }
 
-    const local = currentById.get(room.id);
     if (!local) return room;
 
     const incomingRevision = typeof room.stateRevision === 'number' ? room.stateRevision : null;
@@ -84,21 +86,55 @@ export function useOperatingRoomsData({
   enabled: boolean;
   loadAllDetails: boolean;
 }) {
-  const { activeHospitalId } = useHospital();
+  const { activeHospitalId, tokenRevision } = useHospital();
   const { connected: realtimeConnected } = useRealtimeContext();
   const hospitalId = enabled ? activeHospitalId : null;
+  const scope = `${hospitalId ?? ''}:${tokenRevision}`;
+  const scopeRef = useRef(scope);
+  scopeRef.current = scope;
+  const snapshotRef = useRef<{ scope: string; value: OperatingRoomsSnapshot } | null>(null);
   const upgradedHospitalRef = useRef<string | null>(null);
   const loadedRoomDetailsRef = useRef(new Set<string>());
   const recentLocalUpdatesRef = useRef(new Map<string, number>());
   const wasRealtimeConnectedRef = useRef(false);
   const roomsRef = useRef<OperatingRoom[]>([]);
+  const changeSequenceRef = useRef(0);
+  const deletedRoomsRef = useRef(new Map<string, number>());
+  const readQueueRef = useRef<{ scope: string; settled: Promise<void> } | null>(null);
+
+  const readRooms = useCallback((fullDetails: boolean) => {
+    // A simultaneous light refresh must not finish after a detail upgrade and
+    // replace its archive. Serialize within this scope, never across logins.
+    const ready = readQueueRef.current?.scope === scope ? readQueueRef.current.settled : Promise.resolve();
+    const pending = ready.then(async () => {
+      if (!hospitalId) return [];
+      if (scopeRef.current !== scope) throw new Error('Zdravotnické zařízení se změnilo.');
+      const readSequence = changeSequenceRef.current;
+      const withoutConcurrentDeletes = (rooms: OperatingRoom[]) => rooms.filter(room =>
+        (deletedRoomsRef.current.get(room.id) ?? -1) <= readSequence);
+      const previous = snapshotRef.current?.scope === scope ? snapshotRef.current.value : null;
+      const detailedIds = new Set([...loadedRoomDetailsRef.current].map(key => key.slice(hospitalId.length + 1)));
+      const result = await fetchOperatingRoomsSnapshot(hospitalId, fullDetails, previous, undefined, detailedIds);
+      if (scopeRef.current !== scope) throw new Error('Zdravotnické zařízení se změnilo.');
+      if (result) {
+        snapshotRef.current = { scope, value: result.snapshot };
+        return withoutConcurrentDeletes(result.rooms);
+      }
+      // Older installations without revision support keep the original full read.
+      // A network failure must remain an error, not erase all visible rooms.
+      const fallback = await fetchOperatingRooms(hospitalId);
+      if (scopeRef.current !== scope) throw new Error('Zdravotnické zařízení se změnilo.');
+      if (!fallback) throw new Error('Aktuální stav sálů se nepodařilo načíst.');
+      return withoutConcurrentDeletes(fallback);
+    });
+    readQueueRef.current = { scope, settled: pending.then(() => undefined, () => undefined) };
+    return pending;
+  }, [hospitalId, scope]);
 
   const { data, error, isLoading, mutate } = useSWR<OperatingRoom[]>(
-    hospitalId ? ['operating-rooms', hospitalId] : null,
+    hospitalId ? ['operating-rooms', hospitalId, tokenRevision] : null,
     async () => {
-      const fetched = (loadAllDetails || upgradedHospitalRef.current === hospitalId)
-        ? (await fetchOperatingRooms(hospitalId!)) ?? []
-        : (await fetchOperatingRoomsLight(hospitalId!)) ?? (await fetchOperatingRooms(hospitalId!)) ?? [];
+      const fetched = await readRooms(loadAllDetails || upgradedHospitalRef.current === hospitalId);
       return mergeFetchedRooms(roomsRef.current, fetched, recentLocalUpdatesRef.current);
     },
     {
@@ -118,11 +154,13 @@ export function useOperatingRoomsData({
   }, [data]);
 
   useEffect(() => {
+    snapshotRef.current = snapshotRef.current?.scope === scope ? snapshotRef.current : null;
     upgradedHospitalRef.current = null;
     loadedRoomDetailsRef.current.clear();
     recentLocalUpdatesRef.current.clear();
     wasRealtimeConnectedRef.current = false;
-  }, [hospitalId]);
+    deletedRoomsRef.current.clear();
+  }, [hospitalId, scope]);
 
   const setRooms = useCallback((update: React.SetStateAction<OperatingRoom[]>) => {
     void mutate((current = []) => (
@@ -143,28 +181,32 @@ export function useOperatingRoomsData({
     loadedRoomDetailsRef.current.add(detailKey);
 
     const fullRoom = await fetchOperatingRoomById(roomId, hospitalId);
+    if (scopeRef.current !== scope) return;
     if (!fullRoom) {
       loadedRoomDetailsRef.current.delete(detailKey);
       return;
     }
     await mutate((current = []) => upsertRoom(current, fullRoom), { revalidate: false });
-  }, [hospitalId, mutate]);
+  }, [hospitalId, mutate, scope]);
 
   const reconcileRoom = useCallback(async (roomId: string) => {
     if (!hospitalId) return;
+    const readSequence = changeSequenceRef.current;
     const fullRoom = await fetchOperatingRoomById(roomId, hospitalId);
+    if (scopeRef.current !== scope) return;
+    if ((deletedRoomsRef.current.get(roomId) ?? -1) > readSequence) return;
     recentLocalUpdatesRef.current.delete(roomId);
-    loadedRoomDetailsRef.current.delete(`${hospitalId}:${roomId}`);
+    if (fullRoom) loadedRoomDetailsRef.current.add(`${hospitalId}:${roomId}`);
     await mutate((current = []) => (
       fullRoom
-        ? upsertRoom(current, fullRoom)
+        ? upsertRoom(current, mergeFetchedRooms(current, [fullRoom], recentLocalUpdatesRef.current)[0])
         : current.filter((room) => room.id !== roomId)
     ), { revalidate: false });
-  }, [hospitalId, mutate]);
+  }, [hospitalId, mutate, scope]);
 
   const refreshRooms = useCallback(async () => {
     if (!hospitalId) return;
-    const fullRooms = await fetchOperatingRooms(hospitalId);
+    const fullRooms = await readRooms(true);
     if (fullRooms) {
       upgradedHospitalRef.current = hospitalId;
       await mutate(
@@ -172,14 +214,14 @@ export function useOperatingRoomsData({
         { revalidate: false },
       );
     }
-  }, [hospitalId, mutate]);
+  }, [hospitalId, mutate, readRooms]);
 
   // Těžká historie se načte až při otevření Timeline / Statistik, nikoliv při
   // prvním dashboardu. SWR výsledek drží ve společné cache i po návratu.
   useEffect(() => {
     if (!loadAllDetails || !hospitalId || upgradedHospitalRef.current === hospitalId) return;
     upgradedHospitalRef.current = hospitalId;
-    void fetchOperatingRooms(hospitalId).then((fullRooms) => {
+    void readRooms(true).then((fullRooms) => {
       if (!fullRooms) {
         upgradedHospitalRef.current = null;
         return;
@@ -188,8 +230,10 @@ export function useOperatingRoomsData({
         (current = []) => mergeFetchedRooms(current, fullRooms, recentLocalUpdatesRef.current),
         { revalidate: false },
       );
+    }).catch(() => {
+      if (scopeRef.current === scope) upgradedHospitalRef.current = null;
     });
-  }, [hospitalId, loadAllDetails, mutate]);
+  }, [hospitalId, loadAllDetails, mutate, readRooms, scope]);
 
   // Po obnovení websocketu proveď jeden kontrolní dotaz. Tím se zacelí mezera
   // událostí, které mohly vzniknout během spánku počítače nebo výpadku sítě.
@@ -223,12 +267,14 @@ export function useOperatingRoomsData({
     if (!roomId) return;
 
     if (payload.eventType === 'DELETE') {
+      deletedRoomsRef.current.set(roomId, ++changeSequenceRef.current);
       recentLocalUpdatesRef.current.delete(roomId);
       void mutate((current = []) => current.filter((room) => room.id !== roomId), { revalidate: false });
       return;
     }
 
     if (payload.eventType === 'INSERT') {
+      deletedRoomsRef.current.delete(roomId);
       void reconcileRoom(roomId);
       return;
     }
@@ -251,7 +297,9 @@ export function useOperatingRoomsData({
       (raw.doctor_id !== undefined && raw.doctor_id !== (currentRoom?.staff.doctor.id ?? null))
       || (raw.nurse_id !== undefined && raw.nurse_id !== (currentRoom?.staff.nurse.id ?? null))
     );
-    if (staffAssignmentChanged) {
+    // The compact stream retains the current phase history, but deliberately
+    // omits completed archives. Read that room only when its archive changes.
+    if (staffAssignmentChanged || payload.new?.__archive_changed === true) {
       void reconcileRoom(roomId);
       return;
     }

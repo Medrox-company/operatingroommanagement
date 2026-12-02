@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -14,7 +15,7 @@ const compilerOptions = { jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS,
 const compile = path => ts.transpileModule(readFileSync(new URL(path, import.meta.url), 'utf8'), { fileName: path, compilerOptions }).outputText;
 function pureModule(path, imports = {}) {
   const mod = { exports: {} };
-  new Function('require', 'exports', 'module', compile(path))(name => {
+  new LocalizedFunction('require', 'exports', 'module', compile(path))(name => {
     assert.ok(Object.hasOwn(imports, name), `Unexpected pure overview-helper import: ${name}`);
     return imports[name];
   }, mod.exports, mod);
@@ -100,7 +101,6 @@ function harness(overrides = {}, context = {}) {
     '../../contexts/RealtimeContext': { useRealtimeContext: () => ({ connected: context.connected ?? true }) },
     '../../hooks/useSharedClock': { useNowMinuteMs: () => now },
     '../../hooks/useIsMobileDark': { useIsMobileDark: () => context.dark ?? true },
-    '../../hooks/useAppDesign': { useAppDesign: () => ({ design: context.design ?? 'cliniq', chooseDesign: value => { context.design = value; } }) },
     '../../lib/mobile-room-display': display,
     '../../lib/mobile-room-phase-visual': phaseVisual,
     '../../lib/acute-dashboard': acute,
@@ -111,7 +111,7 @@ function harness(overrides = {}, context = {}) {
     './mobile-overview.css': {}, './mobile-overview-orbit.css': {},
   };
   const mod = { exports: {} };
-  new Function('require', 'exports', 'module', 'window', 'localStorage', 'navigator', outputText)(name => {
+  new LocalizedFunction('require', 'exports', 'module', 'window', 'localStorage', 'navigator', outputText)(name => {
     assert.ok(Object.hasOwn(imports, name), `Unexpected overview dependency: ${name}`);
     return imports[name];
   }, mod.exports, mod, windowAdapter, storageAdapter, { vibrate: duration => vibrations.push(duration) });
@@ -149,16 +149,16 @@ function harness(overrides = {}, context = {}) {
   };
 }
 
-test('classic design retains its original header, full room list and original filter labels', () => {
-  const app = harness({}, { design: 'classic' });
+test('Classic design no longer exists: the overview always renders the orbit header and filters', () => {
+  const app = harness();
   const view = app.render();
-  const [header] = view.byType('mobile-header');
-  assert.equal(header.props.title, 'Přehled sálů');
-  assert.equal(header.props.description, 'Testovací nemocnice');
+  assert.equal(view.byType('mobile-header').length, 0);
+  assert.equal(view.byClass('mro-orbit-header').length, 1);
+  assert.ok(view.byClass('mobile-room-overview-orbit').length >= 1);
   assert.deepEqual(view.byClass('mro-room').map(card => content(byClass(card, 'm-unified-card-title'))), rooms.map(room => room.name));
-  assert.deepEqual(elements(view.byClass('mro-filters'), element => element.type === 'button').map(content), ['Všechny', 'Aktivní', 'Připravené']);
-  assert.equal(view.byClass('mro-room-list')[0].props['data-layout'], 'grid');
-  assert.equal(view.byType('room-orbit').length, 0);
+  assert.deepEqual(elements(view.byClass('mro-filters'), element => element.type === 'button').map(content), ['Všechny', 'Probíhá', 'Připraveno']);
+  assert.equal(view.byType('room-orbit').length, rooms.length);
+  assert.doesNotMatch(readFileSync(new URL('../../components/mobile/MobileRoomOverview.tsx', import.meta.url), 'utf8'), /useAppDesign|cliniq/);
   assert.deepEqual(app.calls, []);
 });
 
@@ -235,9 +235,9 @@ test('quick actions resolve the current room object instead of retaining stale r
 });
 
 test('alerts navigation remains permission-gated and unread indicators reflect real room notices', () => {
-  for (const design of ['classic', 'cliniq']) {
+  {
     for (const authorized of [true, false]) {
-      const app = harness({ rooms: [room('notice-room', 1, { noticeMessage: 'Skutečná zpráva' })] }, { design, permissions: authorized ? ['alerts'] : [] });
+      const app = harness({ rooms: [room('notice-room', 1, { noticeMessage: 'Skutečná zpráva' })] }, { permissions: authorized ? ['alerts'] : [] });
       const view = app.render();
       const buttons = elements(view.tree, element => element.type === 'button' && element.props['aria-label']?.startsWith('Upozornění'));
       assert.equal(buttons.length, authorized ? 1 : 0);
@@ -249,24 +249,24 @@ test('alerts navigation remains permission-gated and unread indicators reflect r
         assert.deepEqual(app.calls, [['navigate', 'alerts']]);
       }
     }
-    assert.equal(harness({ onNavigate: undefined }, { design }).render().byClass('mro-notice-dot').length, 0);
-    const quiet = harness({}, { design }).render();
+    assert.equal(harness({ onNavigate: undefined }).render().byClass('mro-notice-dot').length, 0);
+    const quiet = harness().render();
     assert.equal(quiet.byClass('mro-notice-dot').length, 0, 'Do not fabricate an unread notification to match the reference');
   }
 });
 
 test('loading and empty data never produce synthetic room cards', () => {
-  for (const design of ['classic', 'cliniq']) {
-    const loading = harness({ roomsLoaded: false }, { design }).render();
+  {
+    const loading = harness({ roomsLoaded: false }).render();
     assert.equal(loading.byClass('mro-room-open').length, 0);
     assert.equal(loading.byType('room-orbit').length, 0);
     assert.match(content(loading.byClass('mro-empty')), /Načítám operační sály/);
-    if (design === 'cliniq') {
+    {
       assert.match(content(loading.byClass('mro-orbit-header')), /— sálů/);
       assert.equal(loading.byClass('mro-orbit-statuses')[0].props['aria-busy'], true);
       assert.equal(elements(loading.byClass('mro-orbit-statuses'), element => element.type === 'strong').length, 0);
     }
-    const empty = harness({ rooms: [] }, { design }).render();
+    const empty = harness({ rooms: [] }).render();
     assert.equal(empty.byClass('mro-room-open').length, 0);
     assert.equal(empty.byType('room-orbit').length, 0);
     assert.match(content(empty.byClass('mro-empty')), /Zatím nejsou k dispozici žádné sály/);
@@ -349,7 +349,7 @@ test('refreshed hospital room data appears in full without a preview state or ex
   assert.deepEqual(app.calls, []);
 });
 
-test('cliniq cards and passive orbit props preserve real phases separately from operational warnings', () => {
+test('cards and passive orbit props preserve real phases separately from operational warnings', () => {
   for (const override of [{}, { isPaused: true }, { isEmergency: true }, { isLocked: true }, { isEmergency: true, isPaused: true, isLocked: true }]) {
     const actualRoom = room('phase-test', 3, override);
     const expected = display.mobileRoomPhase(actualRoom, statuses);
@@ -363,9 +363,6 @@ test('cliniq cards and passive orbit props preserve real phases separately from 
     assert.equal(orbit.props.statuses, statuses);
     assert.equal(orbit.props.title, expected.title);
     assert.ok(view.byClass('mro-room-open')[0].props['aria-label'].includes(expected.title));
-    const classic = harness({ rooms: [actualRoom] }, { design: 'classic' }).render();
-    assert.equal(classic.byClass('mro-room')[0].props.style['--room-phase-color'], expected.color, 'Do not change original-design phase and warning color semantics');
-    assert.equal(classic.byType('room-orbit').length, 0);
   }
   const unknown = harness({ rooms: [room('unknown', 99)] }).render();
   assert.equal(unknown.byClass('mro-room')[0].props.style['--room-phase-color'], '#7890A8');
@@ -391,7 +388,7 @@ test('card surface follows current phase and temporary modes without changing cl
   }
 });
 
-test('the header disclosure retains view controls, appearance and persisted grid/rows settings', () => {
+test('the header disclosure retains view and layout controls without the retired Cliniq selector', () => {
   const control = React.createElement('button', { type: 'button', 'aria-label': 'Původní přepínač zobrazení' }, 'Původní zobrazení');
   const app = harness({ viewControls: control }, { storage: { 'or-room-card-layout': 'rows' } });
   let view = app.render();
@@ -400,7 +397,7 @@ test('the header disclosure retains view controls, appearance and persisted grid
   assert.equal(elements(tools, element => element.type === 'summary')[0].props['aria-label'], 'Nastavení přehledu sálů');
   const [settings] = view.byClass('mro-orbit-settings');
   assert.equal(elements(settings, element => element === control).length, 1);
-  assert.equal(elements(settings, element => element.type === 'design-selector').length, 1);
+  assert.equal(elements(settings, element => element.type === 'design-selector').length, 0, 'The user removed the Cliniq appearance menu; layout controls remain available');
   const storageEffect = app.effects.filter(entry => entry.dependencies?.length === 0 && entry.effect.toString().includes('or-room-card-layout'));
   assert.equal(storageEffect.length, 1);
   storageEffect[0].effect();
@@ -437,8 +434,6 @@ test('card footer uses real estimated times, elapsed time and assigned-team comp
     const [team] = view.byClass('mro-orbit-team');
     assert.equal(team.props['aria-label'], `Přiřazený tým ${count} ze 2 rolí`);
     assert.ok(view.byClass('mro-room-open')[0].props['aria-label'].includes(`Přiřazený tým ${count} ze 2 rolí.`), 'The accessible full-card name must announce real team completeness, not only its decorative footer');
-    const classic = harness({ rooms: [actualRoom] }, { design: 'classic' }).render();
-    assert.doesNotMatch(classic.byClass('mro-room-open')[0].props['aria-label'], /Přiřazený tým/, 'Only the optional orbit adds team completeness to the original card announcement');
     assert.equal(content(elements(team, element => element.type === 'strong')), count === 2 ? 'kompletní' : `${count} / 2`);
   }
   const missing = harness({ rooms: [room('missing', 3, { staff: undefined, operationStartedAt: undefined, phaseStartedAt: undefined, estimatedEndTime: undefined })] }).render();

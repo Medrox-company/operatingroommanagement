@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -8,7 +9,7 @@ const compile = path => ts.transpileModule(readFileSync(new URL(`../../${path}`,
   fileName: path, compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React, esModuleInterop: true },
 }).outputText;
 const model = { exports: {} };
-new Function('exports', 'module', compile('lib/statistics-performance.ts'))(model.exports, model);
+new LocalizedFunction('exports', 'module', compile('lib/statistics-performance.ts'))(model.exports, model);
 const { buildMonthlyPerformance, performanceDayRange } = model.exports;
 const now = new Date('2026-09-29T12:00:00Z');
 const rooms = [{ id: 'a', name: 'Sál A', weeklySchedule: Object.fromEntries(['monday', 'tuesday', 'wednesday', 'thursday', 'friday'].map(day => [day, {
@@ -104,11 +105,11 @@ function harness(history = [], extraProps = {}) {
     '../../contexts/WorkflowStatusesContext': { useWorkflowStatusesContext: () => ({ workflowStatuses: ['Sál připraven', 'Příjezd na sál', 'Chirurgický výkon', 'Ukončení výkonu', 'Odjezd ze sálu', 'Úklid sálu'].map(name => ({ name })), loading: false, error: null, refreshStatuses() {} }) },
     '../../lib/statistics-performance': model.exports,
     './StatisticsReportContext': { useStatisticsReport: (_, value) => { report = value; } },
-    './PerformancePreloader': { PerformancePreloader: 'PerformancePreloader' }, './AppCharts': { GlassCalendar: 'GlassCalendar' },
+    './PerformanceDashboard': {}, './SelectMenu': {}, './tab-dashboard.module.css': {}, './PerformancePreloader': { PerformancePreloader: 'PerformancePreloader' }, './AppCharts': { GlassCalendar: 'GlassCalendar' },
     './shared': { Card: 'article', C: {} }, './performance-tab.css': {}, './performance-preloader.css': {},
   };
   const module = { exports: {} };
-  new Function('require', 'exports', 'module', componentCode)(name => { assert.ok(Object.hasOwn(imports, name), name); return imports[name]; }, module.exports, module);
+  new LocalizedFunction('require', 'exports', 'module', componentCode)(name => { assert.ok(Object.hasOwn(imports, name), name); return imports[name]; }, module.exports, module);
   const props = { rooms, history, isLoading: false, error: null, loadedAt: now.toISOString(), onRefresh() {}, ...extraProps };
   const render = () => { cursor = 0; refCursor = 0; effectCursor = 0; tree = module.exports.PerformanceTab(props); return tree; };
   render();

@@ -1,3 +1,8 @@
+import { getAppLanguage } from '../lib/i18n/language';
+
+// i18n-presentation-enabled
+import { tr } from '../lib/i18n/translate';
+import { useAppLanguage } from '../contexts/LanguageContext';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { Search, X, Stethoscope, Heart, Check, UserX, Star, MapPin, Percent, AlertTriangle, LogOut } from 'lucide-react';
@@ -46,6 +51,7 @@ const SKILL_LEVELS: Record<SkillLevel, { label: string; color: string; bgColor: 
 };
 
 function RoleIcon({ role, size = 'md' }: { role: string; size?: 'sm' | 'md' | 'lg' }) {
+  useAppLanguage();
   const sz = size === 'lg' ? 'w-6 h-6' : size === 'sm' ? 'w-3.5 h-3.5' : 'w-5 h-5';
   if (role === 'DOCTOR') return <Stethoscope className={`${sz} text-violet-400`} />;
   return <Heart className={`${sz} text-emerald-400`} />;
@@ -72,6 +78,7 @@ export default function StaffPickerModal({
   allRooms = [],
   currentRoomId,
 }: StaffPickerModalProps) {
+  useAppLanguage();
   const { activeHospitalId } = useHospital();
   const [searchQuery, setSearchQuery] = useState('');
   const [staff, setStaff] = useState<StaffMember[]>([]);
@@ -160,7 +167,7 @@ export default function StaffPickerModal({
       if (assigned.isAssigned) return false;
       return true;
     });
-  }, [staff, filterRole, currentStaffId, allRooms]);
+  }, [staff, filterRole, currentStaffId, allRooms, getAppLanguage()]);
 
   // Searched staff — triggered only when query is typed
   const searchedStaff = useMemo(() => {
@@ -173,7 +180,7 @@ export default function StaffPickerModal({
         return text.includes(q);
       })
       .slice(0, 8);
-  }, [staff, searchQuery, filterRole]);
+  }, [staff, searchQuery, filterRole, getAppLanguage()]);
 
   const displayStaff = searchQuery.trim() ? searchedStaff : freeStaff;
 
@@ -227,19 +234,19 @@ export default function StaffPickerModal({
         >
           <header className="staff-picker-header flex flex-shrink-0 items-center justify-between gap-4 border-b border-white/[0.07] px-4 py-4 sm:px-5">
             <div className="flex min-w-0 items-center gap-3">
-              {filterRole && (
+              {tr(filterRole && (
                 <div className={`staff-picker-role-icon flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg border ${accentColor.bg} ${accentColor.border}`}>
                   <RoleIcon role={filterRole} />
                 </div>
-              )}
+              ))}
               <div className="min-w-0">
-                <p className="mb-1 text-[9px] font-semibold uppercase tracking-[0.2em] text-cyan-300/65">Personální obsazení sálu</p>
-                <h2 id="staff-picker-title" className="truncate text-lg font-semibold tracking-tight text-white sm:text-xl">{title}</h2>
+                <p className="mb-1 text-[9px] font-semibold uppercase tracking-[0.2em] text-cyan-300/65">{tr("Personální obsazení sálu")}</p>
+                <h2 id="staff-picker-title" className="truncate text-lg font-semibold tracking-tight text-white sm:text-xl">{tr(title)}</h2>
               </div>
             </div>
             <button
               onClick={onClose}
-              aria-label="Zavřít výběr personálu"
+              aria-label={tr("Zavřít výběr personálu")}
               className="staff-picker-icon-button flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/60"
             >
               <X className="h-4 w-4 text-white/65" />
@@ -248,26 +255,26 @@ export default function StaffPickerModal({
 
           <div className="staff-picker-current-bar flex flex-shrink-0 items-center gap-3 px-4 py-3 sm:px-5">
             <div className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-md text-[11px] font-bold ${accentColor.avatar}`}>
-              {currentStaffName ? getInitials(currentStaffName) : <UserX className="h-4 w-4" />}
+              {tr(currentStaffName ? getInitials(currentStaffName) : <UserX className="h-4 w-4" />)}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-white/38">Aktuální obsazení · {accentColor.label}</p>
-              <p className="mt-0.5 truncate text-sm font-semibold text-white/90">{currentStaffName || 'Nepřiřazeno'}</p>
+              <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-white/38">{tr("Aktuální obsazení · ")}{tr(accentColor.label)}</p>
+              <p className="mt-0.5 truncate text-sm font-semibold text-white/90">{tr(currentStaffName || 'Nepřiřazeno')}</p>
             </div>
             <div className="hidden items-center gap-2 sm:flex">
-              <span className="text-xl font-light tabular-nums text-white/85">{loading ? '—' : freeStaff.length}</span>
-              <span className="max-w-14 text-[8px] uppercase leading-tight tracking-[0.12em] text-white/35">osob k dispozici</span>
+              <span className="text-xl font-light tabular-nums text-white/85">{tr(loading ? '—' : freeStaff.length)}</span>
+              <span className="max-w-14 text-[8px] uppercase leading-tight tracking-[0.12em] text-white/35">{tr("osob k dispozici")}</span>
             </div>
-            {currentStaffName && onUnassign && (
+            {tr(currentStaffName && onUnassign && (
               <button
                 onClick={handleUnassign}
                 className="staff-picker-unassign ml-1 flex flex-shrink-0 items-center justify-center gap-2 rounded-md border border-red-500/20 bg-red-500/[0.07] px-3 py-2.5 text-[9px] font-semibold uppercase tracking-[0.12em] text-red-300/80 transition-colors hover:bg-red-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300/60"
               >
                 <LogOut className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Odhlásit ze sálu</span>
-                <span className="sm:hidden">Odhlásit</span>
+                <span className="hidden sm:inline">{tr("Odhlásit ze sálu")}</span>
+                <span className="sm:hidden">{tr("Odhlásit")}</span>
               </button>
-            )}
+            ))}
           </div>
 
           <div className="flex min-h-0 flex-1 flex-col">
@@ -280,30 +287,30 @@ export default function StaffPickerModal({
                   <input
                     ref={inputRef}
                     type="text"
-                    placeholder="Hledat podle jména…"
+                    placeholder={tr("Hledat podle jména…")}
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="w-full bg-transparent py-3 pl-11 pr-10 text-sm text-white caret-cyan-300 placeholder:text-white/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-300/35"
                   />
-                  {searchQuery && (
-                    <button onClick={() => setSearchQuery('')} aria-label="Vymazat hledání" className="absolute inset-y-0 right-0 flex items-center px-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-300/50">
+                  {tr(searchQuery && (
+                    <button onClick={() => setSearchQuery('')} aria-label={tr("Vymazat hledání")} className="absolute inset-y-0 right-0 flex items-center px-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-300/50">
                       <X className="h-4 w-4 text-white/40 transition-colors hover:text-white/70" />
                     </button>
-                  )}
+                  ))}
                 </div>
               </div>
 
           {/* Section label */}
           <div className="staff-picker-list-heading flex flex-shrink-0 items-center justify-between px-4 pb-2 pt-3 sm:px-5">
             <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-white/40">
-              {searchQuery.trim() ? `Výsledky hledání (${searchedStaff.length})` : `Volný personál (${freeStaff.length})`}
+              {tr(searchQuery.trim() ? `Výsledky hledání (${searchedStaff.length})` : `Volný personál (${freeStaff.length})`)}
             </p>
-            <p className="hidden text-[10px] text-white/30 sm:block">Výběrem osobu přiřadíte k sálu</p>
+            <p className="hidden text-[10px] text-white/30 sm:block">{tr("Výběrem osobu přiřadíte k sálu")}</p>
           </div>
 
           {/* Staff list */}
           <div className="staff-picker-list flex-1 overflow-y-auto px-3 pb-3 sm:px-4">
-            {loading ? (
+            {tr(loading ? (
               <div className="flex items-center justify-center py-12">
                 <div className="w-6 h-6 rounded-full border-2 border-white/10 border-t-[#FBBF24] animate-spin" />
               </div>
@@ -311,12 +318,12 @@ export default function StaffPickerModal({
               <div className="staff-picker-empty flex flex-col items-center justify-center py-12 gap-3">
                 <UserX className="w-10 h-10 text-white/10" />
                 <p className="text-sm text-white/30">
-                  {searchQuery.trim() ? `Žádné výsledky pro "${searchQuery}"` : 'Žádný volný personál'}
+                  {tr(searchQuery.trim() ? `Žádné výsledky pro "${searchQuery}"` : 'Žádný volný personál')}
                 </p>
               </div>
             ) : (
               <div className="staff-picker-grid grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-white/[0.07] bg-white/[0.07] sm:grid-cols-2">
-                {displayStaff.map((member) => {
+                {tr(displayStaff.map((member) => {
                   const isSelected = member.id === currentStaffId;
                   const skillLevel = member.skill_level as SkillLevel | undefined;
                   const skillMeta = skillLevel ? SKILL_LEVELS[skillLevel] : null;
@@ -346,48 +353,48 @@ export default function StaffPickerModal({
                       }}
                     >
                       <div className={`relative flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-md text-[11px] font-bold ${member.role === 'DOCTOR' ? 'staff-picker-avatar-doctor' : 'staff-picker-avatar-nurse'}`}>
-                        {getInitials(member.name)}
-                        {skillMeta && (
+                        {tr(getInitials(member.name))}
+                        {tr(skillMeta && (
                           <span className={`absolute -bottom-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-[4px] border px-0.5 text-[7px] font-bold ${skillMeta.bgColor} ${skillMeta.color}`}>
-                            {skillMeta.label}
+                            {tr(skillMeta.label)}
                           </span>
-                        )}
+                        ))}
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
                           <span className={`truncate text-sm font-semibold ${isUnavailable ? 'text-white/40' : isSelected ? 'text-cyan-200' : 'text-white/90'}`}>
-                            {member.name}
+                            {tr(member.name)}
                           </span>
-                          {member.is_recommended && !isUnavailable && <Star className="h-3 w-3 flex-shrink-0 fill-amber-300/20 text-amber-300" />}
+                          {tr(member.is_recommended && !isUnavailable && <Star className="h-3 w-3 flex-shrink-0 fill-amber-300/20 text-amber-300" />)}
                         </div>
                         <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[9px] font-medium uppercase tracking-[0.08em] text-white/38">
-                          <span>{member.role === 'DOCTOR' ? 'Anesteziologický lékař' : 'Sálová sestra'}</span>
-                          {member.is_external && !isUnavailable && (
-                            <span className="flex items-center gap-1 text-orange-300/75"><MapPin className="h-2.5 w-2.5" />Externí</span>
-                          )}
-                          {member.availability !== undefined && member.availability < 100 && !isUnavailable && (
-                            <span className="flex items-center gap-1 text-amber-200/70"><Percent className="h-2.5 w-2.5" />{member.availability}%</span>
-                          )}
+                          <span>{tr(member.role === 'DOCTOR' ? 'Anesteziologický lékař' : 'Sálová sestra')}</span>
+                          {tr(member.is_external && !isUnavailable && (
+                            <span className="flex items-center gap-1 text-orange-300/75"><MapPin className="h-2.5 w-2.5" />{tr("Externí")}</span>
+                          ))}
+                          {tr(member.availability !== undefined && member.availability < 100 && !isUnavailable && (
+                            <span className="flex items-center gap-1 text-amber-200/70"><Percent className="h-2.5 w-2.5" />{tr(member.availability)}%</span>
+                          ))}
                         </div>
-                        {isUnavailable && (
+                        {tr(isUnavailable && (
                           <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[9px] text-red-300/80">
                             <AlertTriangle className="h-3 w-3 flex-shrink-0" />
-                            <span className="truncate">{unavailableReason}</span>
+                            <span className="truncate">{tr(unavailableReason)}</span>
                           </div>
-                        )}
+                        ))}
                       </div>
                       <div className="flex min-w-7 items-center justify-end">
-                        {isSelected ? (
+                        {tr(isSelected ? (
                           <span className="staff-picker-selected flex h-7 w-7 items-center justify-center rounded-md">
                             <Check className="h-3.5 w-3.5" />
                           </span>
-                        ) : null}
+                        ) : null)}
                       </div>
                     </motion.button>
                   );
-                })}
+                }))}
               </div>
-            )}
+            ))}
           </div>
             </section>
           </div>
@@ -395,14 +402,13 @@ export default function StaffPickerModal({
           {/* Footer */}
           <div className="staff-picker-footer flex flex-shrink-0 items-center justify-between border-t border-white/[0.07] px-4 py-3 sm:px-5">
             <p className="text-[9px] uppercase tracking-[0.16em] text-white/30">
-              {searchQuery.trim() ? 'Všichni · volní i obsazení' : 'Pouze volný personál'}
+              {tr(searchQuery.trim() ? 'Všichni · volní i obsazení' : 'Pouze volný personál')}
             </p>
             <button
               onClick={onClose}
               className="rounded-md px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45 transition-colors hover:bg-white/5 hover:text-white/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/60"
             >
-              Zavřít
-            </button>
+              {tr("Zavřít")}</button>
           </div>
         </motion.div>
       </motion.div>

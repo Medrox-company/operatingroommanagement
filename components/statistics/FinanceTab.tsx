@@ -1,4 +1,10 @@
 "use client";
+import { formatFixed } from '../../lib/i18n/language';
+// i18n-presentation-enabled
+import { t, tr } from '../../lib/i18n/translate';
+import { getAppLocale, getAppLanguage } from '../../lib/i18n/language';
+import { useAppLanguage } from '../../contexts/LanguageContext';
+
 
 import { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import {
@@ -11,6 +17,9 @@ import {
 } from './shared';
 import { toast } from '@/components/ui/toast';
 import { ColumnChart, GlassCalendar, StatSectionLabel } from './AppCharts';
+import { FINANCE_DELAY_COST_NOTE, FinanceDashboard, type FinanceHeader, type FinanceModel, type FinanceSection } from './FinanceDashboard';
+import { FinanceRates } from './FinanceRates';
+import dashboardStyles from './finance-dashboard.module.css';
 import type { OperatingRoom } from '../../types';
 import {
   fetchNotificationsLog,
@@ -37,7 +46,7 @@ interface FinanceTabProps {
   totalOps: number;
   avgUtilization: number;
   periodLabel: Period;
-  /** Samostatný pohled pro záložku se správou hodinových sazeb. */
+  /** Sekce Nastavení sazby se správou hodinových sazeb. */
   view?: 'finance' | 'rates';
   /**
    * Volitelná předpočítaná historie statusů. Pokud není předaná,
@@ -48,6 +57,8 @@ interface FinanceTabProps {
   calendarHistory?: StatusHistoryRow[];
   /** Reálné záznamy odeslaných hlášení za zvolené období. */
   notifications?: NotificationLogRow[] | null;
+  /** Počítač: stejné rozvržení jako Přehled; sekci, období i návrat z dne na období řídí hlavička Statistik. */
+  dashboard?: { section: FinanceSection; periodKey: number; scopeLabel: string; onHeader: (header: FinanceHeader) => void };
 }
 
 interface SpecialtyDepartment {
@@ -240,7 +251,7 @@ const YieldCard: React.FC<{
   onClick?: () => void;
   costLabel?: string;
   rows: Array<{ label: string; value: string }>;
-}> = ({ value, unit, sub, caption, color, rows, onClick, costLabel = 'Náklady za období' }) => (
+}> = ({ value, unit, sub, caption, color, rows, onClick, costLabel = 'Náklady za období' }) => { useAppLanguage(); return (
   <div
     className="stats-shared-card group relative rounded-lg p-3 flex flex-col overflow-hidden w-full text-left transition-colors duration-200"
     style={{
@@ -248,63 +259,62 @@ const YieldCard: React.FC<{
       border: `1px solid ${C.border}`,
     }}
   >
-    {onClick && (
+    {tr(onClick && (
       <button
         type="button"
         onClick={onClick}
-        aria-label={`Zobrazit rozpad nákladů sálu ${sub ?? 'operační sál'}`}
+        aria-label={t("Zobrazit rozpad nákladů sálu {0}", tr(sub ?? 'operační sál'))}
         className="absolute inset-0 z-10 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-inset"
         style={{ color }}
       >
-        <span className="sr-only">Zobrazit detail nákladů</span>
+        <span className="sr-only">{tr("Zobrazit detail nákladů")}</span>
       </button>
-    )}
+    ))}
     <div className="relative flex items-start min-h-[50px]">
       <div className="stats-card-heading-copy min-w-0 flex-1">
         <p className="text-[9px] uppercase font-semibold tracking-[0.1em]" style={{ color: C.muted }}>
-          Operační sál
-        </p>
+          {tr("Operační sál")}</p>
         <p
           className="stats-card-title text-[15px] sm:text-[16px] font-semibold leading-[1.15] mt-0.5 line-clamp-2"
           style={{ color: C.textHi }}
-          title={sub}
+          title={tr(sub)}
         >
-          {sub}
+          {tr(sub)}
         </p>
-        {caption && (
-          <p className="text-[8px] uppercase tracking-[0.08em] mt-1 truncate" style={{ color: C.muted }} title={caption}>
-            {caption}
+        {tr(caption && (
+          <p className="text-[8px] uppercase tracking-[0.08em] mt-1 truncate" style={{ color: C.muted }} title={tr(caption)}>
+            {tr(caption)}
           </p>
-        )}
+        ))}
       </div>
     </div>
 
     <div className="relative mt-2.5 pt-2.5 flex items-end justify-between gap-3" style={{ borderTop: `1px solid ${C.border}` }}>
       <p className="text-[8px] uppercase font-semibold tracking-[0.1em] pb-0.5" style={{ color: C.muted }}>
-        {costLabel}
+        {tr(costLabel)}
       </p>
       <p className="text-[24px] font-semibold tabular-nums tracking-tight leading-none whitespace-nowrap" style={{ color: C.textHi }}>
-        {value}
-        {unit && <span className="text-[11px] font-semibold ml-1" style={{ color }}>{unit}</span>}
+        {tr(value)}
+        {tr(unit && <span className="text-[11px] font-semibold ml-1" style={{ color }}>{tr(unit)}</span>)}
       </p>
     </div>
 
     <div className="relative mt-2.5 grid grid-cols-2 gap-x-3">
-      {rows.map(row => (
+      {tr(rows.map(row => (
         <div
           key={row.label}
           className="py-1.5 min-w-0 flex flex-col gap-0.5"
           style={{ borderTop: `1px solid ${C.border}` }}
         >
-          <p className="text-[9px] font-medium leading-4 [overflow-wrap:anywhere]" style={{ color: C.muted }}>{row.label}</p>
-          <p className="text-[10px] font-semibold leading-4 tabular-nums whitespace-normal [overflow-wrap:anywhere]" style={{ color: C.textHi }} title={row.value}>
-            {row.value}
+          <p className="text-[9px] font-medium leading-4 [overflow-wrap:anywhere]" style={{ color: C.muted }}>{tr(row.label)}</p>
+          <p className="text-[10px] font-semibold leading-4 tabular-nums whitespace-normal [overflow-wrap:anywhere]" style={{ color: C.textHi }} title={tr(row.value)}>
+            {tr(row.value)}
           </p>
         </div>
-      ))}
+      )))}
     </div>
   </div>
-);
+); };
 
 /**
  * Panel se seznamem, kompaktní hlavičkou a souhrnem.
@@ -317,7 +327,7 @@ const PanelCard: React.FC<{
   icon?: React.ElementType;
   accent?: string;
   children: React.ReactNode;
-}> = ({ title, badge, note, footer, icon: Icon = Wallet, accent = C.accent, children }) => (
+}> = ({ title, badge, note, footer, icon: Icon = Wallet, accent = C.accent, children }) => { useAppLanguage(); return (
   <Card className="flex flex-col">
     <div className="flex flex-wrap items-center gap-2 border-b pb-3" style={{ borderColor: C.border }}>
       <span
@@ -327,38 +337,38 @@ const PanelCard: React.FC<{
         <Icon className="w-4 h-4" />
       </span>
       <div className="min-w-0">
-        <p className="text-[9px] uppercase font-semibold tracking-[0.1em]" style={{ color: C.muted }}>Finance</p>
-        <h3 className="stats-card-title text-[15px] font-semibold tracking-tight" style={{ color: C.textHi }}>{title}</h3>
+        <p className="text-[9px] uppercase font-semibold tracking-[0.1em]" style={{ color: C.muted }}>{tr("Finance")}</p>
+        <h3 className="stats-card-title text-[15px] font-semibold tracking-tight" style={{ color: C.textHi }}>{tr(title)}</h3>
       </div>
-      {badge && (
+      {tr(badge && (
         <span
           className="ml-auto px-2.5 py-1 rounded-md text-[10px] font-medium tabular-nums shrink-0"
           style={{ background: C.surface2, color: C.text, border: `1px solid ${C.border}` }}
         >
-          {badge}
+          {tr(badge)}
         </span>
-      )}
+      ))}
     </div>
 
-    {note && <p className="text-[10px] mt-0.5" style={{ color: C.muted }}>{note}</p>}
+    {tr(note && <p className="text-[10px] mt-0.5" style={{ color: C.muted }}>{tr(note)}</p>)}
 
-    <div className="mt-3 flex flex-col">{children}</div>
+    <div className="mt-3 flex flex-col">{tr(children)}</div>
 
-    {footer && (
+    {tr(footer && (
       <div
         className="mt-4 pt-3.5 flex items-center justify-between px-1"
         style={{ borderTop: `1px solid ${C.border}` }}
       >
         <span className="text-[10px] uppercase tracking-[0.12em] font-semibold" style={{ color: C.faint }}>
-          {footer.label}
+          {tr(footer.label)}
         </span>
         <span className="text-[12px] font-semibold tabular-nums" style={{ color: C.textHi }}>
-          {footer.value}
+          {tr(footer.value)}
         </span>
       </div>
-    )}
+    ))}
   </Card>
-);
+); };
 
 /** Jeden řádek panelu — vlevo popisek, vpravo číslo. */
 const PanelRow: React.FC<{
@@ -367,27 +377,27 @@ const PanelRow: React.FC<{
   value: string;
   dot?: string;
   children?: React.ReactNode;
-}> = ({ index, label, value, dot, children }) => (
+}> = ({ index, label, value, dot, children }) => { useAppLanguage(); return (
   <div
     className="flex items-center gap-2 px-1 py-2.5 min-h-11"
     style={{ borderBottom: `1px solid ${C.border}` }}
   >
-    {index && (
+    {tr(index && (
       <span className="text-[10px] font-medium tabular-nums w-5 shrink-0" style={{ color: C.faint }}>
-        {index}
+        {tr(index)}
       </span>
-    )}
-    {dot && <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: dot }} />}
-    <span className="text-[11px] truncate min-w-0 flex-1" style={{ color: C.muted }} title={label}>
-      {label}
+    ))}
+    {tr(dot && <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: dot }} />)}
+    <span className="text-[11px] truncate min-w-0 flex-1" style={{ color: C.muted }} title={tr(label)}>
+      {tr(label)}
     </span>
-    {children ?? (
+    {tr(children ?? (
       <span className="text-[12px] font-semibold tabular-nums shrink-0" style={{ color: C.textHi }}>
-        {value}
+        {tr(value)}
       </span>
-    )}
+    ))}
   </div>
-);
+); };
 
 /** Kompaktní odznak v hlavičce ve stejném jazyce jako ostatní statistické moduly. */
 const HeadChip: React.FC<{
@@ -395,7 +405,7 @@ const HeadChip: React.FC<{
   value: string;
   icon: React.ElementType;
   color: string;
-}> = ({ label, value, icon: Icon, color }) => (
+}> = ({ label, value, icon: Icon, color }) => { useAppLanguage(); return (
   <div
     className="rounded-lg px-2.5 py-2 flex items-center gap-2.5"
     style={{ background: 'var(--stats-surface-2)', border: `1px solid ${C.border}` }}
@@ -407,10 +417,10 @@ const HeadChip: React.FC<{
       <Icon className="w-4 h-4" />
     </span>
     <span className="text-[10px] font-medium" style={{ color: C.muted }}>
-      {label}<span className="block mt-0.5 text-[11px] font-semibold tabular-nums" style={{ color: C.textHi }}>{value}</span>
+      {tr(label)}<span className="block mt-0.5 text-[11px] font-semibold tabular-nums" style={{ color: C.textHi }}>{tr(value)}</span>
     </span>
   </div>
-);
+); };
 
 /** Pilulková dlaždice s ikonou ve čtverečku — jako pruh metrik na předloze. */
 const PillMetric: React.FC<{
@@ -418,7 +428,7 @@ const PillMetric: React.FC<{
   value: string;
   icon: React.ElementType;
   color?: string;
-}> = ({ label, value, icon: Icon, color = C.text }) => (
+}> = ({ label, value, icon: Icon, color = C.text }) => { useAppLanguage(); return (
   <div
     className="rounded-lg px-3 py-3 flex items-center gap-3"
     style={{ background: 'var(--stats-surface-2)', border: `1px solid ${C.border}` }}
@@ -431,12 +441,12 @@ const PillMetric: React.FC<{
     </span>
     <div className="min-w-0">
       <p className="text-[10px] uppercase font-semibold tracking-[0.12em] truncate" style={{ color: C.muted }}>
-        {label}
+        {tr(label)}
       </p>
-      <p className="text-[15px] font-semibold tabular-nums mt-0.5" style={{ color: C.text }}>{value}</p>
+      <p className="text-[15px] font-semibold tabular-nums mt-0.5" style={{ color: C.text }}>{tr(value)}</p>
     </div>
   </div>
-);
+); };
 
 // ─────────────────────────────────────────────────────────────────────────────
 // FinanceTab — vše počítáno z reálných DB dat
@@ -448,7 +458,9 @@ export function FinanceTab({
   statusHistory: providedHistory,
   calendarHistory,
   notifications: providedNotifications,
+  dashboard,
 }: FinanceTabProps) {
+  useAppLanguage();
   // Barvy fází bereme z nastavení workflow statusů — graf tak odpovídá tomu,
   // co personál vidí na sále.
   const { workflowStatuses } = useWorkflowStatusesContext();
@@ -566,7 +578,7 @@ export function FinanceTab({
     setCalendarSelectionActive(false);
     const today = operationalToday();
     setCalendarDay(current => current.getTime() === today.getTime() ? current : today);
-  }, [periodLabel]);
+  }, [periodLabel, dashboard?.periodKey]);
 
   useEffect(() => {
     if (!calendarSelectionActive || view === 'rates') return;
@@ -605,20 +617,20 @@ export function FinanceTab({
 
   const roomScope = useMemo(() => scopeStatisticsRooms(allRooms, calendarSelectionActive ? daySnapshotMatches ? selectedDayHistory : [] : history,
     calendarSelectionActive ? statisticsDayWindow(calendarDay, 0) : statisticsPeriodWindow(periodLabel)),
-  [allRooms, selectedDayHistory, history, daySnapshotMatches, calendarSelectionActive, calendarDay, periodLabel]);
+  [allRooms, selectedDayHistory, history, daySnapshotMatches, calendarSelectionActive, calendarDay, periodLabel, getAppLanguage()]);
   // Rates are configuration, including rooms that have not opened yet.
   const rooms = view === 'rates' ? allRooms : roomScope.rooms;
   const calculationHistory = useStatisticsPhaseHistory(roomScope.history);
   const calculationNotifications = useMemo(() => (calendarSelectionActive ? daySnapshotMatches ? selectedDayNotifications : [] : notificationRows)
     .filter(row => Boolean(row.room_id && roomScope.roomIds.has(row.room_id))),
-  [calendarSelectionActive, daySnapshotMatches, selectedDayNotifications, notificationRows, roomScope]);
+  [calendarSelectionActive, daySnapshotMatches, selectedDayNotifications, notificationRows, roomScope, getAppLanguage()]);
   const calculationPeriod: Period = calendarSelectionActive ? 'den' : periodLabel;
   const calculationAnchorDate = calendarSelectionActive ? calendarDay : undefined;
   const selectedDayStartMs = useMemo(() => {
     const start = new Date(calendarDay);
     start.setHours(0, 0, 0, 0);
     return start.getTime();
-  }, [calendarDay]);
+  }, [calendarDay, getAppLanguage()]);
 
   // Count successfully decoded year responses, never elapsed time.
   useEffect(() => {
@@ -713,7 +725,7 @@ export function FinanceTab({
       map.set(row.operating_room_id, prev + workingSeconds / 3600);
     }
     return map;
-  }, [calculationHistory, rooms]);
+  }, [calculationHistory, rooms, getAppLanguage()]);
 
   const roomScheduledBusyHours = useMemo(() => {
     const result = new Map<string, number>();
@@ -728,7 +740,7 @@ export function FinanceTab({
       result.set(room.id, (result.get(room.id) ?? 0) + roomWorkingOverlapSeconds(room, start, end) / 3600);
     }
     return result;
-  }, [calculationHistory, rooms]);
+  }, [calculationHistory, rooms, getAppLanguage()]);
 
   // ── Sazba per sál (s lokálním override pro instant feedback) ─────────
   const getRate = useCallback((room: OperatingRoom): number | null => {
@@ -878,7 +890,7 @@ export function FinanceTab({
     }
 
     return result;
-  }, [calculationHistory, calculationNotifications, calendarSelectionActive, periodLabel, rooms, selectedDayStartMs, specialtyAllocations, specialtyDepartments]);
+  }, [calculationHistory, calculationNotifications, calendarSelectionActive, periodLabel, rooms, selectedDayStartMs, specialtyAllocations, specialtyDepartments, getAppLanguage()]);
 
   // ── Per-room cost analýza ────────────────────────────────────────────
   const roomFinance = useMemo(() => {
@@ -915,27 +927,26 @@ export function FinanceTab({
         delayedStartMinutes,
         delayedStartDays: operational?.delayedStartDays ?? 0,
         scheduledDaysWithOperation: operational?.scheduledDaysWithOperation ?? 0,
-        delayedStartCost: rate !== null && rate >= 0 ? (delayedStartMinutes / 60) * rate : null,
         lateSurgeon: operational?.lateSurgeon ?? 0,
         lateAnesthesiologist: operational?.lateAnesthesiologist ?? 0,
         patientNotReady: operational?.patientNotReady ?? 0,
         surgeonSpecialties: Array.from(operational?.surgeonSpecialties.entries() ?? [])
           .map(([name, count]) => ({ name, count }))
-          .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'cs')),
+          .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, getAppLocale())),
       };
     });
-  }, [rooms, getRate, roomBusyHours, roomScheduledBusyHours, calculationPeriod, calculationAnchorDate, calculationHistory, roomOperationalMetrics]);
+  }, [rooms, getRate, roomBusyHours, roomScheduledBusyHours, calculationPeriod, calculationAnchorDate, calculationHistory, roomOperationalMetrics, getAppLanguage()]);
 
   const workingOpsCount = useMemo(
     () => roomFinance.reduce((sum, room) => sum + room.opsCount, 0),
-    [roomFinance],
+    [roomFinance, getAppLanguage()],
   );
   const workingAvgUtilization = useMemo(
     () => {
       const knownCapacity = roomFinance.filter(room => room.capacityHours > 0);
       return knownCapacity.length > 0 ? knownCapacity.reduce((sum, room) => sum + room.utilizationPct, 0) / knownCapacity.length : 0;
     },
-    [roomFinance],
+    [roomFinance, getAppLanguage()],
   );
 
   /** Intenzita dnů v kalendáři = skutečný náklad uvnitř pracovní doby. */
@@ -966,7 +977,7 @@ export function FinanceTab({
     return Object.fromEntries(
       Array.from(costsByDay.entries()).map(([date, cost]) => [date, cost / maximum]),
     );
-  }, [calendarHistory, getRate, history, allRooms]);
+  }, [calendarHistory, getRate, history, allRooms, getAppLanguage()]);
 
   // ── Souhrnné metriky ─────────────────────────────────────────────────
   const summary = useMemo(() => {
@@ -989,7 +1000,7 @@ export function FinanceTab({
       configuredCount: configured.length,
       unconfiguredCount,
     };
-  }, [roomFinance]);
+  }, [roomFinance, getAppLanguage()]);
 
   // ── Edit handlers ────────────────────────────────────��───────────────
   const startEdit = (room: OperatingRoom) => {
@@ -1009,7 +1020,7 @@ export function FinanceTab({
     } else {
       const n = Number(trimmed.replace(',', '.'));
       if (!Number.isFinite(n) || n < 0) {
-        toast.error('Zadejte platnou nezápornou hodnotu nebo nechte pole prázdné pro zrušení sazby.');
+        toast.error(tr('Zadejte platnou nezápornou hodnotu nebo nechte pole prázdné pro zrušení sazby.'));
         return;
       }
       parsed = Math.round(n * 100) / 100;
@@ -1018,14 +1029,14 @@ export function FinanceTab({
     try {
       const ok = await updateRoomHourlyOperatingCost(roomId, parsed);
       if (!ok) {
-        toast.error('Uložení selhalo. Zkuste to prosím znovu.');
+        toast.error(tr('Uložení selhalo. Zkuste to prosím znovu.'));
         return;
       }
       // Optimisticky aktualizujeme lokální mapu — sazba je nyní uložena v DB
       setHourlyCostOverride(prev => ({ ...prev, [roomId]: parsed }));
       setEditingRoomId(null);
       setEditingValue('');
-      toast.success(parsed === null ? 'Sazba zrušena' : 'Sazba uložena');
+      toast.success(tr(parsed === null ? 'Sazba zrušena' : 'Sazba uložena'));
     } finally {
       setSavingRoomId(null);
     }
@@ -1043,7 +1054,7 @@ export function FinanceTab({
       d.setDate(d.getDate() - i);
       buckets.push({
         date: localDateKey(d),
-        label: d.toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric' }),
+        label: d.toLocaleDateString(getAppLocale(), { day: 'numeric', month: 'numeric' }),
         hours: 0,
         cost: 0,
       });
@@ -1075,7 +1086,7 @@ export function FinanceTab({
       }
     }
     return buckets;
-  }, [calculationHistory, calculationPeriod, rooms, getRate]);
+  }, [calculationHistory, calculationPeriod, rooms, getRate, getAppLanguage()]);
 
   // ── Cost breakdown by department ─────────────────────────────────────
   const departmentBreakdown = useMemo(() => {
@@ -1096,7 +1107,7 @@ export function FinanceTab({
         ops: data.ops,
       }))
       .sort((a, b) => b.value - a.value);
-  }, [roomFinance]);
+  }, [roomFinance, getAppLanguage()]);
 
   // ── Všechny sály seřazené podle nákladů ─────────────────────────────
   const allRoomsByCost = useMemo(
@@ -1104,11 +1115,11 @@ export function FinanceTab({
       if (a.configured !== b.configured) return a.configured ? -1 : 1;
       return (b.cost ?? 0) - (a.cost ?? 0);
     }),
-    [roomFinance],
+    [roomFinance, getAppLanguage()],
   );
   const topCostly = useMemo(
     () => allRoomsByCost.filter(r => r.configured).slice(0, 5),
-    [allRoomsByCost],
+    [allRoomsByCost, getAppLanguage()],
   );
 
   // Barvy oddělení podle pořadí
@@ -1167,9 +1178,9 @@ export function FinanceTab({
           phases,
         };
       });
-  }, [calculationHistory, roomFinance, rooms, summary.totalCost]);
+  }, [calculationHistory, roomFinance, rooms, summary.totalCost, getAppLanguage()]);
 
-  const roomPhaseCosts = useMemo(() => allRoomPhaseCosts.slice(0, 5), [allRoomPhaseCosts]);
+  const roomPhaseCosts = useMemo(() => allRoomPhaseCosts.slice(0, 5), [allRoomPhaseCosts, getAppLanguage()]);
 
   /**
    * Barva fáze se bere z nastavení workflow statusů, aby graf odpovídal
@@ -1207,7 +1218,7 @@ export function FinanceTab({
       map.set(name, fromSettings ?? fallback[fallbackIndex++ % fallback.length]);
     }
     return map;
-  }, [allRoomPhaseCosts, workflowStatuses]);
+  }, [allRoomPhaseCosts, workflowStatuses, getAppLanguage()]);
 
   const selectedCostRoom = useMemo(() => {
     if (!selectedCostRoomId) return null;
@@ -1219,10 +1230,10 @@ export function FinanceTab({
       share: summary.totalCost > 0 ? Math.round(((finance.cost ?? 0) / summary.totalCost) * 100) : 0,
       phases: phaseDetail?.phases ?? [],
     };
-  }, [selectedCostRoomId, roomFinance, allRoomPhaseCosts, summary.totalCost]);
+  }, [selectedCostRoomId, roomFinance, allRoomPhaseCosts, summary.totalCost, getAppLanguage()]);
   const selectedPhaseTotal = useMemo(
     () => selectedCostRoom?.phases.reduce((sum, phase) => sum + phase.cost, 0) ?? 0,
-    [selectedCostRoom],
+    [selectedCostRoom, getAppLanguage()],
   );
 
   /** Čtyři nejdražší sály do horní řady karet — jako nabídka na předloze. */
@@ -1232,7 +1243,7 @@ export function FinanceTab({
         .filter(r => r.configured)
         .sort((a, b) => (b.cost ?? 0) - (a.cost ?? 0))
         .slice(0, 4),
-    [roomFinance],
+    [roomFinance, getAppLanguage()],
   );
   const roomCostLabel = `Náklady za ${calculationPeriod}`;
 
@@ -1257,14 +1268,14 @@ export function FinanceTab({
           <DollarSign className="h-4 w-4" />
         </span>
         <div className="min-w-0">
-          <h3 className="stats-card-title truncate text-[15px] font-semibold tracking-tight" style={{ color: C.textHi }}>Hodinové sazby operačních sálů</h3>
-          <p className="mt-0.5 text-[10px]" style={{ color: C.muted }}>{historyLoading ? 'Načítám historii statusů…' : 'Kliknutím na hodnotu sazbu upravíte'}</p>
+          <h3 className="stats-card-title truncate text-[15px] font-semibold tracking-tight" style={{ color: C.textHi }}>{tr("Hodinové sazby operačních sálů")}</h3>
+          <p className="mt-0.5 text-[10px]" style={{ color: C.muted }}>{tr(historyLoading ? 'Načítám historii statusů…' : 'Kliknutím na hodnotu sazbu upravíte')}</p>
         </div>
-        <span className="ml-auto rounded-md px-2.5 py-1 text-[10px] font-medium tabular-nums" style={{ color: C.text, background: C.ghost, border: `1px solid ${C.border}` }}>{summary.configuredCount}/{rooms.length}</span>
+        <span className="ml-auto rounded-md px-2.5 py-1 text-[10px] font-medium tabular-nums" style={{ color: C.text, background: C.ghost, border: `1px solid ${C.border}` }}>{tr(summary.configuredCount)}/{tr(rooms.length)}</span>
       </div>
       <div className="my-4 h-px" style={{ background: C.border }} />
       <div className="grid gap-2.5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))]">
-        {roomFinance.map((rf, index) => {
+        {tr(roomFinance.map((rf, index) => {
           const room = rooms.find(r => r.id === rf.id);
           if (!room) return null;
           const isEditing = editingRoomId === rf.id;
@@ -1273,15 +1284,15 @@ export function FinanceTab({
           return (
             <div key={rf.id} className="group relative min-h-[126px] overflow-hidden rounded-lg p-3 transition-colors hover:bg-white/[0.035]" style={{ background: isEditing ? `${C.cyan}0c` : C.surface2, border: `1px solid ${isEditing ? `${C.cyan}65` : C.border}` }}>
               <div className="flex items-start gap-2.5">
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-[8px] font-mono" style={{ color: rf.configured ? C.cyan : C.yellow, background: rf.configured ? `${C.cyan}12` : `${C.yellow}12`, border: `1px solid ${rf.configured ? `${C.cyan}28` : `${C.yellow}28`}` }}>{String(index + 1).padStart(2, '0')}</span>
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-[8px] font-mono" style={{ color: rf.configured ? C.cyan : C.yellow, background: rf.configured ? `${C.cyan}12` : `${C.yellow}12`, border: `1px solid ${rf.configured ? `${C.cyan}28` : `${C.yellow}28`}` }}>{tr(String(index + 1).padStart(2, '0'))}</span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[11px] font-semibold" style={{ color: C.textHi }} title={rf.name}>{rf.name}</p>
-                  <p className="mt-0.5 truncate text-[9px]" style={{ color: C.muted }}>{rf.department || 'Bez přiřazeného oddělení'}</p>
+                  <p className="truncate text-[11px] font-semibold" style={{ color: C.textHi }} title={tr(rf.name)}>{tr(rf.name)}</p>
+                  <p className="mt-0.5 truncate text-[9px]" style={{ color: C.muted }}>{tr(rf.department || 'Bez přiřazeného oddělení')}</p>
                 </div>
               </div>
               <div className="mt-3 flex min-h-10 items-center justify-between gap-2 border-t pt-2.5" style={{ borderColor: C.border }}>
-                <span className="text-[8px] font-semibold uppercase tracking-[0.12em]" style={{ color: C.faint }}>Sazba</span>
-              {isEditing ? (
+                <span className="text-[8px] font-semibold uppercase tracking-[0.12em]" style={{ color: C.faint }}>{tr("Sazba")}</span>
+              {tr(isEditing ? (
                 <span className="ml-auto flex shrink-0 items-center gap-1.5">
                   <input
                     type="number"
@@ -1295,7 +1306,7 @@ export function FinanceTab({
                     }}
                     className="w-[96px] rounded-md px-2 py-1 text-right text-[20px] font-semibold leading-none tabular-nums tracking-tight"
                     style={{ background: 'var(--stats-ghost)', color: C.text, border: `1px solid ${C.cyan}`, outline: 'none' }}
-                    placeholder="0"
+                    placeholder={tr("0")}
                     min={0}
                     step={1}
                     disabled={isSaving}
@@ -1304,21 +1315,21 @@ export function FinanceTab({
                     type="button"
                     disabled={isSaving}
                     onClick={() => saveEdit(rf.id)}
-                    aria-label="Uložit sazbu"
+                    aria-label={tr("Uložit sazbu")}
                     className="flex h-8 w-8 items-center justify-center rounded-md transition-colors hover:bg-emerald-400/10 disabled:opacity-50"
                     style={{ background: `${C.green}0d`, color: C.green, border: `1px solid ${C.green}35` }}
-                    title="Uložit"
+                    title={tr("Uložit")}
                   >
-                    {isSaving ? <Hourglass size={15} /> : <Check size={16} strokeWidth={2.4} />}
+                    {tr(isSaving ? <Hourglass size={15} /> : <Check size={16} strokeWidth={2.4} />)}
                   </button>
                   <button
                     type="button"
                     disabled={isSaving}
                     onClick={cancelEdit}
-                    aria-label="Zrušit úpravu sazby"
+                    aria-label={tr("Zrušit úpravu sazby")}
                     className="flex h-8 w-8 items-center justify-center rounded-md transition-colors hover:bg-red-400/10 disabled:opacity-50"
                     style={{ background: `${C.red}0d`, color: C.red, border: `1px solid ${C.red}30` }}
-                    title="Zrušit"
+                    title={tr("Zrušit")}
                   >
                     <X size={16} strokeWidth={2.2} />
                   </button>
@@ -1327,8 +1338,8 @@ export function FinanceTab({
                 <button
                   type="button"
                   onClick={() => startEdit(room)}
-                  title="Upravit sazbu"
-                  aria-label={`Upravit sazbu sálu ${rf.name}`}
+                  title={tr("Upravit sazbu")}
+                  aria-label={t("Upravit sazbu sálu {0}", tr(rf.name))}
                   className="group/edit flex shrink-0 items-center gap-2 rounded-md px-2.5 py-1.5 tabular-nums transition-colors hover:bg-white/5"
                   style={{
                     background: 'var(--stats-surface)',
@@ -1336,25 +1347,25 @@ export function FinanceTab({
                     color: rf.configured ? C.text : C.faint,
                   }}
                 >
-                  {rf.configured ? (
+                  {tr(rf.configured ? (
                     <>
-                      <span className="text-[22px] font-semibold leading-none tracking-tight" style={{ color: C.textHi }}>{Math.round(rf.rate ?? 0).toLocaleString('cs-CZ')}</span>
-                      <span className="text-[10px] font-medium" style={{ color: C.muted }}>Kč/h</span>
+                      <span className="text-[22px] font-semibold leading-none tracking-tight" style={{ color: C.textHi }}>{tr(Math.round(rf.rate ?? 0).toLocaleString(getAppLocale()))}</span>
+                      <span className="text-[10px] font-medium" style={{ color: C.muted }}>{tr("Kč/h")}</span>
                     </>
                   ) : (
-                    <span className="text-[13px] font-medium" style={{ color: C.yellow }}>Nenastaveno</span>
-                  )}
+                    <span className="text-[13px] font-medium" style={{ color: C.yellow }}>{tr("Nenastaveno")}</span>
+                  ))}
                   <Pencil className="h-3.5 w-3.5 shrink-0" style={{ color: C.cyan }} strokeWidth={2.1} />
                 </button>
-              )}
+              ))}
               </div>
             </div>
           );
-        })}
+        }))}
       </div>
       <div className="mt-4 flex items-center justify-between border-t px-1 pt-3.5" style={{ borderColor: C.border }}>
-        <span className="text-[10px] font-semibold uppercase tracking-[0.12em]" style={{ color: C.faint }}>Průměrná sazba</span>
-        <span className="text-[12px] font-semibold tabular-nums" style={{ color: C.textHi }}>{fmtCZKShort(summary.avgRate)} Kč/h</span>
+        <span className="text-[10px] font-semibold uppercase tracking-[0.12em]" style={{ color: C.faint }}>{tr("Průměrná sazba")}</span>
+        <span className="text-[12px] font-semibold tabular-nums" style={{ color: C.textHi }}>{tr(fmtCZKShort(summary.avgRate))}{tr(" Kč/h")}</span>
       </div>
     </Card>
   );
@@ -1362,7 +1373,7 @@ export function FinanceTab({
   const reportMoney = (amount: number | null) => amount === null ? 'Sazba chybí' : `${formatNumber(amount, 0)} Kč`;
   const reportHours = (hours: number) => `${formatNumber(hours, 1)} h`;
   const reportScope = calendarSelectionActive
-    ? `Kalendářní den ${calendarDay.toLocaleDateString('cs-CZ', { day: 'numeric', month: 'long', year: 'numeric' })}, od 00:00 do 24:00. Filtr vybírá události podle času záznamu; délky fází se omezují na pracovní dobu sálu, nikoli na hranici kalendářního dne.`
+    ? `Kalendářní den ${calendarDay.toLocaleDateString(getAppLocale(), { day: 'numeric', month: 'long', year: 'numeric' })}, od 00:00 do 24:00. Filtr vybírá události podle času záznamu; délky fází se omezují na pracovní dobu sálu, nikoli na hranici kalendářního dne.`
     : `Vybrané období: ${periodLabel}. Výpočty používají načtenou historii tohoto období a nastavenou pracovní dobu sálů.`;
   const financeReportReady = financeLoadReady && !financeLoadError && !delayDataLoading && !delayDataReportError && (
     calendarSelectionActive
@@ -1370,7 +1381,24 @@ export function FinanceTab({
       : !historyLoading && !historyReportError
   );
 
+  const financeModel: Omit<FinanceModel, 'phaseColumns'> = {
+    rooms: allRoomsByCost, roomPhases: allRoomPhaseCosts, departments: departmentBreakdown, days: dailySeries, summary,
+    operations: workingOpsCount, utilization: roomFinance.some(room => room.capacityHours > 0) ? workingAvgUtilization : null,
+    yearly: calculationPeriod === 'rok', scopeNote: STATISTICS_ROOM_SCOPE_NOTE,
+  };
+  // Hlavička ukazuje vybraný den a počty sekcí; bez úplných dat jen den.
+  const headerCounts = financeLoadReady && !financeLoadError
+    ? { rooms: allRoomsByCost.length, phases: phaseColors.size, losses: allRoomsByCost.length, departments: departmentBreakdown.length, days: dailySeries.length } : null;
+  const onHeader = dashboard?.onHeader;
+  useEffect(() => {
+    // Sazby jsou nastavení: den i počty ostatních sekcí zůstávají, jak byly.
+    if (view === 'rates') return;
+    onHeader?.({ day: calendarSelectionActive ? calendarDay : null, counts: headerCounts });
+  }, [onHeader, calendarSelectionActive, calendarDay, JSON.stringify(headerCounts), view]);
+  useEffect(() => () => onHeader?.({ day: null, counts: null }), [onHeader]);
+
   useStatisticsReport(view === 'rates' ? 'sazby' : 'finance', view === 'rates' ? {
+    periodLabel: 'Aktuální nastavení',
     context: [
       'Aktuální hodinové sazby všech evidovaných operačních sálů. Výběr období nemění sazby a nepředstavuje historický přehled jejich změn.',
       `${summary.unconfiguredCount} sálů nemá nastavenou sazbu a není zahrnuto do finančních výpočtů.`,
@@ -1422,8 +1450,10 @@ export function FinanceTab({
     ],
     sections: [
       {
+        view: 'rooms',
         title: 'Náklady všech operačních sálů',
         description: 'Seřazeno podle nákladů. U sálů bez sazby nelze náklady vyčíslit; nulová sazba je platná. Částky jsou zaokrouhlené na celé koruny.',
+        chart: { kind: 'bars', unit: 'Kč', points: allRoomsByCost.map(room => ({ label: room.name, value: room.cost })) },
         columns: [{ label: 'Sál' }, { label: 'Oddělení' }, { label: 'Sazba', align: 'right' }, { label: 'Provoz', align: 'right' }, { label: 'Náklady', align: 'right' }],
         rows: allRoomsByCost.map(room => [
           room.name,
@@ -1435,6 +1465,7 @@ export function FinanceTab({
         emptyMessage: 'Žádné operační sály k zobrazení.',
       },
       {
+        view: 'rooms',
         title: 'Kapacita a výkonnost sálů',
         description: 'Kapacita odpovídá nastavené pracovní době po odečtení přestávek. Využití se poměřuje s touto kapacitou, nikoli s kalendářním časem.',
         columns: [{ label: 'Sál' }, { label: 'Provoz', align: 'right' }, { label: 'Kapacita', align: 'right' }, { label: 'Využití', align: 'right' }, { label: 'Výkony', align: 'right' }],
@@ -1442,25 +1473,31 @@ export function FinanceTab({
         emptyMessage: 'Žádné operační sály k zobrazení.',
       },
       {
+        view: 'losses',
         title: 'Prostoje mezi operacemi',
         description: 'Interval od konce operace k dalšímu začátku ve stejném kalendářním dni, omezený na pracovní dobu sálu. Náklad odpovídá délce prostoje krát hodinová sazba.',
+        chart: { kind: 'bars', unit: 'min', description: 'Délka prostojů podle sálů', points: allRoomsByCost.map(room => ({ label: room.name, value: room.capacityHours > 0 ? room.downtimeMinutes : null })) },
         columns: [{ label: 'Sál' }, { label: 'Prostoj', align: 'right' }, { label: 'Intervalů', align: 'right' }, { label: 'Náklad prostoje', align: 'right' }],
         rows: allRoomsByCost.map(room => [room.name, formatDuration(room.downtimeMinutes), room.downtimeIntervals, reportMoney(room.downtimeCost)]),
         emptyMessage: 'Žádné operační sály k zobrazení.',
       },
       {
+        view: 'losses',
         title: 'Pozdní začátek programu',
-        description: `Vyhodnocuje se první operace dne s ranním rozpisem odbornosti a známým začátkem pracovní doby. Zpoždění začíná až po toleranci ${LATEST_PROGRAM_START_GRACE_MINUTES} minut. Neúplný první den období se neporovnává; Bez rozpisu znamená, že není dostupný vyhodnotitelný den.`,
-        columns: [{ label: 'Sál' }, { label: 'Zpoždění', align: 'right' }, { label: 'Pozdní / vyhodnocené dny', align: 'right' }, { label: 'Náklad zpoždění', align: 'right' }],
+        description: [
+          tr(FINANCE_DELAY_COST_NOTE),
+          tr(`Vyhodnocuje se první operace dne s ranním rozpisem odbornosti a známým začátkem pracovní doby. Zpoždění začíná až po toleranci ${LATEST_PROGRAM_START_GRACE_MINUTES} minut. Neúplný první den období se neporovnává; Bez rozpisu znamená, že není dostupný vyhodnotitelný den.`),
+        ].join(' '),
+        columns: [{ label: 'Sál' }, { label: 'Zpoždění', align: 'right' }, { label: 'Pozdní / vyhodnocené dny', align: 'right' }],
         rows: allRoomsByCost.map(room => [
           room.name,
           room.scheduledDaysWithOperation > 0 ? formatDuration(room.delayedStartMinutes) : 'Bez rozpisu',
           room.scheduledDaysWithOperation > 0 ? `${room.delayedStartDays} / ${room.scheduledDaysWithOperation}` : 'Nelze porovnat s plánem',
-          room.scheduledDaysWithOperation > 0 ? reportMoney(room.delayedStartCost) : '—',
         ]),
         emptyMessage: 'Žádné operační sály k zobrazení.',
       },
       {
+        view: 'losses',
         title: 'Hlášení provozních příčin',
         description: 'Počty skutečně odeslaných hlášení v pracovní době sálů. Hlášení neobsahují dobu trvání, proto se nepřevádějí na minuty ani náklady.',
         columns: [{ label: 'Sál' }, { label: 'Pozdní operatér', align: 'right' }, { label: 'Pozdní anesteziolog', align: 'right' }, { label: 'Nepřipravený pacient', align: 'right' }],
@@ -1468,6 +1505,7 @@ export function FinanceTab({
         emptyMessage: 'Žádné operační sály k zobrazení.',
       },
       {
+        view: 'losses',
         title: 'Pozdní operatér podle odbornosti v rozpisu',
         description: 'Odbornost je převzatá z dopoledního nebo odpoledního rozpisu sálu v okamžiku hlášení; chybějící přiřazení zůstává výslovně uvedené.',
         columns: [{ label: 'Sál' }, { label: 'Odbornost' }, { label: 'Hlášení', align: 'right' }],
@@ -1475,8 +1513,10 @@ export function FinanceTab({
         emptyMessage: 'Bez hlášení pozdního operatéra.',
       },
       {
+        view: 'departments',
         title: 'Náklady podle oddělení',
         description: 'Součty sálů s nastavenou sazbou, bez omezení na největší oddělení.',
+        chart: { kind: 'bars', unit: 'Kč', points: departmentBreakdown.map(department => ({ label: department.label || 'Bez přiřazeného oddělení', value: department.value })) },
         columns: [{ label: 'Oddělení' }, { label: 'Provoz', align: 'right' }, { label: 'Výkony', align: 'right' }, { label: 'Náklady', align: 'right' }, { label: 'Podíl', align: 'right' }],
         rows: departmentBreakdown.map(department => [
           department.label || 'Bez přiřazeného oddělení',
@@ -1488,6 +1528,7 @@ export function FinanceTab({
         emptyMessage: 'Žádná oddělení s nastavenými sazbami.',
       },
       {
+        view: 'phases',
         title: 'Náklady jednotlivých fází podle sálů',
         description: 'Úplný rozpad všech sálů a fází s kladným vypočteným nákladem. Fáze s nulovým nákladem ani sály bez sazby nejsou v tomto rozpadu zahrnuty.',
         columns: [{ label: 'Sál' }, { label: 'Fáze' }, { label: 'Provoz', align: 'right' }, { label: 'Náklady', align: 'right' }, { label: 'Podíl nákladů sálu', align: 'right' }],
@@ -1500,16 +1541,24 @@ export function FinanceTab({
         ])),
         emptyMessage: 'Pro vybraný rozsah nejsou dostupné fáze s kladným vypočteným nákladem.',
       },
-      ...(dailySeries.length > 0 ? [{
+      ...(dailySeries.length > 0 || dashboard?.section === 'days' ? [{
+        view: 'days',
         title: 'Denní vývoj nákladů',
         description: calculationPeriod === 'rok'
           ? 'Stejně jako graf na obrazovce obsahuje denní řada posledních 30 kalendářních dnů i při výběru roku; nejde o celý roční rozpad. Hodiny zahrnují i sály bez sazby, náklady pouze sály s nastavenou sazbou.'
           : 'Stejná denní řada jako graf na obrazovce. Hodiny zahrnují i sály bez sazby, náklady pouze sály s nastavenou sazbou.',
+        chart: { kind: 'line' as const, unit: 'Kč' as const, points: dailySeries.map(day => ({ label: day.label, value: day.cost })) },
         columns: [{ label: 'Datum' }, { label: 'Provoz', align: 'right' as const }, { label: 'Náklady', align: 'right' as const }],
-        rows: dailySeries.map(day => [new Date(`${day.date}T12:00:00`).toLocaleDateString('cs-CZ'), reportHours(day.hours), reportMoney(day.cost)]),
+        rows: dailySeries.map(day => [new Date(`${day.date}T12:00:00`).toLocaleDateString(getAppLocale()), reportHours(day.hours), reportMoney(day.cost)]),
       }] : []),
     ],
-  });
+  }, view === 'rates' ? undefined : dashboard?.section);
+
+  if (view === 'rates' && dashboard) return <FinanceRates
+    rooms={roomFinance.map(room => ({ id: room.id, name: room.name, department: room.department, rate: room.rate }))}
+    average={summary.avgRate} median={medianRate} editingId={editingRoomId} editingValue={editingValue} savingId={savingRoomId}
+    onEdit={id => { const room = rooms.find(item => item.id === id); if (room) startEdit(room); }}
+    onValue={setEditingValue} onSave={saveEdit} onCancel={cancelEdit} />;
 
   if (view === 'rates') {
     return (
@@ -1519,25 +1568,24 @@ export function FinanceTab({
             <Card className={STATS_CARD_CLASS}>
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="min-w-0">
-                  <p className="text-[10px] font-medium" style={{ color: C.muted }}>Sazby</p>
-                  <h2 className="stats-card-title mt-1 text-[16px] font-semibold tracking-tight" style={{ color: C.textHi }}>Hodinové sazby operačních sálů</h2>
-                  <p className="mt-1 text-[11px]" style={{ color: C.muted }}>Hodnoty používané ve všech finančních výpočtech aplikace</p>
+                  <p className="text-[10px] font-medium" style={{ color: C.muted }}>{tr("Sazby")}</p>
+                  <h2 className="stats-card-title mt-1 text-[16px] font-semibold tracking-tight" style={{ color: C.textHi }}>{tr("Hodinové sazby operačních sálů")}</h2>
+                  <p className="mt-1 text-[11px]" style={{ color: C.muted }}>{tr("Hodnoty používané ve všech finančních výpočtech aplikace")}</p>
                 </div>
                 <span className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-[11px] font-medium tabular-nums" style={{ color: C.text, background: C.ghost, border: `1px solid ${C.border}` }}>
                   <DollarSign className="h-3.5 w-3.5" style={{ color: C.cyan }} />
-                  {fmtCZKShort(summary.avgRate)} Kč/h průměr
-                </span>
+                  {tr(fmtCZKShort(summary.avgRate))}{tr(" Kč/h průměr")}</span>
               </div>
 
               <div className="stats-kpi-strip mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
-                <KPIBlock label="Průměrná sazba" value={`${fmtCZKShort(summary.avgRate)} Kč/h`} sublabel="napříč nastavenými sály" icon={DollarSign} color={C.cyan} />
-                <KPIBlock label="Nastavené sály" value={`${summary.configuredCount}/${rooms.length}`} sublabel="zahrnuté do výpočtů" icon={Check} color={C.green} />
-                <KPIBlock label="Bez sazby" value={String(summary.unconfiguredCount)} sublabel="vyžadují doplnění" icon={AlertTriangle} color={summary.unconfiguredCount > 0 ? C.yellow : C.green} />
-                <KPIBlock label="Pokrytí sazeb" value={`${costCoverage} %`} sublabel="úplnost konfigurace" icon={Activity} color={C.purple} />
+                <KPIBlock label={tr("Průměrná sazba")} value={`${fmtCZKShort(summary.avgRate)} Kč/h`} sublabel="napříč nastavenými sály" icon={DollarSign} color={C.cyan} />
+                <KPIBlock label={tr("Nastavené sály")} value={`${summary.configuredCount}/${rooms.length}`} sublabel="zahrnuté do výpočtů" icon={Check} color={C.green} />
+                <KPIBlock label={tr("Bez sazby")} value={String(summary.unconfiguredCount)} sublabel="vyžadují doplnění" icon={AlertTriangle} color={summary.unconfiguredCount > 0 ? C.yellow : C.green} />
+                <KPIBlock label={tr("Pokrytí sazeb")} value={`${costCoverage} %`} sublabel="úplnost konfigurace" icon={Activity} color={C.purple} />
               </div>
             </Card>
 
-            {hourlyRatesPanel}
+            {tr(hourlyRatesPanel)}
           </div>
 
           <aside className="flex flex-col gap-4 xl:order-1">
@@ -1545,16 +1593,16 @@ export function FinanceTab({
               <div className="relative">
                 <div className="flex items-center justify-between gap-3">
                   <span className="grid h-8 w-8 place-items-center rounded-lg" style={{ color: C.cyan, background: C.surface2, border: `1px solid ${C.border}` }}><DollarSign className="h-4 w-4" /></span>
-                  <span className="rounded-full px-2.5 py-1 text-[8px] font-bold uppercase tracking-[0.13em]" style={{ color: costCoverage === 100 ? C.green : C.yellow, border: `1px solid ${costCoverage === 100 ? `${C.green}35` : `${C.yellow}35`}` }}>{costCoverage === 100 ? 'kompletní' : 'doplnit sazby'}</span>
+                  <span className="rounded-full px-2.5 py-1 text-[8px] font-bold uppercase tracking-[0.13em]" style={{ color: costCoverage === 100 ? C.green : C.yellow, border: `1px solid ${costCoverage === 100 ? `${C.green}35` : `${C.yellow}35`}` }}>{tr(costCoverage === 100 ? 'kompletní' : 'doplnit sazby')}</span>
                 </div>
-                <p className="mt-4 text-[9px] font-semibold uppercase tracking-[0.1em]" style={{ color: C.muted }}>Průměrná hodinová sazba</p>
-                <p className="mt-2 text-[32px] font-semibold leading-none tracking-tight tabular-nums" style={{ color: C.textHi }}>{Math.round(summary.avgRate).toLocaleString('cs-CZ')}</p>
-                <p className="mt-2 text-[11px]" style={{ color: C.muted }}>Kč za hodinu provozu sálu</p>
+                <p className="mt-4 text-[9px] font-semibold uppercase tracking-[0.1em]" style={{ color: C.muted }}>{tr("Průměrná hodinová sazba")}</p>
+                <p className="mt-2 text-[32px] font-semibold leading-none tracking-tight tabular-nums" style={{ color: C.textHi }}>{tr(Math.round(summary.avgRate).toLocaleString(getAppLocale()))}</p>
+                <p className="mt-2 text-[11px]" style={{ color: C.muted }}>{tr("Kč za hodinu provozu sálu")}</p>
 
                 <div className="mt-5">
                   <div className="flex items-center justify-between text-[10px]">
-                    <span style={{ color: C.muted }}>Pokrytí konfigurace</span>
-                    <span className="font-semibold tabular-nums" style={{ color: costCoverage === 100 ? C.green : C.cyan }}>{costCoverage} %</span>
+                    <span style={{ color: C.muted }}>{tr("Pokrytí konfigurace")}</span>
+                    <span className="font-semibold tabular-nums" style={{ color: costCoverage === 100 ? C.green : C.cyan }}>{tr(costCoverage)} %</span>
                   </div>
                   <div className="mt-2 h-2 overflow-hidden rounded-full" style={{ background: C.ghost }}>
                     <div className="h-full rounded-full" style={{ width: `${costCoverage}%`, background: C.cyan }} />
@@ -1562,17 +1610,17 @@ export function FinanceTab({
                 </div>
 
                 <div className="mt-5 space-y-2.5 border-t pt-4" style={{ borderColor: C.border }}>
-                  {[
-                    ['Nejvyšší sazba', highestRateRoom ? `${Math.round(highestRateRoom.rate ?? 0).toLocaleString('cs-CZ')} Kč/h` : '–'],
-                    ['Medián', `${Math.round(medianRate).toLocaleString('cs-CZ')} Kč/h`],
-                    ['Nejnižší sazba', lowestRateRoom ? `${Math.round(lowestRateRoom.rate ?? 0).toLocaleString('cs-CZ')} Kč/h` : '–'],
-                    ['Rozpětí', `${Math.round(rateSpread).toLocaleString('cs-CZ')} Kč/h`],
+                  {tr([
+                    ['Nejvyšší sazba', highestRateRoom ? `${Math.round(highestRateRoom.rate ?? 0).toLocaleString(getAppLocale())} Kč/h` : '–'],
+                    ['Medián', `${Math.round(medianRate).toLocaleString(getAppLocale())} Kč/h`],
+                    ['Nejnižší sazba', lowestRateRoom ? `${Math.round(lowestRateRoom.rate ?? 0).toLocaleString(getAppLocale())} Kč/h` : '–'],
+                    ['Rozpětí', `${Math.round(rateSpread).toLocaleString(getAppLocale())} Kč/h`],
                   ].map(([label, value]) => (
                     <div key={label} className="flex items-center justify-between gap-3">
-                      <span className="text-[11px]" style={{ color: C.muted }}>{label}</span>
-                      <span className="text-[11px] font-semibold tabular-nums" style={{ color: C.textHi }}>{value}</span>
+                      <span className="text-[11px]" style={{ color: C.muted }}>{tr(label)}</span>
+                      <span className="text-[11px] font-semibold tabular-nums" style={{ color: C.textHi }}>{tr(value)}</span>
                     </div>
-                  ))}
+                  )))}
                 </div>
               </div>
             </Card>
@@ -1580,17 +1628,17 @@ export function FinanceTab({
             <Card className={STATS_CARD_CLASS}>
               <div className="flex items-center gap-2.5">
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg" style={{ color: summary.unconfiguredCount > 0 ? C.yellow : C.green, background: C.ghost, border: `1px solid ${C.border}` }}>
-                  {summary.unconfiguredCount > 0 ? <AlertTriangle className="h-4 w-4" /> : <Check className="h-4 w-4" />}
+                  {tr(summary.unconfiguredCount > 0 ? <AlertTriangle className="h-4 w-4" /> : <Check className="h-4 w-4" />)}
                 </span>
                 <div>
-                  <h3 className="stats-card-title text-[15px] font-semibold tracking-tight" style={{ color: C.textHi }}>Stav konfigurace</h3>
-                  <p className="mt-0.5 text-[10px]" style={{ color: C.muted }}>Kontrola připravenosti výpočtů</p>
+                  <h3 className="stats-card-title text-[15px] font-semibold tracking-tight" style={{ color: C.textHi }}>{tr("Stav konfigurace")}</h3>
+                  <p className="mt-0.5 text-[10px]" style={{ color: C.muted }}>{tr("Kontrola připravenosti výpočtů")}</p>
                 </div>
               </div>
               <p className="mt-4 text-[11px] leading-5" style={{ color: C.text }}>
-                {summary.unconfiguredCount > 0
+                {tr(summary.unconfiguredCount > 0
                   ? `${summary.unconfiguredCount} ${summary.unconfiguredCount === 1 ? 'sál nemá' : 'sály nemají'} nastavenou sazbu a nejsou zahrnuté do finančních výpočtů.`
-                  : 'Všechny operační sály mají nastavenou sazbu a jsou zahrnuté do finančních výpočtů.'}
+                  : 'Všechny operační sály mají nastavenou sazbu a jsou zahrnuté do finančních výpočtů.')}
               </p>
             </Card>
           </aside>
@@ -1600,23 +1648,43 @@ export function FinanceTab({
     );
   }
 
+  if (dashboard) {
+    const loading = !financeLoadReady || Boolean(financeLoadError);
+    const order = (workflowStatuses ?? []).map(status => status.title || status.name);
+    const position = (name: string) => { const index = order.findIndex(title => title?.trim() === name); return index < 0 ? order.length : index; };
+    return <FinanceDashboard section={dashboard.section} scopeLabel={dashboard.scopeLabel}
+      model={loading ? null : { ...financeModel, phaseColumns: [...phaseColors].map(([name, color]) => ({ name, color })).sort((a, b) => position(a.name) - position(b.name)) }}
+      status={<div className={dashboardStyles.status}>
+        <p>{tr("Výsledky se zobrazí po načtení historie, notifikací a rozpisu odborností.")}</p>
+        {tr(financeLoadError ? <>
+          <p role="alert">{tr(financeLoadError)}</p>
+          <button type="button" onClick={() => setReload(value => value + 1)}>{tr("Zkusit znovu")}</button>
+        </> : <>
+          {tr(!(calendarSelectionActive ? selectedDayDataReady : periodDataReady) && <StatisticsPreloader progress={financeRecordProgress} label={tr(calendarSelectionActive ? 'Načítám finanční data vybraného dne…' : 'Načítám finanční data období…')} />)}
+          {tr(!delayDataReady && <StatisticsPreloader compact progress={financeScheduleProgress} label={tr("Načítám rozpis odborností…")} unitName="ročních rozpisů" />)}
+        </>)}
+      </div>}
+      day={calendarDay} daySelected={calendarSelectionActive} onDayChange={handleCalendarDayChange}
+      heat={financeCalendarHeat} today={operationalToday()} selectedRoomId={selectedCostRoomId} onSelectRoom={setSelectedCostRoomId} />;
+  }
+
   // Keep the date selection available while every required local source is
   // still pending or failed; no incomplete values are presented as zero costs.
   if (!financeLoadReady || financeLoadError) return <div className="flex flex-col gap-4">
     <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[280px_minmax(0,1fr)]">
       <GlassCalendar value={calendarDay} onChange={handleCalendarDayChange} heat={financeCalendarHeat} accent={C.accent} today={operationalToday()} />
       <div className="flex flex-col gap-4">
-        <Card title={calendarSelectionActive ? 'Finance vybraného dne' : 'Finanční statistiky'}>
-          <p className="text-xs" style={{ color: C.muted }}>Výsledky se zobrazí po načtení historie, notifikací a rozpisu odborností.</p>
-          {calendarSelectionActive && <button type="button" className="mt-3 min-h-11 rounded-lg border px-3 text-xs" style={{ color: C.text, borderColor: C.border }}
-            onClick={() => setCalendarSelectionActive(false)}>Zpět na období: {periodLabel}</button>}
+        <Card title={tr(calendarSelectionActive ? 'Finance vybraného dne' : 'Finanční statistiky')}>
+          <p className="text-xs" style={{ color: C.muted }}>{tr("Výsledky se zobrazí po načtení historie, notifikací a rozpisu odborností.")}</p>
+          {tr(calendarSelectionActive && <button type="button" className="mt-3 min-h-11 rounded-lg border px-3 text-xs" style={{ color: C.text, borderColor: C.border }}
+            onClick={() => setCalendarSelectionActive(false)}>{tr("Zpět na období: ")}{tr(periodLabel)}</button>)}
         </Card>
-        {financeLoadError ? <Card><p role="alert" className="text-sm" style={{ color: C.red }}>{financeLoadError}</p>
-          <button type="button" className="mt-3 min-h-11 rounded-lg border px-3 text-xs" style={{ color: C.text, borderColor: C.border }} onClick={() => setReload(value => value + 1)}>Zkusit znovu</button>
+        {tr(financeLoadError ? <Card><p role="alert" className="text-sm" style={{ color: C.red }}>{tr(financeLoadError)}</p>
+          <button type="button" className="mt-3 min-h-11 rounded-lg border px-3 text-xs" style={{ color: C.text, borderColor: C.border }} onClick={() => setReload(value => value + 1)}>{tr("Zkusit znovu")}</button>
         </Card> : <>
-          {!(calendarSelectionActive ? selectedDayDataReady : periodDataReady) && <StatisticsPreloader progress={financeRecordProgress} label={calendarSelectionActive ? 'Načítám finanční data vybraného dne…' : 'Načítám finanční data období…'} />}
-          {!delayDataReady && <StatisticsPreloader compact progress={financeScheduleProgress} label="Načítám rozpis odborností…" unitName="ročních rozpisů" />}
-        </>}
+          {tr(!(calendarSelectionActive ? selectedDayDataReady : periodDataReady) && <StatisticsPreloader progress={financeRecordProgress} label={tr(calendarSelectionActive ? 'Načítám finanční data vybraného dne…' : 'Načítám finanční data období…')} />)}
+          {tr(!delayDataReady && <StatisticsPreloader compact progress={financeScheduleProgress} label={tr("Načítám rozpis odborností…")} unitName="ročních rozpisů" />)}
+        </>)}
       </div>
     </div>
   </div>;
@@ -1624,7 +1692,7 @@ export function FinanceTab({
   // ─────────────────────────────────────────────────────────────────────
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-xs leading-relaxed" style={{ color: C.muted }}>{STATISTICS_ROOM_SCOPE_NOTE}</p>
+      <p className="text-xs leading-relaxed" style={{ color: C.muted }}>{tr(STATISTICS_ROOM_SCOPE_NOTE)}</p>
       {/* Souhrn a kalendář vlevo, náklady jednotlivých sálů v hlavním sloupci. */}
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[280px_minmax(0,1fr)]">
         <div className="flex flex-col gap-4 xl:order-2">
@@ -1633,21 +1701,20 @@ export function FinanceTab({
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="min-w-0">
                 <p className="text-[9px] uppercase font-medium tracking-[0.1em]" style={{ color: C.muted }}>
-                  Finance
-                </p>
+                  {tr("Finance")}</p>
                 <h2 className="stats-card-title mt-1 text-[16px] font-semibold tracking-tight" style={{ color: C.textHi }}>
-                  {calendarSelectionActive
-                    ? `Náklady provozu · ${calendarDay.toLocaleDateString('cs-CZ', { day: 'numeric', month: 'long', year: 'numeric' })}`
-                    : `Náklady provozu za ${periodLabel}`}
+                  {tr(calendarSelectionActive
+                    ? `Náklady provozu · ${calendarDay.toLocaleDateString(getAppLocale(), { day: 'numeric', month: 'long', year: 'numeric' })}`
+                    : `Náklady provozu za ${periodLabel}`)}
                 </h2>
-                {calendarSelectionActive && (
+                {tr(calendarSelectionActive && (
                   <div className="flex flex-wrap items-center gap-2 mt-2">
                     <span
                       className="inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-semibold"
                       style={{ color: C.accent, background: `${C.accent}14`, border: `1px solid ${C.accent}30` }}
                       aria-live="polite"
                     >
-                      {selectedDayLoading ? 'Načítám vybraný den…' : 'Statistiky vybraného dne'}
+                      {tr(selectedDayLoading ? 'Načítám vybraný den…' : 'Statistiky vybraného dne')}
                     </span>
                     <button
                       type="button"
@@ -1655,27 +1722,28 @@ export function FinanceTab({
                       className="text-[10px] font-semibold transition-opacity hover:opacity-80"
                       style={{ color: C.muted }}
                     >
-                      Zpět na období: {periodLabel}
+                      {tr("Zpět na období: ")}{tr(periodLabel)}
                     </button>
                   </div>
-                )}
+                ))}
               </div>
               <div className="flex flex-wrap gap-2.5">
                 <HeadChip
-                  label="Celkové náklady"
+                  label={tr("Celkové náklady")}
                   value={`${fmtCZKShort(summary.totalCost)} Kč`}
                   icon={Wallet}
                   color={C.accent}
                 />
                 <HeadChip
-                  label="Provozní hodiny"
-                  value={`${summary.totalHours.toFixed(1)} h`}
+                  label={tr("Provozní hodiny")}
+                  value={`${formatFixed(summary.totalHours, 1)} h`}
                   icon={Clock}
                   color={C.green}
                 />
               </div>
             </div>
 
+            <p className="mt-3 text-xs leading-relaxed" style={{ color: C.muted }}>{tr(FINANCE_DELAY_COST_NOTE)}</p>
             {/* Karty nejdražších sálů — částka, reálný průběh, metriky a detail */}
             <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-4 gap-2.5 mt-4">
               {featuredRooms.length > 0 ? (
@@ -1687,7 +1755,7 @@ export function FinanceTab({
                       value={fmtCZKShort(room.cost ?? 0)}
                       unit="Kč"
                       sub={room.name}
-                      caption={room.department}
+                      caption={tr(room.department)}
                       color={color}
                       costLabel={roomCostLabel}
                       onClick={() => setSelectedCostRoomId(room.id)}
@@ -1714,8 +1782,7 @@ export function FinanceTab({
                 })
               ) : (
                 <p className="col-span-full text-[12px] text-center py-6" style={{ color: C.muted }}>
-                  Žádný sál zatím nemá nastavenou hodinovou sazbu.
-                </p>
+                  {tr("Žádný sál zatím nemá nastavenou hodinovou sazbu.")}</p>
               )}
             </div>
           </Card>
@@ -1725,8 +1792,8 @@ export function FinanceTab({
             <Card className={STATS_CARD_CLASS}>
               <DistributionHeader
                 eyebrow="Finance"
-                title="Podíl na nákladech"
-                subtitle="Rozdělení nákladů jednotlivých sálů podle fází operačního cyklu"
+                title={tr("Podíl na nákladech")}
+                subtitle={tr("Rozdělení nákladů jednotlivých sálů podle fází operačního cyklu")}
                 badge={`${roomPhaseCosts.length} sálů`}
               />
 
@@ -1746,13 +1813,13 @@ export function FinanceTab({
                       {room.name}
                     </p>
                     <div className="w-full max-w-[170px] space-y-1">
-                      {room.phases.slice(0, 4).map(phase => (
+                      {tr(room.phases.slice(0, 4).map(phase => (
                         <div key={phase.name} className="flex items-center gap-1.5">
                           <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: phaseColors.get(phase.name) ?? C.accent }} />
-                          <span className="min-w-0 flex-1 truncate text-[10px]" style={{ color: C.muted }} title={phase.name}>{phase.name}</span>
-                          <span className="shrink-0 text-[10px] font-semibold tabular-nums" style={{ color: C.text }}>{fmtCZKShort(phase.cost)}</span>
+                          <span className="min-w-0 flex-1 truncate text-[10px]" style={{ color: C.muted }} title={tr(phase.name)}>{tr(phase.name)}</span>
+                          <span className="shrink-0 text-[10px] font-semibold tabular-nums" style={{ color: C.text }}>{tr(fmtCZKShort(phase.cost))}</span>
                         </div>
-                      ))}
+                      )))}
                     </div>
                   </div>
                 ))}
@@ -1770,57 +1837,56 @@ export function FinanceTab({
                   <Wallet className="h-4 w-4" />
                 </span>
                 <span className="rounded-full px-2.5 py-1 text-[8px] font-bold uppercase tracking-[0.13em]" style={{ color: C.accent, border: `1px solid ${C.accent}35` }}>
-                  reálná data
-                </span>
+                  {tr("reálná data")}</span>
               </div>
               <p className="mt-4 text-[9px] font-semibold uppercase tracking-[0.1em]" style={{ color: C.muted }}>
-                {calendarSelectionActive ? 'Souhrn vybraného dne' : 'Souhrn období'}
+                {tr(calendarSelectionActive ? 'Souhrn vybraného dne' : 'Souhrn období')}
               </p>
               <div className="mt-1 flex items-end gap-2">
-                <p className="text-[32px] font-semibold leading-none tracking-tight tabular-nums" style={{ color: C.textHi }}>{fmtCZKShort(summary.totalCost)}</p>
-                <span className="pb-1 text-[11px]" style={{ color: C.muted }}>Kč</span>
+                <p className="text-[32px] font-semibold leading-none tracking-tight tabular-nums" style={{ color: C.textHi }}>{tr(fmtCZKShort(summary.totalCost))}</p>
+                <span className="pb-1 text-[11px]" style={{ color: C.muted }}>{tr("Kč")}</span>
               </div>
-              <p className="mt-2 text-[11px]" style={{ color: C.muted }}>celkové náklady provozu · {periodLabel}</p>
+              <p className="mt-2 text-[11px]" style={{ color: C.muted }}>{tr("celkové náklady provozu · ")}{tr(periodLabel)}</p>
 
-              {departmentBreakdown.length > 0 && (
+              {tr(departmentBreakdown.length > 0 && (
                 <div className="mt-5">
                   <div className="flex h-2 overflow-hidden rounded-full" style={{ background: C.ghost }}>
-                    {departmentBreakdown.map((department, index) => (
+                    {tr(departmentBreakdown.map((department, index) => (
                       <span
                         key={department.label}
                         style={{
                           width: `${summary.totalCost > 0 ? (department.value / summary.totalCost) * 100 : 0}%`,
                           background: deptPalette[index % deptPalette.length],
                         }}
-                        title={`${department.label}: ${fmtCZKShort(department.value)} Kč`}
+                        title={t("{0}: {1} Kč", tr(department.label), tr(fmtCZKShort(department.value)))}
                       />
-                    ))}
+                    )))}
                   </div>
                   <div className="mt-4 space-y-2.5">
-                    {departmentBreakdown.slice(0, 3).map((department, index) => (
+                    {tr(departmentBreakdown.slice(0, 3).map((department, index) => (
                       <div key={department.label} className="flex items-center gap-2.5">
                         <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: deptPalette[index % deptPalette.length] }} />
-                        <span className="min-w-0 flex-1 truncate text-[10px]" style={{ color: C.muted }}>{department.label}</span>
-                        <span className="text-[11px] font-semibold tabular-nums" style={{ color: C.textHi }}>{fmtCZKShort(department.value)} Kč</span>
+                        <span className="min-w-0 flex-1 truncate text-[10px]" style={{ color: C.muted }}>{tr(department.label)}</span>
+                        <span className="text-[11px] font-semibold tabular-nums" style={{ color: C.textHi }}>{tr(fmtCZKShort(department.value))}{tr(" Kč")}</span>
                       </div>
-                    ))}
+                    )))}
                   </div>
                 </div>
-              )}
+              ))}
             </div>
 
             <div className="relative mt-5 flex flex-col gap-2.5 border-t pt-4" style={{ borderColor: C.border }}>
-              {[
+              {tr([
                 { label: 'Náklad / hodina', value: `${fmtCZKShort(summary.costPerHour)} Kč` },
                 { label: 'Náklad / výkon', value: `${fmtCZKShort(summary.costPerOperation)} Kč` },
                 { label: 'Průměrná sazba', value: `${fmtCZKShort(summary.avgRate)} Kč/h` },
                 { label: 'Výkonů v pracovní době', value: String(workingOpsCount) },
               ].map(row => (
                 <div key={row.label} className="flex items-center justify-between gap-2">
-                  <span className="text-[11px]" style={{ color: C.muted }}>{row.label}</span>
-                  <span className="text-[11px] font-semibold tabular-nums" style={{ color: C.text }}>{row.value}</span>
+                  <span className="text-[11px]" style={{ color: C.muted }}>{tr(row.label)}</span>
+                  <span className="text-[11px] font-semibold tabular-nums" style={{ color: C.text }}>{tr(row.value)}</span>
                 </div>
-              ))}
+              )))}
             </div>
           </Card>
 
@@ -1837,24 +1903,24 @@ export function FinanceTab({
       </div>
 
       {/* ─── DENNÍ TREND NÁKLADŮ ────────────────────────────────── */}
-      {dailySeries.length > 0 && (
-        <Card className={STATS_CARD_CLASS} title="Denní vývoj nákladů" subtitle="Skutečné hodiny × hodinová sazba" icon={TrendingUp} accent={C.accent}>
+      {tr(dailySeries.length > 0 && (
+        <Card className={STATS_CARD_CLASS} title={tr("Denní vývoj nákladů")} subtitle={tr("Skutečné hodiny × hodinová sazba")} icon={TrendingUp} accent={C.accent}>
           {/* Sloupce ve stejném vizuálním jazyce jako Přehled — hodnota nad
               sloupcem, popisek pod ním, žádné osy a mřížky navíc. */}
-          <StatSectionLabel>Náklady po dnech</StatSectionLabel>
+          <StatSectionLabel>{tr("Náklady po dnech")}</StatSectionLabel>
           <ColumnChart
             items={dailySeries.map(day => ({ label: day.label, value: day.cost, color: C.accent }))}
             height={150}
             format={fmtCZKShort}
-            emptyText="Žádné náklady v tomto období."
+            emptyText={tr("Žádné náklady v tomto období.")}
           />
 
         </Card>
-      )}
+      ))}
 
       {/* Náklady podle oddělení */}
       <PanelCard
-          title="Podle oddělení"
+          title={tr("Podle oddělení")}
           badge={`${departmentBreakdown.length}`}
           note="Součet přes sály oddělení"
           footer={departmentBreakdown.length > 0
@@ -1863,9 +1929,9 @@ export function FinanceTab({
           icon={Building2}
           accent={C.purple}
         >
-          {departmentBreakdown.length > 0 ? (
+          {tr(departmentBreakdown.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2">
-              {departmentBreakdown.map((d, i) => {
+              {tr(departmentBreakdown.map((d, i) => {
                 const color = deptPalette[i % deptPalette.length];
                 const share = summary.totalCost > 0 ? (d.value / summary.totalCost) * 100 : 0;
                 const relativeWidth = departmentBreakdown[0]?.value > 0
@@ -1886,22 +1952,21 @@ export function FinanceTab({
                         className="w-6 h-6 rounded-lg flex items-center justify-center text-[9px] font-mono tabular-nums shrink-0"
                         style={{ background: `${color}16`, color, border: `1px solid ${color}26` }}
                       >
-                        {String(i + 1).padStart(2, '0')}
+                        {tr(String(i + 1).padStart(2, '0'))}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="text-[11px] font-semibold truncate" style={{ color: C.textHi }} title={d.label}>
-                          {d.label}
+                        <p className="text-[11px] font-semibold truncate" style={{ color: C.textHi }} title={tr(d.label)}>
+                          {tr(d.label)}
                         </p>
                         <p className="text-[9px] mt-0.5" style={{ color: C.faint }}>
-                          {d.hours.toFixed(1)} h · {d.ops} výkonů
-                        </p>
+                          {tr(formatFixed(d.hours, 1))}{tr(" h · ")}{tr(d.ops)}{tr(" výkonů")}</p>
                       </div>
                       <div className="shrink-0 text-right">
                         <p className="text-[13px] font-semibold tabular-nums" style={{ color: C.textHi }}>
-                          {fmtCZKShort(d.value)} <span className="text-[9px]" style={{ color }}>Kč</span>
+                          {tr(fmtCZKShort(d.value))} <span className="text-[9px]" style={{ color }}>{tr("Kč")}</span>
                         </p>
                         <p className="text-[9px] tabular-nums mt-0.5" style={{ color }}>
-                          {share.toFixed(share >= 10 ? 0 : 1)} %
+                          {tr(formatFixed(share, share >= 10 ? 0 : 1))} %
                         </p>
                       </div>
                     </div>
@@ -1911,18 +1976,17 @@ export function FinanceTab({
                     </div>
                   </div>
                 );
-              })}
+              }))}
             </div>
           ) : (
             <p className="text-[11px] py-2 px-1" style={{ color: C.faint }}>
-              Žádná oddělení s nastavenými sazbami.
-            </p>
-          )}
+              {tr("Žádná oddělení s nastavenými sazbami.")}</p>
+          ))}
       </PanelCard>
 
       {/* Náklady podle všech sálů — plná šířka a responzivní mřížka */}
       <PanelCard
-          title="Náklady podle všech sálů"
+          title={tr("Náklady podle všech sálů")}
           badge={`${allRoomsByCost.length}`}
           note="Všechny sály se stejnými provozními údaji jako v záložce Sály"
           footer={allRoomsByCost.length > 0
@@ -1931,16 +1995,16 @@ export function FinanceTab({
           icon={Wallet}
           accent={C.accent}
         >
-          {allRoomsByCost.length > 0 ? (
+          {tr(allRoomsByCost.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3">
-              {allRoomsByCost.map(rf => {
+              {tr(allRoomsByCost.map(rf => {
                 return (
                   <YieldCard
                     key={rf.id}
                     value={rf.cost !== null ? fmtCZKShort(rf.cost) : '—'}
                     unit={rf.cost !== null ? 'Kč' : undefined}
                     sub={rf.name}
-                    caption={rf.department}
+                    caption={tr(rf.department)}
                     color={C.blue}
                     costLabel={roomCostLabel}
                     onClick={() => setSelectedCostRoomId(rf.id)}
@@ -1964,46 +2028,44 @@ export function FinanceTab({
                     ]}
                   />
                 );
-              })}
+              }))}
             </div>
           ) : (
             <p className="text-[11px] py-2 px-1" style={{ color: C.faint }}>
-              Žádné sály k zobrazení.
-            </p>
-          )}
+              {tr("Žádné sály k zobrazení.")}</p>
+          ))}
       </PanelCard>
 
       {/* ─── EFEKTIVITA NÁKLADŮ ────────────────────────────────── */}
-      <Card className={STATS_CARD_CLASS} title="Efektivita nákladů" subtitle="Klíčové indikátory pro řízení sálu" icon={Activity} accent={C.green} headingLevel={2}>
+      <Card className={STATS_CARD_CLASS} title={tr("Efektivita nákladů")} subtitle={tr("Klíčové indikátory pro řízení sálu")} icon={Activity} accent={C.green} headingLevel={2}>
         {/* Pilulkové dlaždice ve stylu předlohy — ikona ve čtverečku vlevo,
             popisek a hodnota vedle sebe. */}
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5">
-          <PillMetric label="Výkony v pracovní době" value={formatNumber(workingOpsCount)} icon={Activity} color={C.accent} />
+          <PillMetric label={tr("Výkony v pracovní době")} value={formatNumber(workingOpsCount)} icon={Activity} color={C.accent} />
           <PillMetric
-            label="Náklad / hodina"
+            label={tr("Náklad / hodina")}
             value={`${fmtCZKShort(summary.costPerHour)} Kč`}
             icon={Clock}
             color={C.cyan}
           />
           <PillMetric
-            label="Náklad / výkon"
+            label={tr("Náklad / výkon")}
             value={`${fmtCZKShort(summary.costPerOperation)} Kč`}
             icon={Coins}
             color={C.green}
           />
           <PillMetric
-            label="Vytížení"
-            value={roomFinance.some(room => room.capacityHours > 0) ? `${workingAvgUtilization.toFixed(0)}%` : '—'}
+            label={tr("Vytížení")}
+            value={roomFinance.some(room => room.capacityHours > 0) ? `${formatFixed(workingAvgUtilization, 0)}%` : '—'}
             icon={TrendingUp}
             color={C.purple}
           />
         </div>
       </Card>
 
-      {selectedCostRoom && (
+      {tr(selectedCostRoom && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
-          style={{ background: 'rgba(2, 8, 23, 0.78)', backdropFilter: 'blur(10px)' }}
+          className="app-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
           role="presentation"
           onClick={() => setSelectedCostRoomId(null)}
         >
@@ -2011,18 +2073,13 @@ export function FinanceTab({
             role="dialog"
             aria-modal="true"
             aria-labelledby="finance-room-detail-title"
-            className="relative w-full max-w-3xl max-h-[88vh] overflow-y-auto rounded-xl p-4 sm:p-5"
-            style={{
-              background: 'var(--stats-modal-bg, #10182a)',
-              border: `1px solid ${C.accent}38`,
-              boxShadow: '0 16px 48px rgba(0, 0, 0, 0.24)',
-            }}
+            className="app-dialog-surface relative w-full max-w-3xl max-h-[88dvh] overflow-y-auto p-4 sm:p-5"
             onClick={event => event.stopPropagation()}
           >
             <button
               type="button"
               onClick={() => setSelectedCostRoomId(null)}
-              aria-label="Zavřít detail nákladů"
+              aria-label={tr("Zavřít detail nákladů")}
               className="absolute right-4 top-4 w-8 h-8 rounded-lg flex items-center justify-center"
               style={{ background: 'var(--stats-ghost)', color: C.muted, border: `1px solid ${C.border}` }}
             >
@@ -2031,15 +2088,14 @@ export function FinanceTab({
 
             <div className="pr-12">
               <p className="text-[9px] uppercase font-semibold tracking-[0.1em]" style={{ color: C.muted }}>
-                Podíl na nákladech
-              </p>
+                {tr("Podíl na nákladech")}</p>
               <h3 id="finance-room-detail-title" className="stats-card-title text-[18px] font-semibold mt-1" style={{ color: C.textHi }}>
-                {selectedCostRoom.name}
+                {tr(selectedCostRoom.name)}
               </h3>
-              <p className="text-[12px] font-medium mt-1" style={{ color: C.muted }}>{selectedCostRoom.department}</p>
+              <p className="text-[12px] font-medium mt-1" style={{ color: C.muted }}>{tr(selectedCostRoom.department)}</p>
             </div>
 
-            {selectedCostRoom.phases.length > 0 ? (
+            {tr(selectedCostRoom.phases.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)] gap-4 items-center mt-4">
                 <div className="flex justify-center">
                   <DistributionRing
@@ -2055,7 +2111,7 @@ export function FinanceTab({
                 </div>
 
                 <div className="flex flex-col gap-2.5">
-                  {selectedCostRoom.phases.map(phase => {
+                  {tr(selectedCostRoom.phases.map(phase => {
                     const color = phaseColors.get(phase.name) ?? C.accent;
                     const phaseShare = selectedPhaseTotal > 0 ? (phase.cost / selectedPhaseTotal) * 100 : 0;
                     return (
@@ -2066,14 +2122,13 @@ export function FinanceTab({
                       >
                         <div className="flex items-center gap-2.5">
                           <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: color }} />
-                          <span className="text-[13px] font-semibold min-w-0 flex-1 leading-tight" style={{ color: C.textHi }} title={phase.name}>
-                            {phase.name}
+                          <span className="text-[13px] font-semibold min-w-0 flex-1 leading-tight" style={{ color: C.textHi }} title={tr(phase.name)}>
+                            {tr(phase.name)}
                           </span>
                           <span className="text-[13px] font-semibold tabular-nums shrink-0" style={{ color: C.textHi }}>
-                            {fmtCZKShort(phase.cost)} Kč
-                          </span>
+                            {tr(fmtCZKShort(phase.cost))}{tr(" Kč")}</span>
                           <span className="text-[11px] font-semibold tabular-nums w-10 text-right shrink-0" style={{ color }}>
-                            {phaseShare.toFixed(0)} %
+                            {tr(formatFixed(phaseShare, 0))} %
                           </span>
                         </div>
                         <div className="h-1.5 rounded-full overflow-hidden mt-2.5" style={{ background: 'var(--stats-ghost)' }}>
@@ -2081,108 +2136,98 @@ export function FinanceTab({
                         </div>
                       </div>
                     );
-                  })}
+                  }))}
                 </div>
               </div>
             ) : (
               <div className="rounded-lg py-8 px-4 text-center mt-4" style={{ background: 'var(--stats-ghost)', border: `1px solid ${C.border}` }}>
-                <p className="text-[13px] font-semibold" style={{ color: C.text }}>Pro tento sál nejsou dostupná data fází.</p>
-                <p className="text-[11px] mt-1" style={{ color: C.faint }}>Graf se zobrazí po zaznamenání provozu v daném období.</p>
+                <p className="text-[13px] font-semibold" style={{ color: C.text }}>{tr("Pro tento sál nejsou dostupná data fází.")}</p>
+                <p className="text-[11px] mt-1" style={{ color: C.faint }}>{tr("Graf se zobrazí po zaznamenání provozu v daném období.")}</p>
               </div>
-            )}
+            ))}
 
             <div className="mt-4 pt-4" style={{ borderTop: `1px solid ${C.border}` }}>
               <div className="flex flex-wrap items-end justify-between gap-2">
                 <div>
                   <p className="text-[10px] uppercase font-semibold tracking-[0.1em]" style={{ color: C.muted }}>
-                    Prostoje a zpoždění
-                  </p>
+                    {tr("Prostoje a zpoždění")}</p>
                   <p className="text-[12px] mt-1" style={{ color: C.muted }}>
-                    Skutečné události sálu za zvolené období
-                  </p>
+                    {tr("Skutečné události sálu za zvolené období")}</p>
                 </div>
                 <span className="text-[10px] font-medium" style={{ color: delayDataLoading ? C.yellow : C.green }}>
-                  {delayDataLoading ? 'Načítám rozpis…' : 'Data z databáze'}
+                  {tr(delayDataLoading ? 'Načítám rozpis…' : 'Data z databáze')}
                 </span>
               </div>
 
+              <p className="mt-3 text-xs leading-relaxed" style={{ color: C.muted }}>{tr(FINANCE_DELAY_COST_NOTE)}</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
                 <div className="rounded-lg p-3" style={{ background: 'var(--stats-ghost)', border: `1px solid ${C.border}` }}>
-                  <p className="text-[11px] font-semibold" style={{ color: C.textHi }}>Mezi operacemi</p>
+                  <p className="text-[11px] font-semibold" style={{ color: C.textHi }}>{tr("Mezi operacemi")}</p>
                   <p className="text-[26px] font-semibold tabular-nums mt-2 leading-none" style={{ color: C.orange }}>
-                    {formatDuration(selectedCostRoom.downtimeMinutes)}
+                    {tr(formatDuration(selectedCostRoom.downtimeMinutes))}
                   </p>
                   <div className="flex items-center justify-between gap-3 mt-3 text-[11px]">
-                    <span style={{ color: C.muted }}>{selectedCostRoom.downtimeIntervals} intervalů</span>
+                    <span style={{ color: C.muted }}>{tr(selectedCostRoom.downtimeIntervals)}{tr(" intervalů")}</span>
                     <span className="font-semibold tabular-nums" style={{ color: C.textHi }}>
-                      {selectedCostRoom.downtimeCost !== null
+                      {tr(selectedCostRoom.downtimeCost !== null
                         ? `${fmtCZKShort(selectedCostRoom.downtimeCost)} Kč`
-                        : 'Sazba chybí'}
+                        : 'Sazba chybí')}
                     </span>
                   </div>
                 </div>
 
                 <div className="rounded-lg p-3" style={{ background: 'var(--stats-ghost)', border: `1px solid ${C.border}` }}>
-                  <p className="text-[11px] font-semibold" style={{ color: C.textHi }}>Pozdní začátek programu</p>
+                  <p className="text-[11px] font-semibold" style={{ color: C.textHi }}>{tr("Pozdní začátek programu")}</p>
                   <p className="text-[26px] font-semibold tabular-nums mt-2 leading-none" style={{ color: C.yellow }}>
-                    {selectedCostRoom.scheduledDaysWithOperation > 0
+                    {tr(selectedCostRoom.scheduledDaysWithOperation > 0
                       ? formatDuration(selectedCostRoom.delayedStartMinutes)
-                      : 'Bez rozpisu'}
+                      : 'Bez rozpisu')}
                   </p>
-                  <div className="flex items-center justify-between gap-3 mt-3 text-[11px]">
-                    <span style={{ color: C.muted }}>
-                      {selectedCostRoom.scheduledDaysWithOperation > 0
-                        ? `${selectedCostRoom.delayedStartDays} z ${selectedCostRoom.scheduledDaysWithOperation} dnů pozdě`
-                        : 'Nelze porovnat s plánem'}
-                    </span>
-                    <span className="font-semibold tabular-nums" style={{ color: C.textHi }}>
-                      {selectedCostRoom.scheduledDaysWithOperation === 0
-                        ? '—'
-                        : selectedCostRoom.delayedStartCost !== null
-                          ? `${fmtCZKShort(selectedCostRoom.delayedStartCost)} Kč`
-                          : 'Sazba chybí'}
-                    </span>
-                  </div>
+                  <p className="mt-3 text-[11px]" style={{ color: C.muted }}>
+                    {tr(selectedCostRoom.scheduledDaysWithOperation > 0
+                      ? `${selectedCostRoom.delayedStartDays} z ${selectedCostRoom.scheduledDaysWithOperation} dnů pozdě`
+                      : 'Nelze porovnat s plánem')}
+                  </p>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
                 <div className="rounded-lg p-3" style={{ background: 'var(--stats-ghost)', border: `1px solid ${C.border}` }}>
-                  <p className="text-[11px] font-semibold" style={{ color: C.textHi }}>Pozdní operatér</p>
-                  <p className="text-[24px] font-semibold tabular-nums mt-1" style={{ color: C.purple }}>{selectedCostRoom.lateSurgeon}×</p>
+                  <p className="text-[11px] font-semibold" style={{ color: C.textHi }}>{tr("Pozdní operatér")}</p>
+                  <p className="text-[24px] font-semibold tabular-nums mt-1" style={{ color: C.purple }}>{tr(selectedCostRoom.lateSurgeon)}{tr("×")}</p>
                   <div className="flex flex-wrap gap-1.5 mt-2">
-                    {selectedCostRoom.surgeonSpecialties.length > 0 ? selectedCostRoom.surgeonSpecialties.map(item => (
+                    {tr(selectedCostRoom.surgeonSpecialties.length > 0 ? selectedCostRoom.surgeonSpecialties.map(item => (
                       <span
                         key={item.name}
                         className="px-2 py-1 rounded-full text-[9px] font-semibold"
                         style={{ color: C.text, background: `${C.purple}14`, border: `1px solid ${C.purple}28` }}
-                        title={item.name}
+                        title={tr(item.name)}
                       >
-                        {item.name} · {item.count}
+                        {tr(item.name)} · {tr(item.count)}
                       </span>
                     )) : (
-                      <span className="text-[10px]" style={{ color: C.faint }}>Bez hlášení</span>
-                    )}
+                      <span className="text-[10px]" style={{ color: C.faint }}>{tr("Bez hlášení")}</span>
+                    ))}
                   </div>
                 </div>
 
                 <div className="rounded-lg p-3" style={{ background: 'var(--stats-ghost)', border: `1px solid ${C.border}` }}>
-                  <p className="text-[11px] font-semibold" style={{ color: C.textHi }}>Pozdní anesteziolog</p>
-                  <p className="text-[24px] font-semibold tabular-nums mt-1" style={{ color: C.cyan }}>{selectedCostRoom.lateAnesthesiologist}×</p>
-                  <p className="text-[10px] mt-2" style={{ color: C.faint }}>Odeslaná hlášení</p>
+                  <p className="text-[11px] font-semibold" style={{ color: C.textHi }}>{tr("Pozdní anesteziolog")}</p>
+                  <p className="text-[24px] font-semibold tabular-nums mt-1" style={{ color: C.cyan }}>{tr(selectedCostRoom.lateAnesthesiologist)}{tr("×")}</p>
+                  <p className="text-[10px] mt-2" style={{ color: C.faint }}>{tr("Odeslaná hlášení")}</p>
                 </div>
 
                 <div className="rounded-lg p-3" style={{ background: 'var(--stats-ghost)', border: `1px solid ${C.border}` }}>
-                  <p className="text-[11px] font-semibold" style={{ color: C.textHi }}>Nepřipravený pacient</p>
-                  <p className="text-[24px] font-semibold tabular-nums mt-1" style={{ color: C.pink }}>{selectedCostRoom.patientNotReady}×</p>
-                  <p className="text-[10px] mt-2" style={{ color: C.faint }}>Odeslaná hlášení</p>
+                  <p className="text-[11px] font-semibold" style={{ color: C.textHi }}>{tr("Nepřipravený pacient")}</p>
+                  <p className="text-[24px] font-semibold tabular-nums mt-1" style={{ color: C.pink }}>{tr(selectedCostRoom.patientNotReady)}{tr("×")}</p>
+                  <p className="text-[10px] mt-2" style={{ color: C.faint }}>{tr("Odeslaná hlášení")}</p>
                 </div>
               </div>
 
             </div>
           </div>
         </div>
-      )}
+      ))}
     </div>
   );
 }

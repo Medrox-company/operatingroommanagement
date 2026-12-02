@@ -1,10 +1,11 @@
+import { readCzechPresentationFile } from '../helpers/presentation-source.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import postcss from 'postcss';
 
-const source = readFileSync(new URL('../../components/LoginPage.tsx', import.meta.url), 'utf8');
-const css = postcss.parse(readFileSync(new URL('../../components/login-orbit.css', import.meta.url), 'utf8'));
+const source = readCzechPresentationFile(new URL('../../components/LoginPage.tsx', import.meta.url), 'utf8');
+const css = postcss.parse(readCzechPresentationFile(new URL('../../components/login-orbit.css', import.meta.url), 'utf8'));
 function declarations(selector) {
   const values = {};
   css.walkRules(rule => { if (rule.selectors.includes(selector)) rule.walkDecls(d => { values[d.prop] = d.value; }); });
@@ -32,9 +33,8 @@ test('role tiles are translucent with white ink and redundant visible headings a
   assert.equal(tiles.color, '#FFFFFF');
   assert.match(tiles.background, /rgba\(202, 199, 255, .08\)/);
   assert.doesNotMatch(source, />Vaše role</);
-  for (const id of ['login-hospital', 'desktop-role-hospital']) {
-    assert.ok(source.includes(`<label htmlFor="${id}" className="sr-only">Zdravotnické zařízení</label>`));
-  }
+  assert.ok(source.includes('<label htmlFor="login-hospital" className="sr-only">Zdravotnické zařízení</label>'));
+  assert.ok(source.includes('<label htmlFor="desktop-role-hospital" className="sr-only">Zdravotnické zařízení</label>'));
 });
 test('login reuses Orbit artwork, neutral glass and lavender controls independent of legacy light/dark', () => {
   const tokens = declarations('.login-orbit.login-orbit.login-orbit');
@@ -42,7 +42,7 @@ test('login reuses Orbit artwork, neutral glass and lavender controls independen
   assert.equal(tokens['--orbit-login-glass'], 'rgba(146, 141, 190, .08)');
   assert.equal(tokens['--orbit-login-lavender'], 'linear-gradient(165deg, #EEECFF 0%, #C8C9FF 48%, #B9BFFF 100%)');
   assert.match(declarations('.login-orbit.login-orbit.mobile-login-page').background, /mobile-login-surgery\.webp/);
-  const detail = postcss.parse(readFileSync(new URL('../../components/mobile/mobile-room-orbit.css', import.meta.url), 'utf8'));
+  const detail = postcss.parse(readCzechPresentationFile(new URL('../../components/mobile/mobile-room-orbit.css', import.meta.url), 'utf8'));
   for (const [login, room] of [['glass', 'glass-surface'], ['lavender', 'action-surface'], ['glass-shadow', 'glass-shadow'], ['action-border', 'action-border'], ['action-shadow', 'action-shadow']]) {
     let reference;
     detail.walkDecls(`--mrd-orbit-${room}`, declaration => { reference = declaration.value; });

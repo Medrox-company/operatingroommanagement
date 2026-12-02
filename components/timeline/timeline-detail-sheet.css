@@ -1,0 +1,168 @@
+/* Room-day and cycle details share one compact, inset-grouped iOS surface.
+   The extra panel class keeps the workspace-wide tool dialogs unchanged. */
+.timeline-module-root .timeline-popup-overlay > .timeline-popup-panel.timeline-detail-sheet {
+  width: 680px;
+  max-width: 100%;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: #5c6b8a66 transparent;
+  container-type: inline-size;
+  container-name: timeline-detail;
+}
+
+.timeline-detail-sheet .timeline-popup-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 22px 24px 18px;
+  border-bottom: 1px solid var(--dialog-line);
+}
+.timeline-detail-sheet .timeline-popup-header > div { min-width: 0; }
+.timeline-detail-sheet .timeline-detail-eyebrow {
+  display: block;
+  margin-bottom: 8px;
+  color: #a5b5d2;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.timeline-detail-sheet .timeline-popup-header h2 {
+  color: #f2f5ff;
+  font-size: 24px;
+  font-weight: 500;
+  letter-spacing: -.035em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.timeline-detail-sheet .timeline-popup-header p {
+  margin-top: 8px;
+  color: #a5b5d2 !important;
+  font-size: 11px !important;
+  line-height: 1.5;
+  font-weight: 400;
+  letter-spacing: .015em !important;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+.timeline-detail-title-row { flex-wrap: wrap; gap: 8px 12px; }
+.timeline-detail-status { max-width: 100%; color: #e9efff !important; font-weight: 500; }
+.timeline-detail-sheet .timeline-popup-close {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: rgba(202, 217, 248, .09) !important;
+  box-shadow: none;
+}
+.timeline-detail-sheet .timeline-popup-close:hover { background: rgba(202, 217, 248, .18) !important; }
+.timeline-detail-sheet :is(button, summary):focus-visible { outline: 2px solid #c9deff; outline-offset: 3px; }
+.timeline-detail-warning:empty { display: none; }
+.timeline-detail-sheet .timeline-popup-journey-heading { align-items: center; margin-bottom: 12px; }
+.timeline-detail-sheet .timeline-popup-journey-title {
+  margin: 0;
+  color: #e8efff;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -.015em;
+  line-height: 1.4;
+}
+.timeline-detail-sheet .timeline-popup-journey-count { color: #a5b5d2; font-size: 10px; letter-spacing: .025em; }
+.timeline-detail-sheet :is(.timeline-popup-journey, .timeline-popup-facts, .timeline-popup-insights) {
+  border: 1px solid rgba(199, 215, 249, .1) !important;
+  border-radius: 18px !important;
+  background: rgba(193, 212, 249, .045) !important;
+  box-shadow: none;
+}
+.timeline-detail-sheet .timeline-popup-journey-summary {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  padding: 18px;
+  border-bottom-color: rgba(199, 215, 249, .1);
+}
+.timeline-detail-sheet .timeline-popup-journey-summary > div:first-child { padding-left: 0; }
+.timeline-detail-sheet .timeline-popup-journey-summary > div:first-child::before { display: none; }
+.timeline-detail-sheet .timeline-popup-journey-summary strong {
+  font-size: 36px !important;
+  font-weight: 400 !important;
+  letter-spacing: -.04em !important;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.timeline-detail-sheet .timeline-popup-journey-summary strong + span {
+  color: #e9efff !important;
+  font-size: 12px !important;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.timeline-detail-sheet .timeline-popup-journey-summary > div:first-child > p { color: #a5b5d2; font-size: 11px; line-height: 1.4; }
+.timeline-detail-sheet .timeline-popup-section-title {
+  color: #a5b5d2 !important;
+  font-size: 10px !important;
+  font-weight: 400 !important;
+  letter-spacing: .025em !important;
+  text-transform: none;
+}
+.timeline-detail-sheet .timeline-popup-data-bar { height: 8px; padding: 0; border: 0; border-radius: 4px !important; background: #b7c8e310; }
+
+/* A phase is one readable row: colour, full name, duration and measured share. */
+.timeline-detail-sheet .timeline-popup-phase-roadmap { display: block; padding: 0 16px; }
+.timeline-detail-sheet .timeline-popup-phase-roadmap::before { display: none; }
+.timeline-detail-sheet .timeline-popup-phase-roadmap-step {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) 90px 65px;
+  grid-template-areas: 'marker name time share' 'marker status time share';
+  column-gap: 12px;
+  row-gap: 2px;
+  align-items: center;
+  min-height: 54px;
+  padding: 10px 0;
+  text-align: left;
+}
+.timeline-detail-sheet .timeline-popup-phase-roadmap-step + .timeline-popup-phase-roadmap-step {
+  border-top: 1px solid rgba(199, 215, 249, .09);
+  box-shadow: none;
+}
+.timeline-detail-sheet .timeline-popup-phase-roadmap-step:hover { background: transparent; }
+.timeline-detail-sheet .timeline-popup-phase-roadmap-marker { grid-area: marker; width: 28px; height: 28px; border-radius: 50%; font-size: 10px; font-weight: 500; box-shadow: none !important; }
+.timeline-detail-sheet .timeline-popup-phase-roadmap-name { grid-area: name; display: block; min-height: 0; margin: 0; overflow: visible; color: #e9efff; font-size: 12px; font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; }
+.timeline-detail-sheet .timeline-popup-phase-roadmap-status { grid-area: status; margin: 0; color: #a5b5d2; font-size: 10px; font-weight: 400; letter-spacing: 0; text-transform: none; }
+.timeline-detail-sheet .timeline-popup-phase-roadmap-share { grid-area: share; margin: 0; color: #e9efff !important; text-align: right; font-size: 15px; font-weight: 500; letter-spacing: -.02em; }
+.timeline-detail-sheet .timeline-popup-phase-roadmap-time { grid-area: time; margin: 0; color: #c6d2e9; text-align: right; font-family: inherit; font-size: 11px; line-height: 1.4; }
+.timeline-detail-sheet .timeline-popup-phase-roadmap-accent { display: none; }
+.timeline-detail-sheet .timeline-popup-phase-roadmap-step[aria-current='step'] .timeline-popup-phase-roadmap-name { color: #fff; }
+.timeline-detail-sheet .timeline-popup-phase-roadmap-step[aria-current='step'] .timeline-popup-phase-roadmap-status { color: #c6d2e9 !important; }
+
+.timeline-detail-sheet .timeline-popup-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 16px 24px 24px; }
+.timeline-detail-sheet .timeline-popup-fact { padding: 12px 14px; gap: 10px; border: 0; box-shadow: 1px 0 0 rgba(199, 215, 249, .08), 0 1px 0 rgba(199, 215, 249, .08); }
+.timeline-detail-sheet .timeline-popup-fact dt { margin-bottom: 5px; color: #a5b5d2; font-size: 10px; font-weight: 400; letter-spacing: 0; line-height: 1.4; text-transform: none; }
+.timeline-detail-sheet .timeline-popup-fact dd { color: #edf2ff; font-size: 13px; font-weight: 500; line-height: 1.4; }
+.timeline-cycle-sheet .timeline-popup-facts { grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: 0; }
+.timeline-cycle-sheet .timeline-popup-fact { grid-column: span 2; }
+.timeline-cycle-sheet .timeline-popup-fact:nth-child(-n+2),
+.timeline-cycle-sheet .timeline-popup-facts:not(:has(> :nth-child(5))) .timeline-popup-fact { grid-column: span 3; }
+.timeline-detail-sheet .timeline-detail-disclosure { min-height: 64px; padding-block: 12px; list-style: none; cursor: pointer; }
+.timeline-detail-disclosure::-webkit-details-marker { display: none; }
+.timeline-detail-sheet .timeline-detail-disclosure h3 { font-size: 12px; font-weight: 500; letter-spacing: 0; }
+.timeline-detail-sheet .timeline-detail-disclosure p { color: #a5b5d2; font-size: 10px; line-height: 1.4; }
+.timeline-detail-chevron { color: #a5b5d2; transition: transform 160ms; }
+.timeline-popup-insights[open] .timeline-detail-chevron { transform: rotate(180deg); }
+.timeline-detail-sheet .timeline-popup-insight-list { grid-template-columns: 1fr; margin-top: 0; border-color: rgba(199, 215, 249, .1); }
+.timeline-detail-sheet .timeline-popup-insight + .timeline-popup-insight { border-left: 0; border-top: 1px solid rgba(199, 215, 249, .1); }
+.timeline-detail-sheet .timeline-popup-insight p { font-size: 12px; line-height: 1.5; }
+.timeline-detail-sheet .timeline-popup-insight p + p { color: #b5c4df; font-size: 11px; }
+
+@container timeline-detail (max-width: 540px) {
+  .timeline-detail-sheet .timeline-popup-header { padding: 18px; }
+  .timeline-detail-sheet .timeline-popup-header h2 { font-size: 21px; }
+  .timeline-detail-sheet .timeline-popup-journey-summary { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .timeline-detail-sheet .timeline-popup-phase-roadmap-step { grid-template-columns: 28px minmax(0, 1fr) 68px 54px; column-gap: 8px; }
+  .timeline-detail-sheet .timeline-popup-phase-roadmap-share { font-size: 13px; }
+  .timeline-detail-sheet .timeline-popup-fact { padding: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .timeline-detail-chevron { transition: none; }
+}

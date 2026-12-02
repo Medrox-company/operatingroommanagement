@@ -1,4 +1,8 @@
 'use client';
+// i18n-presentation-enabled
+import { tr } from '../../lib/i18n/translate';
+import { useAppLanguage } from '../../contexts/LanguageContext';
+
 
 import React, { useEffect, useId, useRef } from 'react';
 import { AlertCircle, ArrowRight, Lock, Unlock, MessageSquare } from 'lucide-react';
@@ -31,6 +35,7 @@ export default function MobileRoomQuickActions({
   onOpenDetail,
   onClose,
 }: MobileRoomQuickActionsProps) {
+  useAppLanguage();
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   const titleId = useId();
@@ -65,7 +70,7 @@ export default function MobileRoomQuickActions({
   };
 
   return (
-    <div className="mrq-backdrop" onClick={onClose}>
+    <div className="mrq-backdrop app-dialog-backdrop" onClick={onClose}>
       <div
         ref={dialogRef}
         role="dialog"
@@ -73,15 +78,15 @@ export default function MobileRoomQuickActions({
         aria-labelledby={titleId}
         aria-describedby={phaseId}
         tabIndex={-1}
-        className="mrq-dialog"
+        className="mrq-dialog app-dialog-surface"
         onClick={event => event.stopPropagation()}
         onKeyDown={keepFocusInside}
       >
-        <p className="mrq-kicker">Rychlé akce</p>
+        <p className="mrq-kicker">{tr("Rychlé akce")}</p>
         <h2 id={titleId} className="mrq-title room-name-nobreak">{room.name}</h2>
         <p id={phaseId} className="mrq-phase">
           <i style={{ background: phaseColor }} aria-hidden />
-          {phaseTitle}
+          {tr(phaseTitle)}
         </p>
 
         <div className="mrq-actions">
@@ -92,7 +97,7 @@ export default function MobileRoomQuickActions({
             onClick={() => { onEmergency(); onClose(); }}
           >
             <span className="mrq-box-icon" aria-hidden><AlertCircle /></span>
-            <span className="mrq-box-label">{room.isEmergency ? 'Zrušit stav nouze' : 'Stav nouze'}</span>
+            <span className="mrq-box-label">{tr(room.isEmergency ? 'Zrušit stav nouze' : 'Stav nouze')}</span>
           </button>
           <button
             type="button"
@@ -100,21 +105,19 @@ export default function MobileRoomQuickActions({
             data-active={room.isLocked || undefined}
             onClick={() => { onLock(); onClose(); }}
           >
-            <span className="mrq-box-icon" aria-hidden>{room.isLocked ? <Unlock /> : <Lock />}</span>
-            <span className="mrq-box-label">{room.isLocked ? 'Odemknout sál' : 'Uzamknout sál'}</span>
+            <span className="mrq-box-icon" aria-hidden>{tr(room.isLocked ? <Unlock /> : <Lock />)}</span>
+            <span className="mrq-box-label">{tr(room.isLocked ? 'Odemknout sál' : 'Uzamknout sál')}</span>
           </button>
         </div>
 
-        {onMessage && <button type="button" className="mrq-detail" onClick={() => { onClose(); onMessage(); }}>
+        {tr(onMessage && <button type="button" className="mrq-detail" onClick={() => { onClose(); onMessage(); }}>
           <MessageSquare size={18} strokeWidth={1.8} aria-hidden />
-          Odeslat zprávu
-        </button>}
+          {tr("Odeslat zprávu")}</button>)}
 
         <button type="button" className="mrq-detail" onClick={() => { onOpenDetail(); onClose(); }}>
-          Otevřít detail sálu
-          <ArrowRight size={16} strokeWidth={2} aria-hidden />
+          {tr("Otevřít detail sálu")}<ArrowRight size={16} strokeWidth={2} aria-hidden />
         </button>
-        <button type="button" className="mrq-close" onClick={onClose}>Zavřít</button>
+        <button type="button" className="mrq-close" onClick={onClose}>{tr("Zavřít")}</button>
       </div>
     </div>
   );

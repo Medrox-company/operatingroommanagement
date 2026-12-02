@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -11,9 +12,10 @@ const require = createRequire(import.meta.url);
 const compiled = source => ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
 function load(path, imports = {}) {
   const exports = {};
-  new Function('exports', 'require', compiled(readFileSync(new URL(path, import.meta.url), 'utf8')))(exports, name => {
+  new LocalizedFunction('exports', 'require', compiled(readFileSync(new URL(path, import.meta.url), 'utf8')))(exports, name => {
     if (Object.hasOwn(imports, name)) return imports[name];
     if (name.endsWith('.css')) return {};
+    if (name === './LiveClock') return () => null;
     return require(name);
   });
   return exports;
@@ -31,8 +33,12 @@ const ui = load('../../components/AcuteRequestsModule.tsx', {
   '../lib/acute-circular-timeline': {},
   '../hooks/useSharedClock': { useNowMinuteMs: () => NOW },
   '../hooks/useMediaQuery': { useMediaQuery: () => false },
+  './mobile/MobileShell': { MobileModuleHeader: ({ title }) => React.createElement('header', null, React.createElement('h1', null, title)) },
   './ModulePageHeading': heading,
+  './statistics/OverviewDayMetrics': { OverviewMeasures: ({ items }) => React.createElement('dl', null, items.map(item => React.createElement('div', { key: item.label }, React.createElement('dt', null, item.label), React.createElement('dd', null, item.value)))) },
   './statistics/AppCharts': { DayNavigator: () => null, GlassCalendar: () => null },
+  // Přepínač vzhledu Statistik v hlavičce na počítači; v testu výchozí tmavý vzhled.
+  './statistics/AstraAppearance': { AstraToneSwitch: () => null, useAstraTone: () => ({ tone: 'dark', switchTone() {} }) },
   './acute/display': display,
   './acute/AcuteDialogs': {},
   './acute/AcuteCircularTimeline': {},
@@ -331,24 +337,23 @@ test('cards render rank order, whole minutes, clinical priority and accessible d
   for (const match of html.matchAll(/<button[^>]*class="acute-card-hitarea"[^>]*>([\s\S]*?)<\/button>/g)) assert.doesNotMatch(match[1], /<button/);
 });
 
-test('empty request queue shows an accessible circular create control, not loading or error', () => {
+test('empty request queue shows the shared primary action when the user can create a request', () => {
   const empty = render(controller());
-  assert.match(empty, /<button[^>]*class="acute-empty-orb"[^>]*aria-label="Nový požadavek z prázdného přehledu"/);
-  assert.match(empty, /acute-empty-rings/);
-  assert.match(empty, /Kliknutím na kruh zadáte nový akutní výkon/);
+  assert.match(empty, /<button[^>]*class="stats-period-export"[^>]*aria-label="Nový požadavek z prázdného přehledu"/);
+  assert.match(empty, /Žádné čekající požadavky pro vybraný den/);
   assert.doesNotMatch(empty, /Ručně nastavené pořadí|role="progressbar"/);
   const busy = render(controller({ busy: true }));
-  assert.match(busy, /class="acute-empty-orb" disabled=""/);
+  assert.match(busy, /class="stats-period-export" disabled="" aria-label="Nový požadavek z prázdného přehledu"/);
   for (const state of [controller({ loading: true }), controller({ error: 'Chyba' }), controller({ requests: [request('a', 1)] })]) {
-    assert.doesNotMatch(render(state), /acute-empty-orb/);
+    assert.doesNotMatch(render(state), /Nový požadavek z prázdného přehledu/);
   }
 });
 
-test('read-only empty queue keeps its circular illustration without a create action', () => {
+test('read-only empty queue explains who can create requests', () => {
   const html = render(controller({ canManage: false }));
-  assert.match(html, /acute-empty-orb-readonly/);
+  assert.match(html, /class="acute-state acute-empty"/);
   assert.match(html, /Nové požadavky může zadávat koordinátor/);
-  assert.doesNotMatch(html, /Nový požadavek|<button[^>]*class="acute-empty-orb"/);
+  assert.doesNotMatch(html, /Nový požadavek/);
 });
 
 test('a changed rank visibly identifies the author as well as old/new position and reason', () => {

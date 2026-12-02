@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
+import { localPostgresTestDatabase } from '../helpers/local-postgres-server.js';
 
 const PG_BIN = process.env.ALLOCATION_TEST_PG_BIN || '/opt/homebrew/bin';
 const available = ['initdb', 'pg_ctl', 'psql'].every(name => existsSync(join(PG_BIN, name)));
@@ -13,10 +14,12 @@ test('allocation tenant integrity and grants on isolated PostgreSQL', { skip: !a
   // Synthetic local cluster only: no .env, remote connection or application data.
   const directory = mkdtempSync(join(tmpdir(), 'orm-allocation-postgres-'));
   const cluster = join(directory, 'cluster');
-  const run = (name, args, options = {}) => spawnSync(join(PG_BIN, name), args, { encoding: 'utf8', ...options });
-  const connection = ['-h', directory, '-p', '55586', '-U', 'allocation_test_owner', '-d', 'postgres', '-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose'];
+  // Bez platného LC_ALL se PostgreSQL na macOS nespustí (postmaster became multithreaded).
+  const run = (name, args, options = {}) => spawnSync(join(PG_BIN, name), args, { encoding: 'utf8', env: { ...process.env, LC_ALL: 'C' }, ...options });
+  const localDatabase = localPostgresTestDatabase(PG_BIN, 'allocation');
+  const connection = localDatabase?.connection ?? ['-h', directory, '-p', '55586', '-U', 'allocation_test_owner', '-d', 'postgres', '-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose'];
   const query = (sql, expectedCode) => {
-    const result = run('psql', connection, { input: sql });
+    const result = run('psql', connection, { input: localDatabase ? localDatabase.sql(sql) : sql });
     if (expectedCode) {
       assert.notEqual(result.status, 0, sql);
       assert.match(result.stderr, new RegExp(`ERROR:  ${expectedCode}:`), result.stderr);
@@ -33,11 +36,13 @@ test('allocation tenant integrity and grants on isolated PostgreSQL', { skip: !a
     VALUES ('a', '${room}', ${department ? `'${department}'` : 'NULL'}, '${date}', '${part}', '${kind}')`;
   let started = false;
   try {
+    if (!localDatabase) {
     const init = run('initdb', ['-D', cluster, '-A', 'trust', '-U', 'allocation_test_owner', '--no-locale']);
     assert.equal(init.status, 0, init.stderr);
     const start = run('pg_ctl', ['-D', cluster, '-l', join(directory, 'server.log'), '-o', `-k ${directory} -p 55586 -c listen_addresses=''`, '-w', 'start']);
     assert.equal(start.status, 0, start.stderr);
     started = true;
+    }
     query(`
       CREATE ROLE anon NOLOGIN;
       CREATE ROLE authenticated NOLOGIN;
@@ -148,6 +153,7 @@ test('allocation tenant integrity and grants on isolated PostgreSQL', { skip: !a
     });
   } finally {
     if (started) run('pg_ctl', ['-D', cluster, '-m', 'immediate', '-w', 'stop']);
+    localDatabase?.close();
     rmSync(directory, { recursive: true, force: true });
   }
 });

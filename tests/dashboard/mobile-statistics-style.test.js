@@ -1,9 +1,10 @@
+import { readCzechPresentationFile } from '../helpers/presentation-source.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import postcss from 'postcss';
 
-const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+const read = path => readCzechPresentationFile(new URL(path, import.meta.url), 'utf8');
 const css = postcss.parse(read('../../components/mobile/mobile-statistics.css'));
 const stats = read('../../components/StatisticsModule.tsx');
 const mobile = stats.slice(stats.indexOf('{/* ========== MOBILE'), stats.indexOf('{/* ========== DESKTOP'));
@@ -75,7 +76,7 @@ test('shared and custom statistics headings expose scoped hooks without changing
   }
   assert.match(mobile, /onClick=\{handlePrint\}/);
   assert.match(mobile, /onClick=\{handleExportPdf\}/);
-  assert.match(mobile, /<StatisticsNavigation value=\{tab\} onChange=\{setTab\}/);
+  assert.match(mobile, /<StatisticsNavigation value=\{navigationTab\} onChange=\{setTab\}/);
   for (const tab of ['prehled', 'saly', 'faze', 'finance', 'sazby', 'notifikace', 'zarizeni']) {
     assert.ok(mobile.includes(`tab === '${tab}'`));
   }

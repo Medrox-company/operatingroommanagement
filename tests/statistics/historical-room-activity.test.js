@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -10,7 +11,7 @@ const source = readFileSync(new URL('../../lib/statistics-room-activity.ts', imp
 const parsed = ts.createSourceFile('statistics-room-activity.ts', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
 const names = [
   'getRoomWorkingHours', 'getDayBreakMinutes', 'getRoomWorkingMinutes', 'getRoomTotalWorkingMinutes',
-  'countOperationsInWorkingHours', 'getPeriodStart', 'buildRoomOperationIntervals', 'mergeOperationIntervals',
+  'countOperationsInWorkingHours', 'operationStartsInWorkingHours', 'getPeriodStart', 'buildRoomOperationIntervals', 'mergeOperationIntervals',
   'workingMinutesFromIntervals', 'getRoomWorkingMinutesInWindow', 'calculateActiveMinutesInWorkingWindow',
   'calculateActiveTimeInWorkingHours', 'calculateRoomUtilization', 'calculateRoomUtilizationForDay',
   'dayBounds', 'operationalToday', 'buildTimeline', 'getArchivedOperationIntervals', 'getRecordedOperationStarts',
@@ -30,13 +31,46 @@ class FixedDate extends realDate {
 }
 const dayKeys = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 const exports = {};
-new Function('exports', 'Date', 'DAY_KEYS', 'OPERATIONAL_DAY_START_HOUR', js)(exports, FixedDate, dayKeys, 7);
+new LocalizedFunction('exports', 'Date', 'DAY_KEYS', 'OPERATIONAL_DAY_START_HOUR', js)(exports, FixedDate, dayKeys, 7);
 const h = exports.helpers;
 const at = (day, hour, minute = 0) => new realDate(2026, 8, day, hour, minute);
 const room = () => ({ id: 'pcho', currentStepIndex: 0, weeklySchedule: Object.fromEntries(dayKeys.map(day => [day, {
   enabled: false, startHour: 7, startMinute: 0, endHour: 15, endMinute: 0, breakMinutes: 0,
 }])) });
 const event = (event_type, day, hour, minute = 0) => ({ operating_room_id: 'pcho', event_type, timestamp: at(day, hour, minute).toISOString() });
+
+test('specialty statistics use the saved half-day at the start, without counting plan entries as operations', () => {
+  const load = (path, imports = {}) => {
+    const moduleExports = {};
+    const source = readFileSync(new URL(path, import.meta.url), 'utf8');
+    const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+    new LocalizedFunction('exports', 'require', compiled)(moduleExports, name => {
+      assert.ok(Object.hasOwn(imports, name), name);
+      return imports[name];
+    });
+    return moduleExports;
+  };
+  const { countOperationsByScheduledSpecialty } = load('../../lib/statistics-scheduled-specialties.ts', {
+    './room-specialty': load('../../lib/room-specialty.ts'), './statistics-room-activity': h,
+  });
+  const allocation = (date, dayPart, department, kind = 'SPECIALTY', roomId = 'pcho') => ({
+    operating_room_id: roomId, allocation_date: date, day_part: dayPart, department_id: department, allocation_kind: kind,
+  });
+  const history = ['2026-11-11T23:30:00Z', '2026-11-12T11:00:00Z', '2026-11-13T08:00:00Z', '2026-11-13T13:00:00Z']
+    .map(timestamp => ({ operating_room_id: 'pcho', event_type: 'operation_start', timestamp }));
+  const allocations = [
+    allocation('2026-11-12', 'AM', 'surgery'), allocation('2026-11-12', 'PM', 'ortho'),
+    allocation('2026-11-13', 'AM', 'surgery'), allocation('2026-11-13', 'PM', null, 'SERVICE'),
+    allocation('2026-11-13', 'AM', 'unused', 'SPECIALTY', 'other'),
+  ];
+  const departments = [
+    { id: 'surgery', name: 'Chirurgie', accent_color: '#14CBE8' }, { id: 'ortho', name: 'Ortopedie' }, { id: 'unused', name: 'Bez výkonu' },
+  ];
+  const result = countOperationsByScheduledSpecialty([{ id: 'pcho', department: 'Stálé oddělení' }, { id: 'other' }],
+    history, 'týden', allocations, departments, new realDate('2026-11-13T16:00:00Z'));
+  assert.deepEqual(result.map(({ label, count }) => [label, count]), [['Chirurgie', 2], ['Bez oboru v rozpisu', 1], ['Ortopedie', 1]]);
+  assert.equal(result[0].color, '#14CBE8');
+});
 
 test('disabled and missing schedules cannot erase recorded operation counts within the selected period', () => {
   const history = [event('operation_start', 14, 9), event('operation_start', 1, 9), event('operation_start', 16, 9),

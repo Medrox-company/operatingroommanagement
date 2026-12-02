@@ -1,0 +1,24 @@
+.timeline-desktop-workspace .timeline-room-track > .timeline-pause-block {
+  position: absolute;
+  z-index: 16;
+  min-width: 1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  pointer-events: none;
+  container: timeline-pause / inline-size;
+  border: 0;
+  border-top: 2px solid #22d3ee;
+  border-radius: 0;
+  background: color-mix(in srgb, #22d3ee 48%, var(--timeline-surface));
+  color: #edfcff;
+  box-shadow: none;
+}
+.timeline-pause-label { display: flex; align-items: center; gap: 5px; padding: 0 5px; white-space: nowrap; font-size: 11px; font-weight: 500; }
+@container timeline-pause (max-width: 62px) {
+  .timeline-pause-label > span { display: none; }
+}
+@container timeline-pause (max-width: 15px) {
+  .timeline-pause-label { display: none; }
+}

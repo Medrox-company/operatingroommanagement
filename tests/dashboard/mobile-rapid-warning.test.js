@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -84,7 +85,7 @@ function harness(overrides = {}, thresholdMinutes = 5) {
     '../../hooks/useOperationalThresholds': { useOperationalThresholds: () => ({ thresholds: { rapidSurgeryMinutes: thresholdMinutes } }) },
   };
   const mod = { exports: {} };
-  new Function('require', 'exports', 'module', 'window', outputText)(name => {
+  new LocalizedFunction('require', 'exports', 'module', 'window', outputText)(name => {
     assert.ok(Object.hasOwn(imports, name), `Unexpected rapid-warning dependency: ${name}`);
     return imports[name];
   }, mod.exports, mod, windowAdapter);

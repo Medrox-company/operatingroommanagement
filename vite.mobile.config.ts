@@ -29,6 +29,7 @@ export default defineConfig(({ mode }) => {
       'process.env.NEXT_PUBLIC_SUPABASE_URL': JSON.stringify(env.NEXT_PUBLIC_SUPABASE_URL || ''),
       'process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY': JSON.stringify(env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''),
       'process.env.NEXT_PUBLIC_APP_URL': JSON.stringify(env.NEXT_PUBLIC_APP_URL || 'https://www.operatingroom.eu'),
+      'process.env.NEXT_PUBLIC_OPERATINGROOM_TIMEZONE': JSON.stringify(env.NEXT_PUBLIC_OPERATINGROOM_TIMEZONE || 'Europe/Prague'),
     },
     build: {
       outDir: fileURLToPath(new URL('./mobile-dist', import.meta.url)),

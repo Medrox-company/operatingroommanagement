@@ -1,10 +1,11 @@
+import { readCzechPresentationFile } from '../helpers/presentation-source.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import postcss from 'postcss';
 
-const css = postcss.parse(readFileSync(new URL('../../components/mobile/mobile-navigation.css', import.meta.url), 'utf8'));
-const source = readFileSync(new URL('../../components/MobileNav.tsx', import.meta.url), 'utf8');
+const css = postcss.parse(readCzechPresentationFile(new URL('../../components/mobile/mobile-navigation.css', import.meta.url), 'utf8'));
+const source = readCzechPresentationFile(new URL('../../components/MobileNav.tsx', import.meta.url), 'utf8');
 
 function declarationsFor(selector) {
   const declarations = {};

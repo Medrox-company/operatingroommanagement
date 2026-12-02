@@ -1,0 +1,61 @@
+/* Keep all desktop controls beside the heading, including at tablet widths. */
+.flow-page-header {
+  --flow-header-gap: 18px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: end;
+  gap: clamp(12px, 2vw, 40px);
+  padding-right: 8px;
+}
+.flow-page-header :is(.flow-header-controls, .flow-header-modes, .flow-header-actions) {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--flow-header-gap);
+}
+.flow-page-header .flow-header-button {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 88px;
+  height: 60px;
+  padding: 0 4px 22px;
+  border: 0;
+  border-radius: 17px;
+  background: transparent;
+  box-shadow: none;
+  color: #96a2c2;
+  cursor: pointer;
+}
+.flow-page-header .flow-header-button > svg { width: 25px; height: 25px; stroke-width: 1.65; }
+.flow-page-header .flow-header-button > span {
+  position: absolute;
+  bottom: 7px;
+  left: 0;
+  width: 100%;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  text-align: center;
+  white-space: nowrap;
+}
+.flow-page-header .flow-header-button:hover { color: #f2f5fe; }
+.flow-page-header .flow-header-button[aria-pressed='true'] { color: #fff; }
+.flow-page-header .flow-header-button:focus-visible { outline: 2px solid #b8dcff; outline-offset: 2px; }
+@media (min-width: 768px) and (max-width: 1279px) {
+  .flow-page-header { --flow-header-gap: clamp(4px, .65vw, 8px); gap: clamp(8px, 1vw, 12px); }
+  .flow-page-header .flow-header-button {
+    width: clamp(48px, 5vw, 64px);
+    height: clamp(44px, 4vw, 50px);
+    padding: 0 2px 16px;
+  }
+  .flow-page-header .flow-header-button > svg { width: clamp(18px, 1.95vw, 25px); height: clamp(18px, 1.95vw, 25px); }
+  .flow-page-header .flow-header-button > span { font-size: clamp(8px, .8vw, 10px); bottom: 2px; }
+  .flow-page-header .app-module-kicker { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .flow-page-header { --flow-header-gap: 4px; }
+  .flow-page-header .flow-header-button { width: 40px; }
+}

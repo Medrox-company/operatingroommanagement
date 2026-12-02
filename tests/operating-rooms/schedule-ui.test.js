@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -21,7 +22,7 @@ function loadCallback(source, name, scope) {
   const js = ts.transpileModule(`exports.callback = (${expression.getText(parsed)});`, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText;
-  new Function('exports', ...Object.keys(scope), js)(exports, ...Object.values(scope));
+  new LocalizedFunction('exports', ...Object.keys(scope), js)(exports, ...Object.values(scope));
   return exports.callback;
 }
 

@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { createHash, webcrypto } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -10,7 +11,7 @@ const manifest = JSON.parse(readFileSync(new URL('three-r128-manifest.json', bas
 const runtime = readFileSync(new URL('three-r128-runtime.txt', base), 'utf8');
 const helperSource = readFileSync(new URL('../../lib/operativity-three-assets.ts', import.meta.url), 'utf8');
 const exports = {};
-new Function('exports', ts.transpileModule(helperSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(exports);
+new LocalizedFunction('exports', ts.transpileModule(helperSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(exports);
 
 test('the local classic Three.js runtime matches the pinned version, manifest and license', () => {
   const sha256 = value => createHash('sha256').update(value).digest('hex');

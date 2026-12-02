@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -13,7 +14,7 @@ function load(path, dependencies = {}, environment = {}) {
     fileName: path, compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React, esModuleInterop: true },
   });
   const module = { exports: {} };
-  new Function('require', 'module', 'exports', ...Object.keys(environment), outputText)(name => {
+  new LocalizedFunction('require', 'module', 'exports', ...Object.keys(environment), outputText)(name => {
     assert.ok(Object.hasOwn(dependencies, name), `Unexpected dependency: ${name}`);
     return dependencies[name];
   }, module, module.exports, ...Object.values(environment));
@@ -30,10 +31,17 @@ const display = load('lib/mobile-room-display.ts');
 const mobileTimeline = load('lib/mobile-timeline.ts', { './mobile-room-display': display });
 const warnings = load('lib/timeline-operational-warnings.ts');
 const unused = load('lib/timeline-unused-minutes.ts', { '../types': { DEFAULT_DAILY_BREAK_MINUTES: 30 } });
+const visibleRange = load('lib/timeline-visible-range.ts');
+const shiftEndMarker = load('components/timeline/TimelineShiftEndMarker.tsx', { react: React, '../../lib/timeline-visible-range': visibleRange });
 const icon = () => null;
 const weeklySchedule = Object.fromEntries(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
   .map(day => [day, { enabled: true, startHour: 7, startMinute: 0, endHour: 15, endMinute: 0, breakMinutes: 0 }]));
 const Row = load('components/timeline/TimelineRoomRow.tsx', {
+  './TimelineUtilizationCell': load('components/timeline/TimelineUtilizationCell.tsx', { react: React }),
+  './TimelinePauseSegments': load('components/timeline/TimelinePauseSegments.tsx', { react: React }),
+  './TimelineShiftEndMarker': shiftEndMarker,
+  '../../lib/timeline-pauses': load('lib/timeline-pauses.ts'),
+  '../../lib/timeline-visible-range': visibleRange,
   react: React, 'framer-motion': { motion: { div: 'div' } }, '../../types': { DEFAULT_WEEKLY_SCHEDULE: weeklySchedule },
   'lucide-react': { Lock: icon, AlertTriangle: icon, Activity: icon, Pause: icon, Phone: icon, BedDouble: icon, Biohazard: icon },
   './constants': constants, './utils': utils, '../../lib/timeline-operational-warnings': warnings,
@@ -141,6 +149,7 @@ test('mobile annotates the actual compact room track, hides an already-linked es
   const Mobile = load('components/mobile/MobileTimelineView.tsx', { react: React,
     'lucide-react': { ChevronLeft: icon, ChevronRight: icon, LocateFixed: icon },
     '../../lib/mobile-room-display': display, '../../lib/mobile-timeline': mobileTimeline,
+    '../../lib/timeline-visible-range': visibleRange, '../timeline/TimelineShiftEndMarker': shiftEndMarker,
     '../../lib/timeline-operational-warnings': warnings, '../../lib/timeline-unused-minutes': unused,
     '../../lib/acute-cycle-links': cycleLinks, '../../hooks/useAcuteCycleLinks': { useAcuteCycleLinks: () => ({ links: [] }) },
     '../timeline/CompletedAcuteCycleLabel': labels, '../timeline/AcuteProposalLane': proposals,
@@ -180,6 +189,7 @@ function hookHarness() {
   let hospital = 'hospital-1';
   let user = { id: 'user-1', role: 'aro' };
   let permissionLoading = false;
+  let connected = false;
   let swrArgs;
   let refIndex = 0;
   let callbackIndex = 0;
@@ -188,6 +198,7 @@ function hookHarness() {
   const callbacks = [];
   const listeners = new Map();
   const realtime = new Map();
+  const subscribed = new Map();
   const timers = new Map();
   let timerId = 0;
   let refreshes = 0;
@@ -209,18 +220,24 @@ function hookHarness() {
     '../contexts/HospitalContext': { useHospital: () => ({ activeHospitalId: hospital, loading: false }) },
     '../contexts/AuthContext': { useAuth: () => ({ user, permissionsLoading: permissionLoading,
       modules: [{ id: 'acute-requests', is_enabled: enabledModules }], hasModuleAccess: () => true }) },
-    '../contexts/RealtimeContext': { useHospitalRealtime: (table, callback) => realtime.set(table, callback) },
+    '../contexts/RealtimeContext': {
+      useRealtimeContext: () => ({ connected }),
+      useHospitalRealtime: (table, callback, onSubscribed) => {
+        realtime.set(table, callback);
+        subscribed.set(table, onSubscribed);
+      },
+    },
   }, {
     fetch: async (url, options) => { fetched = { url, options }; return { ok: true, json: async () => ({ links: responseLinks }) }; },
     window: { addEventListener: (name, callback) => listeners.set(name, callback), removeEventListener: name => listeners.delete(name) },
     setTimeout: callback => { timers.set(++timerId, callback); return timerId; }, clearTimeout: id => timers.delete(id),
   });
   const render = (...args) => { refIndex = 0; callbackIndex = 0; return hooks.useAcuteCycleLinks(...args); };
-  return { render, hooks, realtime, listeners, timers,
+  return { render, hooks, realtime, subscribed, listeners, timers,
     get args() { return swrArgs; }, get fetched() { return fetched; }, get refreshes() { return refreshes; },
     runEffect: () => effect(), setHospital: value => { hospital = value; }, setUser: value => { user = value; },
     setEnabledModules: value => { enabledModules = value; }, setPermissionsLoading: value => { permissionLoading = value; },
-    setResponseLinks: value => { responseLinks = value; } };
+    setResponseLinks: value => { responseLinks = value; }, setConnected: value => { connected = value; } };
 }
 
 test('link hook is separately gated by actual enabled module, user, permission load and caller scope', () => {
@@ -230,7 +247,6 @@ test('link hook is separately gated by actual enabled module, user, permission l
   assert.equal(h.args[0][2], 'user-1');
   assert.equal(h.args[0][3], 'aro');
   assert.equal(h.args[2].keepPreviousData, false);
-  assert.equal(h.args[2].refreshInterval, 30000);
   assert.equal(h.args[2].revalidateOnReconnect, true);
   assert.deepEqual(h.render(false).links, []);
   assert.equal(h.args[0], null);
@@ -270,21 +286,51 @@ test('link reads carry tenant identity, no-store and exact requested range, reje
   await assert.rejects(h.args[1](key), /zařízení nebo účet se změnil/);
 });
 
-test('realtime and custom refresh reject other tenants and coalesce phase events without local clinical writes', () => {
+test('healthy realtime cuts periodic requests by 75% and disconnect restores the original interval', () => {
+  const h = hookHarness();
+  h.render(true);
+  const disconnectedInterval = h.args[2].refreshInterval;
+  assert.equal(disconnectedInterval, 30_000);
+  h.setConnected(true);
+  h.render(true);
+  assert.equal(h.args[2].refreshInterval, disconnectedInterval * 4);
+  h.setConnected(false);
+  h.render(true);
+  assert.equal(h.args[2].refreshInterval, disconnectedInterval);
+});
+
+test('only cycle boundaries trigger a live refresh and simultaneous signals use one request', () => {
   const h = hookHarness();
   h.render(true);
   const cleanup = h.runEffect();
+  const history = h.realtime.get('room_status_history');
+  const event = (event_type, hospital_id = 'hospital-1', eventType = 'INSERT') => ({ eventType, new: { hospital_id, event_type } });
+  assert.equal(h.realtime.has('operating_rooms'), false);
   h.listeners.get('acuteCycleLinked')({ detail: { hospitalId: 'hospital-2' } });
-  h.realtime.get('operating_rooms')({ new: { hospital_id: 'hospital-2' } });
+  history(event('operation_start', 'hospital-2'));
+  history(event('operation_end', 'hospital-1', 'UPDATE'));
+  for (let index = 0; index < 100; index++) history(event('step_change'));
   assert.equal(h.timers.size, 0);
-  h.realtime.get('room_status_history')({ new: { hospital_id: 'hospital-1', event_type: 'operation_completed' } });
-  h.realtime.get('operating_rooms')({ new: { hospital_id: 'hospital-1' } });
+
+  history(event('operation_start'));
   h.listeners.get('acuteCycleLinked')({ detail: { hospitalId: 'hospital-1' } });
   assert.equal(h.timers.size, 1);
-  [...h.timers.values()][0]();
+  const flush = () => {
+    const work = [...h.timers.values()];
+    h.timers.clear();
+    work.forEach(run => run());
+  };
+  flush();
   assert.equal(h.refreshes, 1);
-  h.timers.clear();
-  h.listeners.get('acuteCycleLinked')({ detail: { hospitalId: 'hospital-1' } });
+
+  history(event('operation_end'));
+  flush();
+  assert.equal(h.refreshes, 2);
+  h.subscribed.get('room_status_history')();
+  flush();
+  assert.equal(h.refreshes, 3);
+
+  h.subscribed.get('room_status_history')();
   cleanup();
   assert.equal(h.timers.size, 0);
   assert.equal(h.listeners.size, 0);

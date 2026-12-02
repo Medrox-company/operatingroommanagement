@@ -1,0 +1,25 @@
+/* Karty sálů jsou jen v novém vzhledu Přehledu na obrazovce počítače. */
+.cards { display: none; }
+
+@media screen {
+  :global([data-stats-design='astra']) .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 12px; }
+  .card { display: grid; grid-template-rows: auto 1fr auto; min-width: 0; overflow: hidden; border-radius: 6px; box-shadow: var(--astra-edge); background: var(--astra-card); transition: transform .2s cubic-bezier(.2, .8, .2, 1), box-shadow .2s; }
+  .card:hover { transform: translateY(-2px); box-shadow: var(--astra-edge), 0 14px 30px -18px rgb(21 52 79 / 55%); }
+  .card header { padding: 13px 14px 0; }
+  .card h3 { margin: 0; color: var(--stats-text-strong); font-size: 12px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; text-wrap: balance; }
+  .card p { margin: 0; color: var(--stats-muted); font-size: 11px; line-height: 1.4; }
+  .numbers { display: flex; align-items: flex-end; gap: 16px; padding: 10px 14px 12px; }
+  .numbers p b { display: block; color: var(--stats-text-strong); font-size: 18px; font-weight: 600; letter-spacing: -.02em; line-height: 1.2; }
+  .bars { display: flex; align-items: flex-end; gap: 3px; height: 34px; margin-inline-start: auto; }
+  .bars i { width: 6px; min-height: 3px; border-radius: 3px; background: var(--astra-bar); }
+  .bars i[data-last] { background: var(--astra-data); }
+  .card footer { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 12px; white-space: nowrap; border-top: 1px solid var(--stats-border); background: var(--astra-tint); font-size: 11px; }
+  .status { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 6px; background: color-mix(in srgb, currentColor 13%, transparent); }
+  .status i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .status b { color: var(--stats-text-strong); font-weight: 500; }
+  .plain { color: var(--stats-muted); }
+  .overtime { color: var(--astra-danger); font-weight: 600; }
+}
+
+/* Styl Přehledu: karty sálů se zaoblením 14 px. */
+@media screen { :global([data-stats-design='astra']) .card { border-radius: 14px; } }

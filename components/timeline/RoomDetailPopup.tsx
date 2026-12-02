@@ -1,11 +1,16 @@
+import { formatFixed } from '../../lib/i18n/language';
+
+// i18n-presentation-enabled
+import { t, tr } from '../../lib/i18n/translate';
+import { getAppLocale, getAppLanguage } from '../../lib/i18n/language';
+import { useAppLanguage } from '../../contexts/LanguageContext';
 import React, { useMemo, useEffect, useState } from 'react';
 import { motion, useSpring, useMotionValueEvent } from 'framer-motion';
 import { OperatingRoom } from '../../types';
 import { useWorkflowStatusesContext } from '../../contexts/WorkflowStatusesContext';
-import { AlertTriangle, Check, CheckCircle2, ChevronLeft, Clock, Flag, Lightbulb, Stethoscope, Timer, TrendingUp, Users, X } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronLeft, Clock, Flag, Lightbulb, Stethoscope, Timer, TrendingUp, Users, X } from 'lucide-react';
 import { C } from './constants';
 import { getReadableTextColor } from './utils';
-import { MobileDesignSelector } from '../mobile/MobileShell';
 import { RapidSurgeryWarning } from '../room/RapidSurgeryWarning';
 import { useNowMs } from '../../hooks/useSharedClock';
 import { cyclePhaseMinutes } from '../../lib/timeline-cycle-statistics';
@@ -38,6 +43,7 @@ const polar = (angleDeg: number, radius: number) => {
 };
 
 const RoomDetailPopup: React.FC<RoomDetailPopupProps> = ({ room, onClose, cycleEndedAt }) => {
+  useAppLanguage();
   const { workflowStatuses } = useWorkflowStatusesContext();
   const activeStatuses = workflowStatuses;
   const [hoverDot, setHoverDot] = useState<number | null>(null);
@@ -74,7 +80,7 @@ const RoomDetailPopup: React.FC<RoomDetailPopupProps> = ({ room, onClose, cycleE
   // Skutečné minuty strávené v jednotlivých fázích (z historie aktuální operace)
   const phaseMinutes = useMemo(
     () => cyclePhaseMinutes(room.statusHistory, cycleStartMs, displayTimeMs),
-    [room.statusHistory, cycleStartMs, displayTimeMs],
+    [room.statusHistory, cycleStartMs, displayTimeMs, getAppLanguage()],
   );
 
   // Procentuální zastoupení jednotlivých fází. Jakmile existuje historie,
@@ -84,7 +90,7 @@ const RoomDetailPopup: React.FC<RoomDetailPopupProps> = ({ room, onClose, cycleE
     const measuredWeights = activeStatuses.map((_, index) => Math.max(0, phaseMinutes[index] || 0));
     const measuredTotal = measuredWeights.reduce((sum, value) => sum + value, 0);
     return measuredWeights.map(value => measuredTotal > 0 ? (value / measuredTotal) * 100 : 0);
-  }, [activeStatuses, phaseMinutes]);
+  }, [activeStatuses, phaseMinutes, getAppLanguage()]);
 
   const recommendations = useMemo(() => {
     const normalize = (value: string) => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -125,7 +131,7 @@ const RoomDetailPopup: React.FC<RoomDetailPopupProps> = ({ room, onClose, cycleE
     return hasMeasuredData
       ? [{ tone: 'good' as const, title: 'Průběh odpovídá očekávání', text: 'U zrychlitelných fází nebylo zjištěno významné překročení obvyklé doby.', color: C.green }]
       : [{ tone: 'info' as const, title: 'Sbíráme data pro doporučení', text: 'Doporučení se zobrazí po dokončení prvních měřených fází. Chirurgický výkon se do návrhů na zkrácení nezahrnuje.', color: C.cyan }];
-  }, [activeStatuses, phaseMinutes]);
+  }, [activeStatuses, phaseMinutes, getAppLanguage()]);
 
   // Uplynulý čas v aktuální fázi
   const elapsedInPhase = useMemo(() => {
@@ -135,7 +141,7 @@ const RoomDetailPopup: React.FC<RoomDetailPopupProps> = ({ room, onClose, cycleE
     const m = Math.floor(ms / 60000);
     const h = Math.floor(m / 60);
     return h > 0 ? `${h}h ${String(m % 60).padStart(2, '0')}m` : `${m} min`;
-  }, [room.phaseStartedAt, displayTimeMs]);
+  }, [room.phaseStartedAt, displayTimeMs, getAppLanguage()]);
 
   // Začátek operace + zbývá/skluz
   const operationStart = room.operationStartedAt
@@ -181,7 +187,7 @@ const RoomDetailPopup: React.FC<RoomDetailPopupProps> = ({ room, onClose, cycleE
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label={`Detail sálu ${room.name}`}
+      aria-label={t("Detail sálu {0}", room.name)}
     >
       {/* ════════ MOBILNÍ VARIANTA — fitness styl (tmavý sheet, kruhový ring) ════════ */}
       <motion.div
@@ -197,20 +203,19 @@ const RoomDetailPopup: React.FC<RoomDetailPopupProps> = ({ room, onClose, cycleE
           <div className="mobile-timeline-detail-header mobile-glass-card rounded-[24px] px-4 py-3 flex items-center justify-between gap-3">
             <button
               onClick={onClose}
-              aria-label="Zavřít detail sálu"
+              aria-label={tr("Zavřít detail sálu")}
               className="w-10 h-10 rounded-[14px] flex items-center justify-center active:scale-95 transition-transform shrink-0"
               style={{ background: 'var(--m-card-2)', border: '1px solid var(--m-border)', color: 'var(--m-text)' }}
             >
               <ChevronLeft className="w-5 h-5" />
             </button>
             <div className="text-center min-w-0 px-1">
-              <p className="text-[9px] font-bold uppercase tracking-[0.22em] truncate" style={{ color: 'var(--m-muted)' }}>Operační sál</p>
+              <p className="text-[9px] font-bold uppercase tracking-[0.22em] truncate" style={{ color: 'var(--m-muted)' }}>{tr("Operační sál")}</p>
               <h2 className="text-[18px] font-extrabold uppercase leading-tight truncate mt-1" style={{ color: 'var(--m-text-strong)' }}>{room.name}</h2>
               <p className="text-[10px] uppercase tracking-[0.18em] mt-1 truncate" style={{ color: 'var(--m-muted)' }}>
-                {room.department || 'Operační sál'}
+                {(room.department || tr('Operační sál'))}
               </p>
             </div>
-            <MobileDesignSelector />
           </div>
         </div>
 
@@ -219,7 +224,7 @@ const RoomDetailPopup: React.FC<RoomDetailPopupProps> = ({ room, onClose, cycleE
           className="flex-1 overflow-y-auto hide-scrollbar px-5 pt-5"
           style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 28px)' }}
         >
-          {!isCompletedCycle && <RapidSurgeryWarning room={room} statuses={activeStatuses} className="mb-5" />}
+          {tr(!isCompletedCycle && <RapidSurgeryWarning room={room} statuses={activeStatuses} className="mb-5" />)}
 
           <section className="mobile-timeline-progress-card rounded-[26px] px-4 pt-5 pb-6 mb-5">
           {/* Aktivní status */}
@@ -228,13 +233,13 @@ const RoomDetailPopup: React.FC<RoomDetailPopupProps> = ({ room, onClose, cycleE
               className="inline-flex items-center gap-2 px-4 h-9 rounded-full text-[12px] font-bold"
               style={{ background: stepColor, color: stepTextColor, boxShadow: `0 8px 24px ${stepColor}45` }}
             >
-              {isActive && (
+              {tr(isActive && (
                 <span className="relative flex h-1.5 w-1.5">
                   <span className="absolute inline-flex h-full w-full rounded-full opacity-60 animate-ping" style={{ background: stepTextColor }} />
                   <span className="relative inline-flex rounded-full h-1.5 w-1.5" style={{ background: stepTextColor }} />
                 </span>
-              )}
-              {statusLabel}
+              ))}
+              {tr(statusLabel)}
             </span>
           </div>
 
@@ -257,11 +262,11 @@ const RoomDetailPopup: React.FC<RoomDetailPopupProps> = ({ room, onClose, cycleE
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <p className="text-[12px] font-medium" style={{ color: 'var(--m-muted)' }}>Průběh</p>
+                <p className="text-[12px] font-medium" style={{ color: 'var(--m-muted)' }}>{tr("Průběh")}</p>
                 <p className="text-[44px] font-black tabular-nums leading-none mt-1" style={{ color: 'var(--m-text-strong)' }}>
-                  {progressPercent}<span className="text-[22px] font-bold" style={{ color: 'var(--m-muted)' }}>%</span>
+                  {tr(progressPercent)}<span className="text-[22px] font-bold" style={{ color: 'var(--m-muted)' }}>%</span>
                 </p>
-                <p className="text-[11px] mt-1.5" style={{ color: 'var(--m-muted)' }}>{isCompletedCycle ? 'Celý cyklus' : `krok ${stepIndex + 1} z ${totalSteps}`}</p>
+                <p className="text-[11px] mt-1.5" style={{ color: 'var(--m-muted)' }}>{tr(isCompletedCycle ? 'Celý cyklus' : `krok ${stepIndex + 1} z ${totalSteps}`)}</p>
               </div>
               {/* Pilulka cíle — jako „Goal: 10,000" */}
               <div
@@ -270,9 +275,9 @@ const RoomDetailPopup: React.FC<RoomDetailPopupProps> = ({ room, onClose, cycleE
               >
                 <Flag className="w-3 h-3" style={{ color: 'var(--m-muted)' }} />
                 <span className="text-[11px] font-semibold tabular-nums" style={{ color: 'var(--m-text)' }}>
-                  {isCompletedCycle ? 'Konec' : 'Cíl'}: {room.estimatedEndTime
-                    ? new Date(room.estimatedEndTime).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' })
-                    : '—'}
+                  {tr(isCompletedCycle ? 'Konec' : 'Cíl')}: {tr(room.estimatedEndTime
+                    ? new Date(room.estimatedEndTime).toLocaleTimeString(getAppLocale(), { hour: '2-digit', minute: '2-digit' })
+                    : '—')}
                 </span>
               </div>
             </div>
@@ -281,12 +286,12 @@ const RoomDetailPopup: React.FC<RoomDetailPopupProps> = ({ room, onClose, cycleE
 
           {/* ── Tři statistické karty ── */}
           <div className="grid grid-cols-3 gap-2.5 mb-6">
-            {[
+            {tr([
               {
                 icon: Clock,
                 label: 'Začátek',
                 value: operationStart
-                  ? operationStart.toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' })
+                  ? operationStart.toLocaleTimeString(getAppLocale(), { hour: '2-digit', minute: '2-digit' })
                   : '--:--',
                 unit: 'čas',
                 color: stepColor,
@@ -301,7 +306,7 @@ const RoomDetailPopup: React.FC<RoomDetailPopupProps> = ({ room, onClose, cycleE
               {
                 icon: Flag,
                 label: isCompletedCycle ? 'Konec' : remainingInfo ? (remainingInfo.label === 'ZBÝVÁ' ? 'Zbývá' : 'Přesah') : 'Zbývá',
-                value: isCompletedCycle ? cycleEndedAt.toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' }) : remainingInfo?.text || '—',
+                value: isCompletedCycle ? cycleEndedAt.toLocaleTimeString(getAppLocale(), { hour: '2-digit', minute: '2-digit' }) : remainingInfo?.text || '—',
                 unit: isCompletedCycle ? 'skutečnost' : 'odhad',
                 color: remainingInfo?.color || stepColor,
               },
@@ -313,12 +318,12 @@ const RoomDetailPopup: React.FC<RoomDetailPopupProps> = ({ room, onClose, cycleE
                   className="mobile-timeline-detail-card rounded-[20px] px-3 py-4 flex flex-col items-center text-center"
                 >
                   <Icon className="w-4 h-4 mb-2" style={{ color: card.color }} />
-                  <p className="text-[10px] font-medium mb-1" style={{ color: 'var(--m-muted)' }}>{card.label}</p>
-                  <p className="text-[15px] font-bold tabular-nums leading-tight" style={{ color: 'var(--m-text-strong)' }}>{card.value}</p>
-                  <p className="text-[9px] mt-0.5" style={{ color: 'var(--m-faint)' }}>{card.unit}</p>
+                  <p className="text-[10px] font-medium mb-1" style={{ color: 'var(--m-muted)' }}>{tr(card.label)}</p>
+                  <p className="text-[15px] font-bold tabular-nums leading-tight" style={{ color: 'var(--m-text-strong)' }}>{tr(card.value)}</p>
+                  <p className="text-[9px] mt-0.5" style={{ color: 'var(--m-faint)' }}>{tr(card.unit)}</p>
                 </div>
               );
-            })}
+            }))}
           </div>
 
           {/* ── Tým ── */}
@@ -338,8 +343,8 @@ const RoomDetailPopup: React.FC<RoomDetailPopupProps> = ({ room, onClose, cycleE
                   <Icon className="w-4 h-4" style={{ color: stepColor }} />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[10px]" style={{ color: 'var(--m-muted)' }}>{label}</p>
-                  <p className="text-[13px] font-semibold truncate" style={{ color: 'var(--m-text-strong)' }}>{value}</p>
+                  <p className="text-[10px]" style={{ color: 'var(--m-muted)' }}>{tr(label)}</p>
+                  <p className="text-[13px] font-semibold truncate" style={{ color: 'var(--m-text-strong)' }}>{tr(value)}</p>
                 </div>
               </div>
             ))}
@@ -347,13 +352,13 @@ const RoomDetailPopup: React.FC<RoomDetailPopupProps> = ({ room, onClose, cycleE
 
           {/* ── Fáze procesu — „Recent Workouts" styl ── */}
           <div className="flex items-center justify-between mb-3">
-            <h3 className="text-[15px] font-bold" style={{ color: 'var(--m-text-strong)' }}>Fáze procesu</h3>
+            <h3 className="text-[15px] font-bold" style={{ color: 'var(--m-text-strong)' }}>{tr("Fáze procesu")}</h3>
             <span className="text-[11px] font-semibold" style={{ color: stepColor }}>
-              {isCompletedCycle ? 'Dokončený cyklus' : `${stepIndex} / ${totalSteps} hotovo`}
+              {tr(isCompletedCycle ? 'Dokončený cyklus' : `${stepIndex} / ${totalSteps} hotovo`)}
             </span>
           </div>
           <div className="flex flex-col gap-2">
-            {activeStatuses.map((s, i) => {
+            {tr(activeStatuses.map((s, i) => {
               const col = s.accent_color || s.color || '#6B7280';
               const done = isCompletedCycle ? phaseMinutes[i] !== undefined : i < stepIndex;
               const isCurrent = !isCompletedCycle && i === stepIndex && !room.isPaused;
@@ -381,34 +386,33 @@ const RoomDetailPopup: React.FC<RoomDetailPopupProps> = ({ room, onClose, cycleE
                     className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 relative"
                     style={{ background: `${col}1C` }}
                   >
-                    {isCurrent && (
+                    {tr(isCurrent && (
                       <span className="absolute inset-0 rounded-2xl animate-ping opacity-25" style={{ background: col }} />
-                    )}
+                    ))}
                     <span className="w-2.5 h-2.5 rounded-full" style={{ background: col, boxShadow: `0 0 8px ${col}99` }} />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-[13px] font-semibold truncate" style={{ color: 'var(--m-text-strong)' }}>{s.name || `Fáze ${i + 1}`}</p>
-                    <p className="text-[11px] tabular-nums" style={{ color: 'var(--m-muted)' }}>{sub}</p>
+                    <p className="text-[13px] font-semibold truncate" style={{ color: 'var(--m-text-strong)' }}>{tr(s.name || `Fáze ${i + 1}`)}</p>
+                    <p className="text-[11px] tabular-nums" style={{ color: 'var(--m-muted)' }}>{tr(sub)}</p>
                   </div>
-                  {done && (
+                  {tr(done && (
                     <span
                       className="w-7 h-7 rounded-full flex items-center justify-center shrink-0"
                       style={{ background: col }}
                     >
                       <Check className="w-4 h-4" strokeWidth={3} style={{ color: getReadableTextColor(col) }} />
                     </span>
-                  )}
-                  {isCurrent && (
+                  ))}
+                  {tr(isCurrent && (
                     <span
                       className="text-[9px] font-bold uppercase tracking-wider px-2 py-1 rounded-full shrink-0"
                       style={{ background: `${col}22`, color: col }}
                     >
-                      Teď
-                    </span>
-                  )}
+                      {tr("Teď")}</span>
+                  ))}
                 </motion.div>
               );
-            })}
+            }))}
           </div>
         </div>
       </motion.div>
@@ -423,51 +427,52 @@ const RoomDetailPopup: React.FC<RoomDetailPopupProps> = ({ room, onClose, cycleE
         exit={{ scale: 0.94, opacity: 0, y: 24 }}
         transition={{ type: 'spring', stiffness: 300, damping: 26 }}
         onClick={(e) => e.stopPropagation()}
-        className="timeline-popup-panel hidden md:block overflow-y-auto hide-scrollbar max-h-[calc(100vh-32px)] max-w-4xl w-full relative"
+        className="timeline-popup-panel timeline-detail-sheet timeline-cycle-sheet hidden md:block overflow-y-auto hide-scrollbar max-h-[calc(100vh-32px)] w-full relative"
       >
         {/* ── Header ── */}
         <div className="timeline-popup-header px-6 pt-5 pb-4 flex items-start justify-between relative z-10">
           <div>
-            <div className="flex items-center gap-3">
+            <span className="timeline-detail-eyebrow">{tr(isCompletedCycle ? 'Záznam cyklu' : 'Živý cyklus')}</span>
+            <div className="timeline-detail-title-row flex items-center gap-3">
               <h2 className="text-xl font-bold text-white">{room.name}</h2>
               <span
-                className="px-3 py-1 rounded-full text-[11px] font-bold flex items-center gap-1.5"
+              className="timeline-detail-status px-3 py-1 rounded-full text-[11px] font-bold flex items-center gap-1.5"
                 style={{ background: `${stepColor}26`, color: stepColor, border: `1px solid ${stepColor}45` }}
               >
-                {isActive && (
+                {tr(isActive && (
                   <span className="relative flex h-1.5 w-1.5">
                     <span className="absolute inline-flex h-full w-full rounded-full opacity-70 animate-ping" style={{ background: stepColor }} />
                     <span className="relative inline-flex rounded-full h-1.5 w-1.5" style={{ background: stepColor }} />
                   </span>
-                )}
-                {statusLabel}
+                ))}
+                {tr(statusLabel)}
               </span>
             </div>
             <p className="text-white/45 text-xs mt-1 uppercase tracking-[0.2em]">
-              {room.department} · {isCompletedCycle
-                ? `celý cyklus ${operationStart?.toLocaleString('cs-CZ')} – ${cycleEndedAt.toLocaleString('cs-CZ')}`
-                : `krok ${stepIndex + 1} z ${totalSteps}`}
+              {tr(room.department)} · {tr(isCompletedCycle
+                ? `celý cyklus ${operationStart?.toLocaleString(getAppLocale())} – ${cycleEndedAt.toLocaleString(getAppLocale())}`
+                : `krok ${stepIndex + 1} z ${totalSteps}`)}
             </p>
           </div>
           <button
             onClick={onClose}
-            aria-label="Zavřít"
+            aria-label={tr("Zavřít")}
             className="timeline-popup-close w-9 h-9 flex items-center justify-center transition-colors"
           >
             <X className="w-4 h-4 text-white/60" />
           </button>
         </div>
 
-        <div className="relative z-10 px-6 pt-4">
-          {!isCompletedCycle && <RapidSurgeryWarning room={room} statuses={activeStatuses} variant="desktop" />}
+        <div className="timeline-detail-warning relative z-10 px-6 pt-4">
+          {tr(!isCompletedCycle && <RapidSurgeryWarning room={room} statuses={activeStatuses} variant="desktop" />)}
         </div>
 
         {/* ── Cesta výkonu — jediná hlavní vizualizace detailu ── */}
-        <div className="relative z-10 px-6 pt-5 pb-5">
+        <div className="timeline-detail-body relative z-10 px-6 pt-5 pb-5">
           <div className="hidden">
             {/* Jemné orbitální kružnice */}
             <div className="absolute w-[306px] h-[306px] rounded-full border border-dashed border-white/10">
-              {activeStatuses.slice(0, 8).map((s, i) => {
+              {tr(activeStatuses.slice(0, 8).map((s, i) => {
                 const angle = (i / Math.max(1, Math.min(activeStatuses.length, 8))) * Math.PI * 2;
                 const col = s.accent_color || s.color || '#6B7280';
                 return (
@@ -482,7 +487,7 @@ const RoomDetailPopup: React.FC<RoomDetailPopupProps> = ({ room, onClose, cycleE
                     }}
                   />
                 );
-              })}
+              }))}
             </div>
 
             <div className="absolute w-[270px] h-[270px] rounded-full border border-white/[0.06]" />
@@ -490,7 +495,7 @@ const RoomDetailPopup: React.FC<RoomDetailPopupProps> = ({ room, onClose, cycleE
               <svg viewBox="0 0 244 244" className="w-full h-full -rotate-90">
                 <circle cx="122" cy="122" r="105" fill="rgba(255,255,255,.018)" stroke="rgba(255,255,255,.065)" strokeWidth="14" />
                 {/* Tenký vícebarevný prstenec ukazuje zastoupení všech fází. */}
-                {activeStatuses.map((status, index) => {
+                {tr(activeStatuses.map((status, index) => {
                   const radius = 116;
                   const circumference = 2 * Math.PI * radius;
                   const before = phaseShares.slice(0, index).reduce((sum, value) => sum + value, 0);
@@ -508,7 +513,7 @@ const RoomDetailPopup: React.FC<RoomDetailPopupProps> = ({ room, onClose, cycleE
                       style={index === stepIndex ? { filter: `drop-shadow(0 0 4px ${color})` } : undefined}
                     />
                   );
-                })}
+                }))}
                 <circle
                   cx="122" cy="122" r="105" fill="none" stroke={stepColor} strokeWidth="14" strokeLinecap="round"
                   strokeDasharray={2 * Math.PI * 105}
@@ -518,12 +523,12 @@ const RoomDetailPopup: React.FC<RoomDetailPopupProps> = ({ room, onClose, cycleE
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
                 <p className="text-[50px] font-black tabular-nums leading-none text-white mt-2" style={{ textShadow: `0 0 35px ${stepColor}45` }}>
-                  {progressPercent}<span className="text-[22px] text-white/40">%</span>
+                  {tr(progressPercent)}<span className="text-[22px] text-white/40">%</span>
                 </p>
                 <p className="text-[11px] mt-2 font-semibold" style={{ color: stepColor }}>
-                  {statusLabel}
+                  {tr(statusLabel)}
                 </p>
-                {elapsedInPhase && <p className="text-[10px] text-white/40 mt-1 tabular-nums">{isCompletedCycle ? `${cycleDurationLabel} za celý cyklus` : `${elapsedInPhase} v této fázi`}</p>}
+                {tr(elapsedInPhase && <p className="text-[10px] text-white/40 mt-1 tabular-nums">{tr(isCompletedCycle ? `${cycleDurationLabel} za celý cyklus` : `${elapsedInPhase} v této fázi`)}</p>)}
               </div>
             </div>
           </div>
@@ -531,54 +536,53 @@ const RoomDetailPopup: React.FC<RoomDetailPopupProps> = ({ room, onClose, cycleE
           <div className="min-w-0 w-full">
             <div className="timeline-popup-journey-heading flex items-end justify-between mb-4">
               <div>
-                <p className="timeline-popup-journey-kicker text-[10px] uppercase tracking-[0.28em] font-semibold">Cesta výkonu</p>
-                <p className="timeline-popup-journey-title mt-2">Průběh jednotlivých fází</p>
+                <p className="timeline-popup-journey-title">{tr("Průběh cyklu")}</p>
               </div>
-              <span className="timeline-popup-journey-count tabular-nums">{isCompletedCycle ? 'Celý cyklus' : `${String(stepIndex + 1).padStart(2, '0')} / ${String(totalSteps).padStart(2, '0')}`}</span>
+              <span className="timeline-popup-journey-count tabular-nums">{tr(isCompletedCycle ? 'Celý cyklus' : `${String(stepIndex + 1).padStart(2, '0')} / ${String(totalSteps).padStart(2, '0')}`)}</span>
             </div>
 
             {/* Jedna souvislá procesní plocha — bez radiálního diagramu a černých karet. */}
-            <section className="timeline-popup-journey" aria-label="Průběh operačního cyklu">
+            <section className="timeline-popup-journey" aria-label={tr("Průběh operačního cyklu")}>
               <div className="timeline-popup-journey-summary">
                 <div className="min-w-0">
-                  <span className="timeline-popup-section-title">{isCompletedCycle ? 'Souhrn cyklu' : 'Aktuální průběh'}</span>
+                  <span className="timeline-popup-section-title">{tr(isCompletedCycle ? 'Délka cyklu' : 'Uplynulý čas')}</span>
                   <div className="mt-2 flex items-baseline gap-3">
                     <strong className="text-[44px] leading-none font-semibold tracking-[-0.05em] text-white tabular-nums">
-                      {progressPercent}<span className="ml-1 text-lg font-medium text-white/35">%</span>
+                      {tr(cycleDurationMinutes ?? '—')}<span className="ml-1 text-lg font-medium text-white/35">{tr("min")}</span>
                     </strong>
                     <span className="min-w-0 text-sm font-semibold" style={{ color: stepColor }}>
-                      {statusLabel}
+                      {tr(statusLabel)}
                     </span>
                   </div>
                   <p className="mt-2 text-[10px] text-white/38 tabular-nums">
-                    {cycleDurationLabel} {isCompletedCycle ? 'za celý cyklus' : 'od začátku cyklu'}
+                    {tr(isCompletedCycle ? 'Celý zaznamenaný průběh' : elapsedInPhase ? `${elapsedInPhase} v aktuální fázi` : 'Od začátku cyklu')}
                   </p>
                 </div>
 
                 <div className="min-w-0 flex-1">
                   <div className="mb-2 flex items-center justify-between">
-                    <span className="timeline-popup-section-title">Podíl naměřených fází</span>
-                    <span className="text-[9px] font-mono text-white/30">{Object.keys(phaseMinutes).length > 0 ? '100 %' : 'Bez měření'}</span>
+                    <span className="timeline-popup-section-title">{tr("Podíl naměřených fází")}</span>
+                    <span className="text-[9px] font-mono text-white/30">{tr(Object.keys(phaseMinutes).length > 0 ? '100 %' : 'Bez měření')}</span>
                   </div>
                   <div className="timeline-popup-data-bar flex h-3 w-full overflow-hidden gap-px p-px">
-                    {activeStatuses.map((status, index) => {
+                    {tr(activeStatuses.map((status, index) => {
                       const share = phaseShares[index] || 0;
                       const color = status.accent_color || status.color || '#6B7280';
                       return (
                         <span
                           key={`${status.id || index}-share`}
-                          title={`${status.name || `Fáze ${index + 1}`} · ${share.toFixed(1)} %`}
+                          title={t("{0} · {1} %", tr(status.name || `Fáze ${index + 1}`), tr(formatFixed(share, 1)))}
                           className="h-full first:rounded-l last:rounded-r"
                           style={{ width: `${share}%`, minWidth: share > 0 ? 3 : 0, background: color, opacity: index > stepIndex ? .42 : 1 }}
                         />
                       );
-                    })}
+                    }))}
                   </div>
                 </div>
               </div>
 
-              <ol className="timeline-popup-phase-roadmap" aria-label="Fáze operačního cyklu">
-                {activeStatuses.map((status, index) => {
+              <ol className="timeline-popup-phase-roadmap" aria-label={tr("Fáze operačního cyklu")}>
+                {tr(activeStatuses.map((status, index) => {
                   const color = status.accent_color || status.color || '#6B7280';
                   const labelColor = getReadableTextColor(color);
                   const done = isCompletedCycle ? phaseMinutes[index] !== undefined : index < stepIndex;
@@ -607,40 +611,38 @@ const RoomDetailPopup: React.FC<RoomDetailPopupProps> = ({ room, onClose, cycleE
                           boxShadow: current ? `0 0 0 5px ${color}18` : undefined,
                         }}
                       >
-                        {done ? <Check className="h-3.5 w-3.5" /> : index + 1}
+                        {tr(done ? <Check className="h-3.5 w-3.5" /> : index + 1)}
                       </span>
                       <span className="timeline-popup-phase-roadmap-status" style={{ color: current ? color : undefined }}>
-                        {current ? 'Probíhá' : done ? 'Dokončeno' : isCompletedCycle ? 'Bez záznamu' : 'Čeká'}
+                        {tr(current ? 'Probíhá' : done ? 'Dokončeno' : isCompletedCycle ? 'Bez záznamu' : 'Čeká')}
                       </span>
-                      <strong className="timeline-popup-phase-roadmap-name">{status.name || `Fáze ${index + 1}`}</strong>
-                      <span className="timeline-popup-phase-roadmap-share" style={{ color }}>{share.toFixed(1)} %</span>
-                      <span className="timeline-popup-phase-roadmap-time">{timeLabel}</span>
+                      <strong className="timeline-popup-phase-roadmap-name">{tr(status.name || `Fáze ${index + 1}`)}</strong>
+                      <span className="timeline-popup-phase-roadmap-share" style={{ color }}>{tr(formatFixed(share, 1))} %</span>
+                      <span className="timeline-popup-phase-roadmap-time">{tr(timeLabel)}</span>
                       <span className="timeline-popup-phase-roadmap-accent" style={{ background: current ? color : 'transparent' }} />
                     </li>
                   );
-                })}
+                }))}
               </ol>
             </section>
 
             {/* Textová doporučení podle skutečného průběhu měřených fází. */}
-            <motion.section
+            <details
               key={`recommendations-${stepIndex}`}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: .32, duration: .5, ease: [0.22, 1, 0.36, 1] }}
               className="timeline-popup-insights mt-4"
             >
-              <div className="flex items-center gap-3 px-4 pt-4">
+              <summary className="timeline-detail-disclosure flex items-center gap-3 px-4">
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg" style={{ color: stepColor, background: `${stepColor}10` }}>
                   <TrendingUp className="h-4 w-4" />
                 </span>
                 <div>
-                  <h3 className="text-[12px] uppercase tracking-[.18em] font-bold text-white/85">Co zlepšit a urychlit</h3>
-                  <p className="text-[9px] text-white/35 mt-0.5">Doporučení z reálných časů · chirurgický výkon se nezkracuje</p>
+                  <h3 className="text-[12px] font-bold text-white/85">{tr("Doporučení k průběhu")}</h3>
+                  <p className="text-[9px] text-white/35 mt-0.5">{tr("Doporučení z reálných časů · chirurgický výkon se nezkracuje")}</p>
                 </div>
-              </div>
+                <ChevronDown className="timeline-detail-chevron ml-auto h-4 w-4 shrink-0" aria-hidden="true" />
+              </summary>
               <div className={`timeline-popup-insight-list mt-3 grid ${recommendations.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
-                {recommendations.map((recommendation, index) => {
+                {tr(recommendations.map((recommendation, index) => {
                   const Icon = recommendation.tone === 'warn' ? AlertTriangle : recommendation.tone === 'good' ? CheckCircle2 : Lightbulb;
                   return (
                     <motion.div
@@ -653,14 +655,14 @@ const RoomDetailPopup: React.FC<RoomDetailPopupProps> = ({ room, onClose, cycleE
                       <span className="mt-0.5 h-8 w-1 shrink-0 rounded-full" style={{ background: recommendation.color }} />
                       <Icon className="mt-0.5 h-4 w-4 shrink-0" style={{ color: recommendation.color }} />
                       <div className="min-w-0">
-                        <p className="text-[11px] font-semibold leading-tight text-white/90">{recommendation.title}</p>
-                        <p className="mt-1 text-[10px] leading-relaxed text-white/48">{recommendation.text}</p>
+                        <p className="text-[11px] font-semibold leading-tight text-white/90">{tr(recommendation.title)}</p>
+                        <p className="mt-1 text-[10px] leading-relaxed text-white/48">{tr(recommendation.text)}</p>
                       </div>
                     </motion.div>
                   );
-                })}
+                }))}
               </div>
-            </motion.section>
+            </details>
           </div>
         </div>
 
@@ -680,7 +682,7 @@ const RoomDetailPopup: React.FC<RoomDetailPopupProps> = ({ room, onClose, cycleE
             <path d={trackPath} fill="none" stroke="rgba(255,255,255,0.09)" strokeWidth="10" strokeLinecap="round" />
 
             {/* Tick marky */}
-            {Array.from({ length: 21 }, (_, i) => {
+            {tr(Array.from({ length: 21 }, (_, i) => {
               const a = 180 - (i / 20) * 180;
               const major = i % 5 === 0;
               const p1 = polar(a, R - (major ? 18 : 13));
@@ -693,7 +695,7 @@ const RoomDetailPopup: React.FC<RoomDetailPopupProps> = ({ room, onClose, cycleE
                   strokeWidth={major ? 2 : 1}
                 />
               );
-            })}
+            }))}
 
             {/* Animovaný progress oblouk */}
             <motion.path
@@ -710,7 +712,7 @@ const RoomDetailPopup: React.FC<RoomDetailPopupProps> = ({ room, onClose, cycleE
             />
 
             {/* Svítící hrot na čele oblouku — „čelo" postupu */}
-            {(() => {
+            {tr((() => {
               const tip = polar(180 - progress * 180, R);
               return (
                 <motion.circle
@@ -722,10 +724,10 @@ const RoomDetailPopup: React.FC<RoomDetailPopupProps> = ({ room, onClose, cycleE
                   style={{ filter: `drop-shadow(0 0 6px ${stepColor}) drop-shadow(0 0 12px ${stepColor})` }}
                 />
               );
-            })()}
+            })())}
 
             {/* Satelitní body dílčích statusů podél oblouku */}
-            {activeStatuses.map((s, i) => {
+            {tr(activeStatuses.map((s, i) => {
               const a = totalSteps > 1 ? 180 - (i / (totalSteps - 1)) * 180 : 90;
               const dot = polar(a, R_DOT);
               const lbl = polar(a, R_LBL);
@@ -756,12 +758,12 @@ const RoomDetailPopup: React.FC<RoomDetailPopupProps> = ({ room, onClose, cycleE
                     x2={polar(a, R_DOT - 7).x} y2={polar(a, R_DOT - 7).y}
                     stroke={isHover ? `${col}aa` : `${col}55`} strokeWidth="1" strokeDasharray="2 3"
                   />
-                  {(isCurrent || isHover) && (
+                  {tr((isCurrent || isHover) && (
                     <circle cx={dot.x} cy={dot.y} r="10" fill="none" stroke={`${col}50`} strokeWidth="2">
                       <animate attributeName="r" values="7;12;7" dur="2s" repeatCount="indefinite" />
                       <animate attributeName="opacity" values="0.8;0;0.8" dur="2s" repeatCount="indefinite" />
                     </circle>
-                  )}
+                  ))}
                   <circle
                     cx={dot.x} cy={dot.y} r={isHover ? 7 : isCurrent ? 5.5 : 4}
                     fill={done || isCurrent || isHover ? col : 'rgba(255,255,255,0.18)'}
@@ -774,17 +776,17 @@ const RoomDetailPopup: React.FC<RoomDetailPopupProps> = ({ room, onClose, cycleE
                     fontSize={isHover ? 11 : 10} fontWeight="700"
                     fill={isCurrent || isHover ? col : 'rgba(255,255,255,0.75)'}
                   >
-                    {value}
+                    {tr(value)}
                   </text>
                   <text
                     x={lbl.x} y={lbl.y + 8} textAnchor={anchor}
                     fontSize="8" fill={isHover ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.45)'}
                   >
-                    {(s.name || `Fáze ${i + 1}`).length > 17 ? `${(s.name || '').slice(0, 16)}…` : (s.name || `Fáze ${i + 1}`)}
+                    {tr((s.name || `Fáze ${i + 1}`).length > 17 ? `${(s.name || '').slice(0, 16)}…` : (s.name || `Fáze ${i + 1}`))}
                   </text>
                 </motion.g>
               );
-            })}
+            }))}
 
             {/* Ručička — rotace nativním SVG transformem kolem středu náboje */}
             <g transform={`rotate(${needleDeg} ${CX} ${CY})`}>
@@ -795,15 +797,15 @@ const RoomDetailPopup: React.FC<RoomDetailPopupProps> = ({ room, onClose, cycleE
               />
             </g>
             {/* Středový náboj — u běžící operace „dýchá" */}
-            {isActive && (
+            {tr(isActive && (
               <circle cx={CX} cy={CY} r="13" fill="none" stroke={`${stepColor}40`} strokeWidth="1.5">
                 <animate attributeName="r" values="13;20;13" dur="2.6s" repeatCount="indefinite" />
                 <animate attributeName="opacity" values="0.6;0;0.6" dur="2.6s" repeatCount="indefinite" />
               </circle>
-            )}
+            ))}
             <circle cx={CX} cy={CY} r="13" fill={C.bgDeep} stroke={`${stepColor}70`} strokeWidth="2" />
             <circle cx={CX} cy={CY} r="5" fill={stepColor} style={{ filter: `drop-shadow(0 0 6px ${stepColor})` }}>
-              {isActive && <animate attributeName="opacity" values="1;0.55;1" dur="2.6s" repeatCount="indefinite" />}
+              {tr(isActive && <animate attributeName="opacity" values="1;0.55;1" dur="2.6s" repeatCount="indefinite" />)}
             </circle>
           </svg>
 
@@ -816,16 +818,15 @@ const RoomDetailPopup: React.FC<RoomDetailPopupProps> = ({ room, onClose, cycleE
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.5, duration: 0.4 }}
             >
-              {progressPercent}<span className="text-xl font-bold text-white/50">%</span>
+              {tr(progressPercent)}<span className="text-xl font-bold text-white/50">%</span>
             </motion.p>
             <p className="text-[10px] uppercase tracking-[0.35em] text-white/40 font-semibold mt-1.5">
-              Průběh procesu
-            </p>
-            {elapsedInPhase && (
+              {tr("Průběh procesu")}</p>
+            {tr(elapsedInPhase && (
               <p className="text-[11px] text-white/55 mt-1 flex items-center gap-1">
-                <Clock className="w-3 h-3" /> {isCompletedCycle ? `${cycleDurationLabel} za celý cyklus` : `${elapsedInPhase} v aktuální fázi`}
+                <Clock className="w-3 h-3" /> {tr(isCompletedCycle ? `${cycleDurationLabel} za celý cyklus` : `${elapsedInPhase} v aktuální fázi`)}
               </p>
-            )}
+            ))}
           </div>
         </div>
 
@@ -839,46 +840,46 @@ const RoomDetailPopup: React.FC<RoomDetailPopupProps> = ({ room, onClose, cycleE
           <div className="timeline-popup-fact">
             <Stethoscope className="h-4 w-4 shrink-0" style={{ color: C.purple }} />
             <div className="min-w-0">
-              <dt>{isCompletedCycle ? 'Současný lékař' : 'Lékař'}</dt>
+              <dt>{tr(isCompletedCycle ? 'Současný lékař' : 'Lékař')}</dt>
               <dd className="truncate">{room.staff?.doctor?.name || '—'}</dd>
             </div>
           </div>
           <div className="timeline-popup-fact">
             <Users className="h-4 w-4 shrink-0" style={{ color: C.green }} />
             <div className="min-w-0">
-              <dt>{isCompletedCycle ? 'Současná sestra' : 'Sestra'}</dt>
+              <dt>{tr(isCompletedCycle ? 'Současná sestra' : 'Sestra')}</dt>
               <dd className="truncate">{room.staff?.nurse?.name || '—'}</dd>
             </div>
           </div>
           <div className="timeline-popup-fact">
             <Clock className="h-4 w-4 shrink-0 text-white/30" />
             <div>
-              <dt>Začátek</dt>
+              <dt>{tr("Začátek")}</dt>
               <dd className="font-mono tabular-nums">
-                {operationStart ? operationStart.toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' }) : '--:--'}
+                {tr(operationStart ? operationStart.toLocaleTimeString(getAppLocale(), { hour: '2-digit', minute: '2-digit' }) : '--:--')}
               </dd>
             </div>
           </div>
           <div className="timeline-popup-fact">
             <Flag className="h-4 w-4 shrink-0" style={{ color: C.accent }} />
             <div>
-              <dt>{isCompletedCycle ? 'Konec cyklu' : 'Odhad konce'}</dt>
+              <dt>{tr(isCompletedCycle ? 'Konec cyklu' : 'Odhad konce')}</dt>
               <dd className="font-mono tabular-nums" style={{ color: C.accent }}>
-                {room.estimatedEndTime
-                  ? new Date(room.estimatedEndTime).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' })
-                  : '--:--'}
+                {tr(room.estimatedEndTime
+                  ? new Date(room.estimatedEndTime).toLocaleTimeString(getAppLocale(), { hour: '2-digit', minute: '2-digit' })
+                  : '--:--')}
               </dd>
             </div>
           </div>
-          {remainingInfo && (
+          {tr(remainingInfo && (
             <div className="timeline-popup-fact">
               <Timer className="h-4 w-4 shrink-0" style={{ color: remainingInfo.color }} />
               <div>
-                <dt style={{ color: `${remainingInfo.color}b0` }}>{remainingInfo.label}</dt>
-                <dd className="font-mono tabular-nums" style={{ color: remainingInfo.color }}>{remainingInfo.text}</dd>
+                <dt style={{ color: `${remainingInfo.color}b0` }}>{tr(remainingInfo.label)}</dt>
+                <dd className="font-mono tabular-nums" style={{ color: remainingInfo.color }}>{tr(remainingInfo.text)}</dd>
               </div>
             </div>
-          )}
+          ))}
         </motion.dl>
       </motion.div>
     </motion.div>

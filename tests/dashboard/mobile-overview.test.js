@@ -1,3 +1,5 @@
+import { readCzechPresentationFile } from '../helpers/presentation-source.js';
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -5,13 +7,13 @@ import ts from 'typescript';
 
 // Execute the actual pure display helpers. The only import is a type, so any
 // accidental runtime dependency (especially a database client) fails this suite.
-const helperSource = readFileSync(new URL('../../lib/mobile-room-display.ts', import.meta.url), 'utf8');
+const helperSource = readCzechPresentationFile(new URL('../../lib/mobile-room-display.ts', import.meta.url), 'utf8');
 const { outputText } = ts.transpileModule(helperSource, {
   fileName: 'mobile-room-display.ts',
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 });
 const mod = { exports: {} };
-new Function('require', 'exports', 'module', outputText)(name => {
+new LocalizedFunction('require', 'exports', 'module', outputText)(name => {
   assert.fail(`Pure mobile display helpers must not load a runtime dependency: ${name}`);
 }, mod.exports, mod);
 const { mobileRoomPhase, normalizeRoomSearch, filterMobileRooms, mobileElapsed, mobileEndTime } = mod.exports;
@@ -114,7 +116,7 @@ test('estimated end uses the local 24-hour clock and invalid or missing input is
 
 // Navigation checks below are intentionally static wiring guards. They do not
 // claim to simulate Drawer focus behavior, React effects or a native device.
-const navigationSource = readFileSync(new URL('../../components/MobileNav.tsx', import.meta.url), 'utf8');
+const navigationSource = readCzechPresentationFile(new URL('../../components/MobileNav.tsx', import.meta.url), 'utf8');
 const navigationAst = ts.createSourceFile('MobileNav.tsx', navigationSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 function nodes(root, predicate) {
   const found = [];
@@ -129,10 +131,10 @@ function variable(name) {
 }
 const compact = node => node.getText(navigationAst).replace(/\s+/g, ' ').trim();
 
-test('MobileNav retains four authorized primary destinations and a More drawer entry', () => {
-  const primary = variable('PRIMARY_IDS');
-  assert.ok(ts.isNewExpression(primary) && primary.expression.getText(navigationAst) === 'Set');
-  assert.deepEqual(primary.arguments[0].elements.map(node => node.text), ['dashboard', 'flow', 'timeline', 'statistics']);
+test('MobileNav keeps three authorized primary destinations and a More drawer entry', () => {
+  const primary = variable('ROOM_DETAIL_IDS');
+  assert.ok(ts.isArrayLiteralExpression(primary));
+  assert.deepEqual(primary.elements.map(node => node.text), ['dashboard', 'acute-requests', 'timeline']);
   assert.match(navigationSource, /aria-label="Hlavní navigace"/);
   assert.match(navigationSource, /primaryItems\.map\(item\s*=>/);
   assert.match(navigationSource, /aria-label="Více možností"\s+aria-expanded=\{moreOpen\}\s+aria-haspopup="dialog"/);
@@ -144,21 +146,18 @@ test('both primary and More items derive exclusively from the permission-filtere
   // A local superadmin bypass would expose a destination the module policy denies.
   assert.match(compact(variable('enabledItems')), /SIDEBAR_ITEMS\.filter\(item => hasModuleAccess\(item\.id\)\)/);
   assert.doesNotMatch(compact(variable('enabledItems')), /isSuperAdmin/);
-  const declarations = ['PRIMARY_IDS', 'ROOM_DETAIL_IDS', 'enabledItems', 'primaryItems', 'moreItems']
+  const declarations = ['ROOM_DETAIL_IDS', 'enabledItems', 'primaryItems', 'moreItems']
     .map(name => `const ${name} = ${compact(variable(name))};`).join('\n');
-  const selectNavigation = new Function('SIDEBAR_ITEMS', 'hasModuleAccess', 'referenceDock', 'useMemo',
+  const selectNavigation = new LocalizedFunction('SIDEBAR_ITEMS', 'hasModuleAccess', 'useMemo',
     `${declarations}\nreturn { primaryItems, moreItems };`);
   const inventory = ['dashboard', 'flow', 'timeline', 'statistics', 'acute-requests', 'settings']
     .map(id => ({ id }));
-  for (const referenceDock of [false, true]) {
-    for (const allowed of [[], ['dashboard', 'settings'], ['timeline', 'acute-requests'], inventory.map(item => item.id)]) {
-      const { primaryItems, moreItems } = selectNavigation(inventory, id => allowed.includes(id), referenceDock, fn => fn());
-      const expectedPrimary = (referenceDock ? ['dashboard', 'acute-requests', 'timeline'] : ['dashboard', 'flow', 'timeline', 'statistics'])
-        .filter(id => allowed.includes(id));
-      assert.deepEqual(primaryItems.map(item => item.id), expectedPrimary);
-      assert.deepEqual(moreItems.map(item => item.id), inventory.filter(item => allowed.includes(item.id) && !expectedPrimary.includes(item.id)).map(item => item.id));
-      assert.equal(new Set([...primaryItems, ...moreItems]).size, allowed.length, 'Every authorized item appears exactly once; no unauthorized item appears in either dock mode');
-    }
+  for (const allowed of [[], ['dashboard', 'settings'], ['timeline', 'acute-requests'], inventory.map(item => item.id)]) {
+    const { primaryItems, moreItems } = selectNavigation(inventory, id => allowed.includes(id), fn => fn());
+    const expectedPrimary = ['dashboard', 'acute-requests', 'timeline'].filter(id => allowed.includes(id));
+    assert.deepEqual(primaryItems.map(item => item.id), expectedPrimary);
+    assert.deepEqual(moreItems.map(item => item.id), inventory.filter(item => allowed.includes(item.id) && !expectedPrimary.includes(item.id)).map(item => item.id));
+    assert.equal(new Set([...primaryItems, ...moreItems]).size, allowed.length, 'Every authorized item appears exactly once; no unauthorized item appears');
   }
   assert.match(navigationSource, /moreItems\.map\(item\s*=>/);
   assert.doesNotMatch(navigationSource, /SIDEBAR_ITEMS\.map\(/, 'No unfiltered list may be rendered separately');

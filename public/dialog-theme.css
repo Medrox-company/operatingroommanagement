@@ -1,0 +1,216 @@
+:root {
+  /* Světlé dialogy modulů, včetně oken vykreslených přímo pod body. */
+  --app-dialog-light-ink: #0f2233;
+  --app-dialog-light-muted: #37454f;
+  --app-dialog-light-accent: #3b5f78;
+  --app-dialog-light-danger: #8f120b;
+  --app-dialog-light-line: rgb(21 52 79 / 18%);
+  --app-dialog-light-card: rgb(255 255 255 / 52%);
+  --app-dialog-light-field: rgb(255 255 255 / 72%);
+  --app-dialog-light-surface: #e9edef;
+  --app-dialog-light-background: linear-gradient(180deg, #c6d4dc 0%, #dde5e9 34%, var(--app-dialog-light-surface) 100%);
+  --app-dialog-light-shadow: inset 0 0 0 1px rgb(255 255 255 / 60%), 0 40px 90px -30px rgb(15 34 51 / 60%), 0 2px 8px rgb(15 34 51 / 18%);
+  --app-dialog-light-overlay: rgb(38 58 74 / 46%);
+  --app-dialog-light-overlay-filter: blur(3px);
+  --app-dialog-light-font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+}
+
+/* Tmavá paleta pracovních dialogů a celoobrazovkového hlášení ze sálu. */
+:root, .room-notifications-screen {
+  --dialog-ink: #edf2ff;
+  --dialog-muted: #afbad1;
+  --dialog-line: rgb(255 255 255 / 15%);
+  --dialog-card: rgb(255 255 255 / 5%);
+  --dialog-field: rgb(255 255 255 / 8%);
+  --dialog-brand: #3f51b5;
+  --dialog-brand-hover: #5062c4;
+  --dialog-accent-ink: #a9bde6;
+  --dialog-selection: color-mix(in srgb, var(--dialog-brand) 34%, transparent);
+  --dialog-focus: #bed7ff;
+  --dialog-danger: #ffb4ae;
+  --dialog-warning: #ffd38a;
+  --dialog-header: #101a35;
+  --dialog-option-background: #172346;
+  --dialog-background:
+    radial-gradient(80% 72% at 24% 2%, rgb(59 67 143 / 58%) 0%, rgb(31 40 87 / 48%) 34%, transparent 72%),
+    radial-gradient(55% 58% at 96% 100%, rgb(102 52 99 / 28%), transparent 72%),
+    #10172c;
+  --dialog-shadow: 0 32px 90px rgb(0 0 0 / 62%), 0 0 0 1px rgb(88 118 190 / 6%), inset 0 1px 0 rgb(255 255 255 / 5.5%);
+  --dialog-backdrop:
+    radial-gradient(78% 70% at 22% 5%, rgb(45 51 112 / 34%), transparent 68%),
+    radial-gradient(54% 58% at 96% 100%, rgb(89 44 85 / 22%), transparent 72%),
+    rgb(2 6 15 / 76%);
+  --dialog-backdrop-filter: blur(3px);
+  --dialog-scheme: dark;
+}
+
+:root:is([data-app-theme='light'], :not([data-app-theme])[data-ui='light']) {
+  --dialog-ink: var(--app-dialog-light-ink);
+  --dialog-muted: var(--app-dialog-light-muted);
+  --dialog-line: var(--app-dialog-light-line);
+  --dialog-card: var(--app-dialog-light-card);
+  --dialog-field: var(--app-dialog-light-field);
+  --dialog-brand-hover: #303f9f;
+  --dialog-accent-ink: var(--dialog-brand);
+  --dialog-selection: color-mix(in srgb, var(--dialog-brand) 13%, transparent);
+  --dialog-focus: var(--dialog-brand);
+  --dialog-danger: var(--app-dialog-light-danger);
+  --dialog-warning: #854600;
+  --dialog-header: #c6d4dc;
+  --dialog-option-background: var(--app-dialog-light-surface);
+  --dialog-background: var(--app-dialog-light-background);
+  --dialog-shadow: var(--app-dialog-light-shadow);
+  --dialog-backdrop: var(--app-dialog-light-overlay);
+  --dialog-backdrop-filter: var(--app-dialog-light-overlay-filter);
+  --dialog-scheme: light;
+}
+
+/* Give only the shared shell priority over older popup-specific decorative styles. */
+@layer dialog-theme {
+  :is(.app-dialog-backdrop, .staff-picker-backdrop, .timeline-popup-overlay, .timeline-calendar-overlay, .timeline-tools-overlay) {
+    background: var(--dialog-backdrop) !important;
+    -webkit-backdrop-filter: var(--dialog-backdrop-filter) !important;
+    backdrop-filter: var(--dialog-backdrop-filter) !important;
+  }
+
+  :is(.app-dialog-surface, .staff-picker-dialog, .timeline-calendar-dialog, .timeline-popup-panel) {
+    color-scheme: var(--dialog-scheme) !important;
+    color: var(--dialog-ink) !important;
+    font-family: var(--app-dialog-light-font) !important;
+    background: var(--dialog-background) !important;
+    border: 1px solid var(--dialog-line) !important;
+    border-radius: var(--dialog-radius) !important;
+    box-shadow: var(--dialog-shadow) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    accent-color: var(--dialog-brand);
+  }
+
+  :is(.app-dialog-header, .staff-picker-header, .timeline-popup-header) {
+    background: var(--dialog-header) !important;
+    border-bottom-color: var(--dialog-line) !important;
+  }
+  :is(.app-dialog-footer, .staff-picker-footer) { border-top-color: var(--dialog-line) !important; }
+
+  :is(.app-dialog-close, .staff-picker-icon-button, .timeline-popup-close, .timeline-calendar-close) {
+    color: var(--dialog-muted) !important;
+    background: var(--dialog-card) !important;
+    border: 1px solid var(--dialog-line) !important;
+    border-radius: var(--dialog-close-radius, 8px) !important;
+    box-shadow: none !important;
+  }
+  :is(.app-dialog-close, .staff-picker-icon-button, .timeline-popup-close, .timeline-calendar-close):hover {
+    color: var(--dialog-ink) !important;
+    background: var(--dialog-field) !important;
+  }
+
+  .staff-picker-icon-button svg { color: inherit !important; }
+  .staff-picker-dialog .staff-picker-person:hover:not(:disabled) { background: var(--dialog-card) !important; }
+
+  :is(.mrq-title, .mrq-box-icon, .mrq-box-label, .rapid-surgery-title) {
+    color: var(--dialog-ink) !important;
+  }
+  :is(.mrq-kicker, .mrq-phase, .mrq-detail, .mrq-close, .rapid-surgery-description, .rapid-surgery-unit) {
+    color: var(--dialog-muted) !important;
+  }
+  :is(.rapid-surgery-kicker, .rapid-surgery-icon, .rapid-surgery-duration) {
+    color: var(--dialog-warning) !important;
+  }
+  .mrq-box {
+    color: var(--dialog-ink) !important;
+    background: color-mix(in srgb, var(--mrq-color, var(--dialog-brand)) 12%, var(--dialog-card)) !important;
+  }
+  .mrq-box[data-active] {
+    background: color-mix(in srgb, var(--mrq-color, var(--dialog-brand)) 24%, var(--dialog-card)) !important;
+  }
+  :is(.mrq-detail, .rapid-surgery-acknowledge, .room-notification-reason textarea) {
+    color: var(--dialog-ink) !important;
+    background: var(--dialog-field) !important;
+    border-color: var(--dialog-line) !important;
+  }
+  :is(.room-notice-overlay p, .room-notice-dialog :is(p, label)) {
+    color: var(--dialog-muted) !important;
+  }
+  :is(.room-notice-overlay h2, .room-notice-dialog h2, .room-notice-overlay svg) {
+    color: var(--dialog-ink) !important;
+  }
+  :is(.app-dialog-primary, .acute-dialog .acute-button-primary, .room-notice-overlay button) {
+    color: white !important;
+    background: var(--dialog-brand) !important;
+    border-color: var(--dialog-brand) !important;
+  }
+  :is(.app-dialog-primary, .acute-dialog .acute-button-primary, .room-notice-overlay button):hover:not(:disabled) {
+    background: var(--dialog-brand-hover) !important;
+    border-color: var(--dialog-brand-hover) !important;
+  }
+  :is(.app-dialog-primary, .acute-dialog .acute-button-primary):disabled {
+    color: var(--dialog-muted) !important;
+    background: var(--dialog-card) !important;
+    border-color: var(--dialog-line) !important;
+  }
+  .app-dialog-choice {
+    color: var(--dialog-ink);
+    background: var(--dialog-card);
+    border-color: var(--dialog-line);
+  }
+  .app-dialog-choice[aria-pressed='true'] {
+    background: var(--dialog-selection);
+    border-color: var(--dialog-accent-ink);
+  }
+  .tut-card :is(h3, strong) { color: var(--dialog-ink) !important; }
+  .tut-card :is(p, li, .tut-count, .tut-chapter, .tut-btn--ghost) { color: var(--dialog-muted) !important; }
+  .tut-card em { color: var(--dialog-warning) !important; }
+}
+
+:where(.app-dialog-surface, .staff-picker-dialog, .timeline-calendar-dialog, .timeline-popup-panel) { --dialog-radius: 18px; }
+.timeline-calendar-dialog { --dialog-radius: 28px; }
+.timeline-calendar-close, .timeline-detail-sheet .timeline-popup-close { --dialog-close-radius: 50%; }
+.timeline-detail-sheet { --dialog-radius: 30px; }
+.timeline-tools-glass { --dialog-radius: 20px; }
+.app-dialog-bottom-sheet { --dialog-radius: 28px 28px 0 0; }
+.app-dialog-side-sheet { --dialog-radius: 24px 0 0 24px; }
+.app-dialog-fullscreen { --dialog-radius: 0; }
+.timeline-popup-panel { overflow: hidden; }
+
+/* Old form controls used white text over fixed dark surfaces. Keep those controls
+   legible in light dialogs while leaving phase swatches and action fills intact. */
+:root:is([data-app-theme='light'], :not([data-app-theme])[data-ui='light']) :is(.app-dialog-surface, .staff-picker-dialog, .timeline-popup-panel:not(.statistics-module, .acute-dialog)) {
+  :is(h1, h2, h3, h4, h5, label, legend, input, textarea, select, th).text-white,
+  :is(h1, h2, h3, h4, h5, label, legend, input, textarea, select, th)[class*='text-white/'] {
+    color: var(--dialog-ink);
+  }
+  :where(p, small, span, div, td, button, svg, ol, ul, li, summary)[class*='text-white/'] {
+    color: var(--dialog-muted);
+  }
+  :where(p, small, span, div, td).text-white {
+    color: var(--dialog-ink);
+  }
+  :where(p, small, span, label, legend)[class*='text-cyan-'] {
+    color: var(--dialog-accent-ink);
+  }
+  :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='hidden']), textarea, select) {
+    color: var(--dialog-ink);
+    background: var(--dialog-field);
+    border-color: var(--dialog-line);
+  }
+  :is(input, textarea)::placeholder { color: var(--dialog-muted); opacity: 1; }
+  :is(select, option) { color: var(--dialog-ink); }
+  option { background: var(--dialog-option-background); }
+  .login-glass-field { color: var(--dialog-ink); background: var(--dialog-field); border-color: var(--dialog-line); }
+}
+
+.staff-picker-dialog {
+  --staff-orbit-text: var(--dialog-ink);
+  --staff-orbit-muted: var(--dialog-muted);
+  --staff-orbit-border: var(--dialog-line);
+  --staff-orbit-glass: var(--dialog-card);
+}
+
+:is(.app-dialog-surface, .staff-picker-dialog, .timeline-calendar-dialog, .timeline-popup-panel):not(.timeline-tools-glass) :is(button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--dialog-focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root, :root:is([data-app-theme='light'], :not([data-app-theme])[data-ui='light']) { --dialog-backdrop-filter: none; }
+}

@@ -1,3 +1,8 @@
+
+// i18n-presentation-enabled
+import { t, tr } from '../../lib/i18n/translate';
+import { getAppLocale, getAppLanguage } from '../../lib/i18n/language';
+import { useAppLanguage } from '../../contexts/LanguageContext';
 import React, { memo, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 import { WorkflowStatus } from '../../contexts/WorkflowStatusesContext';
@@ -5,7 +10,7 @@ import { OperatingRoom } from '../../types';
 import { useOperationalThresholds } from '../../hooks/useOperationalThresholds';
 
 const normalize = (value: string): string => value
-  .toLocaleLowerCase('cs-CZ')
+  .toLocaleLowerCase(getAppLocale())
   .normalize('NFD')
   .replace(/[\u0300-\u036f]/g, '');
 
@@ -82,13 +87,14 @@ const RapidSurgeryWarningComponent = ({
   variant = 'mobile',
   className = '',
 }: RapidSurgeryWarningProps) => {
+  useAppLanguage();
   // Hranici „podezřele rychlý výkon" si nastavuje zařízení; bez nastavení
   // platí původních pět minut.
   const { thresholds } = useOperationalThresholds();
   const thresholdMs = thresholds.rapidSurgeryMinutes * 60 * 1000;
   const transition = useMemo(
     () => resolveRapidTransition(room, statuses, thresholdMs),
-    [room.currentStepIndex, room.operationStartedAt, room.phaseStartedAt, room.statusHistory, statuses, thresholdMs],
+    [room.currentStepIndex, room.operationStartedAt, room.phaseStartedAt, room.statusHistory, statuses, thresholdMs, getAppLanguage()],
   );
   const [dismissedEventKey, setDismissedEventKey] = useState<string | null>(null);
 
@@ -129,7 +135,7 @@ const RapidSurgeryWarningComponent = ({
         <button
           type="button"
           onClick={() => setDismissedEventKey(transition.eventKey)}
-          aria-label="Skrýt upozornění"
+          aria-label={tr("Skrýt upozornění")}
           className="absolute right-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-lg text-white/30 transition-colors hover:bg-white/10 hover:text-white/70"
         >
           <X className="h-3 w-3" strokeWidth={2.2} />
@@ -146,23 +152,20 @@ const RapidSurgeryWarningComponent = ({
           className="rapid-warning-rail__label mt-2.5 text-[8px] font-medium uppercase tracking-[0.18em]"
           style={{ color: 'rgba(251,191,36,0.75)' }}
         >
-          Krátký interval
-        </p>
+          {tr("Krátký interval")}</p>
 
         <p className="rapid-warning-rail__detail mt-1.5 text-[10px] font-normal leading-snug text-white/70">
-          Od příjezdu na sál<br />do výkonu uplynulo
-        </p>
+          {tr("Od příjezdu na sál")}<br />{tr("do výkonu uplynulo")}</p>
 
         <p
           className="rapid-warning-rail__value mt-2 text-[26px] font-normal leading-none tabular-nums"
           style={{ color: '#FBBF24' }}
-          aria-label={`Naměřený interval ${transition.formattedDuration}`}
+          aria-label={t("Naměřený interval {0}", tr(transition.formattedDuration))}
         >
-          {transition.formattedDuration}
+          {tr(transition.formattedDuration)}
         </p>
         <p className="rapid-warning-rail__unit mt-1 text-[8px] font-medium uppercase tracking-[0.16em] text-white/30">
-          minut
-        </p>
+          {tr("minut")}</p>
       </section>
     );
   }
@@ -176,7 +179,7 @@ const RapidSurgeryWarningComponent = ({
          nasvícenou shora, uvnitř karty s rádiusem 16. Jantarová zůstává, ale
          nese ji ikona, popisek a číslo — ne barevný pruh přes celou hlavu. */
       <div
-        className="rapid-surgery-modal fixed inset-0 z-[120] flex items-center justify-center p-5"
+        className="rapid-surgery-modal app-dialog-backdrop fixed inset-0 z-[120] flex items-center justify-center p-5"
         role="dialog"
         aria-modal="true"
         aria-labelledby="rapid-surgery-warning-title"
@@ -192,7 +195,7 @@ const RapidSurgeryWarningComponent = ({
         }}
       >
         <section
-          className="rapid-surgery-card relative w-full max-w-[380px] overflow-hidden rounded-[30px] p-6"
+          className="rapid-surgery-card app-dialog-surface relative w-full max-h-[calc(100dvh-2.5rem)] max-w-[380px] overflow-y-auto p-6"
           style={{
             background: 'linear-gradient(160deg, rgba(108,132,236,0.20) 0%, rgba(58,66,138,0.11) 34%, rgba(14,18,34,0.62) 72%, rgba(9,11,21,0.72) 100%)',
             border: '1px solid rgba(190,206,255,0.10)',
@@ -202,14 +205,14 @@ const RapidSurgeryWarningComponent = ({
           <button
             type="button"
             onClick={() => setDismissedEventKey(transition.eventKey)}
-            className="rapid-surgery-close absolute right-4 top-4 grid h-9 w-9 place-items-center rounded-[13px] transition-colors active:scale-95"
+            className="rapid-surgery-close app-dialog-close absolute right-4 top-4 grid h-9 w-9 place-items-center rounded-[13px] transition-colors active:scale-95"
             style={{
               background: 'rgba(255,255,255,0.05)',
               border: '1px solid rgba(255,255,255,0.07)',
               boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
               color: 'rgba(255,255,255,0.5)',
             }}
-            aria-label="Zavřít upozornění"
+            aria-label={tr("Zavřít upozornění")}
           >
             <X className="h-4 w-4" strokeWidth={2.1} />
           </button>
@@ -229,20 +232,17 @@ const RapidSurgeryWarningComponent = ({
             className="rapid-surgery-kicker mt-5 text-[10px] font-semibold uppercase tracking-[0.22em]"
             style={{ color: 'rgba(245,158,11,0.80)' }}
           >
-            Upozornění na časový interval
-          </p>
+            {tr("Upozornění na časový interval")}</p>
           <h2
             id="rapid-surgery-warning-title"
             className="rapid-surgery-title mt-2.5 pr-10 text-[22px] font-semibold leading-tight tracking-[-0.02em] text-white"
           >
-            Interval kratší než 5 minut
-          </h2>
+            {tr("Interval kratší než 5 minut")}</h2>
           <p
             id="rapid-surgery-warning-description"
             className="rapid-surgery-description mt-3 text-[13px] leading-relaxed text-white/50"
           >
-            Od příjezdu pacienta na sál do zahájení chirurgického výkonu uplynulo pouze
-          </p>
+            {tr("Od příjezdu pacienta na sál do zahájení chirurgického výkonu uplynulo pouze")}</p>
 
           <div
             className="rapid-surgery-interval mt-5 flex items-baseline justify-center rounded-[16px] py-5"
@@ -251,14 +251,13 @@ const RapidSurgeryWarningComponent = ({
               border: '1px solid rgba(245,158,11,0.16)',
               boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05)',
             }}
-            aria-label={`Naměřený interval ${transition.formattedDuration}`}
+            aria-label={t("Naměřený interval {0}", tr(transition.formattedDuration))}
           >
             <strong className="rapid-surgery-duration text-[38px] font-light tabular-nums leading-none tracking-[-0.04em]" style={{ color: '#FBBF24' }}>
-              {transition.formattedDuration}
+              {tr(transition.formattedDuration)}
             </strong>
             <span className="rapid-surgery-unit ml-2.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/35">
-              min
-            </span>
+              {tr("min")}</span>
           </div>
 
           <button
@@ -273,8 +272,7 @@ const RapidSurgeryWarningComponent = ({
               color: 'rgba(255,255,255,0.88)',
             }}
           >
-            Rozumím, zavřít
-          </button>
+            {tr("Rozumím, zavřít")}</button>
         </section>
       </div>
     );
@@ -309,13 +307,12 @@ const RapidSurgeryWarningComponent = ({
           className="block text-[12.5px] font-semibold leading-tight tracking-[-0.01em]"
           style={{ color: isMobile ? 'var(--m-text-strong)' : '#FFFFFF' }}
         >
-          Interval kratší než 5 minut
-        </strong>
+          {tr("Interval kratší než 5 minut")}</strong>
         <span
           className="mt-1 block text-[10.5px] leading-relaxed"
           style={{ color: isMobile ? 'var(--m-muted)' : 'rgba(255,255,255,0.48)' }}
         >
-          Od příjezdu pacienta na sál do zahájení chirurgického výkonu uplynulo pouze {transition.formattedDuration}.
+          {tr("Od příjezdu pacienta na sál do zahájení chirurgického výkonu uplynulo pouze ")}{tr(transition.formattedDuration)}.
         </span>
       </span>
       <span
@@ -325,9 +322,9 @@ const RapidSurgeryWarningComponent = ({
           border: '1px solid rgba(245,158,11,0.16)',
           color: '#FBBF24',
         }}
-        aria-label={`Naměřený interval ${transition.formattedDuration}`}
+        aria-label={t("Naměřený interval {0}", tr(transition.formattedDuration))}
       >
-        {transition.formattedDuration}
+        {tr(transition.formattedDuration)}
       </span>
     </section>
   );

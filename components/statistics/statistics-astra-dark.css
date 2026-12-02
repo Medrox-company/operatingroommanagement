@@ -1,0 +1,95 @@
+/* Tmavý vzhled Statistik a Upozornění na počítači: pozadí a postranní menu zůstávají z Dashboardu (světlou podobu
+   pro ně statistics-astra.css v tomto vzhledu vynechá), boxy jsou průhledné a drží je jen obrys.
+   Načítá se po statistics-astra.css. Barvy fází a stavů určuje nemocnice. Mobil a tisk beze změny. */
+@media screen {
+  .statistics-desktop[data-stats-design='astra'][data-astra-tone='dark'] {
+    color-scheme: dark;
+    --stats-bg: #111b3f;
+    --stats-modal-bg: #111b3f;
+    --stats-surface: rgb(192 209 242 / 6%);
+    --stats-surface-2: rgb(192 209 242 / 10%);
+    --stats-surface-hover: rgb(192 209 242 / 6%);
+    --stats-surface-active: rgb(192 209 242 / 11%);
+    --stats-border: rgb(184 206 241 / 16%);
+    --stats-border-hover: rgb(184 206 241 / 28%);
+    --stats-border-active: rgb(184 206 241 / 42%);
+    --stats-text: #dce6fc;
+    --stats-text-strong: #f2f5ff;
+    --stats-muted: #cad5ea;
+    --stats-faint: #cad5ea;
+    --stats-ghost: rgb(184 206 241 / 18%);
+    --color-primary: #e1e8f6;
+    --color-primary-muted: rgb(184 206 241 / 12%);
+    --color-warning: #ffcf8f;
+    --color-success: #7fe0a3;
+    --astra-on-background: #cad5ea;
+    --astra-brand: #3f51b5;
+    --astra-brand-hover: #5062c4;
+    --astra-data: #a9bde6;
+    --astra-danger: #ffcac5;
+    --astra-danger-fill: rgb(255 120 110 / 14%);
+    --astra-quiet: #cad5ea;
+    --astra-line-strong: rgb(184 206 241 / 52%);
+    --astra-tint: transparent;
+    --astra-bar: rgb(169 189 230 / 45%);
+    --astra-tile: rgb(192 209 242 / 11%);
+    /* Boxy jsou průhledné, drží je jen obrys; text je proto světlejší, aby četl i v záři nahoře. */
+    --astra-card: transparent;
+    --astra-edge: inset 0 0 0 1px rgb(184 206 241 / 20%);
+    --astra-canvas: #141f48;
+    --or-sidebar-muted: #cad5ea;
+    --module-tool-muted: #cad5ea;
+    --module-tool-active: #f2f5fe;
+    /* Základ pro jemné výplně a čáry, ve světlém vzhledu tmavě modrý. */
+    --astra-ink: 184 206 241;
+    --astra-lift: rgb(192 209 242 / 11%);
+    --astra-lift-strong: rgb(192 209 242 / 17%);
+    --astra-field: rgb(192 209 242 / 8%);
+    --astra-rim: rgb(184 206 241 / 30%);
+    --astra-gap: rgb(10 16 44 / 70%);
+    --astra-popover: linear-gradient(180deg, #24346f, #1a2757);
+    --astra-popover-edge: inset 0 0 0 1px rgb(184 206 241 / 22%), 0 22px 44px -16px rgb(0 0 0 / 75%);
+    --astra-inverse: #0f1a44;
+    /* Tenké čáry a obrysy: plná indigová by na tmavém zanikla. */
+    --astra-accent: #8c9eff;
+    --astra-link: #c9d3ff;
+    --loader-head: #8c9eff;
+    --loader-comet: #8c9eff;
+    color: var(--stats-text);
+  }
+  /* Horní box v tmavém vzhledu bez rámečku – přání uživatele 26. 11. 2026 (všechny moduly). */
+  .statistics-desktop[data-stats-design='astra'][data-astra-tone='dark']::before { background: var(--astra-card); box-shadow: none; }
+  .statistics-desktop[data-stats-design='astra'][data-astra-tone='dark'] .app-module-title { color: #f4f6fb; }
+  .statistics-desktop[data-stats-design='astra'][data-astra-tone='dark'] .stats-section-tabs [role='tab']:is(:hover, [aria-selected='true']) svg { color: #fff; }
+  .statistics-desktop[data-stats-design='astra'][data-astra-tone='dark'] .module-header-tool:hover { color: #fff; }
+
+  /* Ovládací řádek. */
+  .statistics-desktop[data-stats-design='astra'][data-astra-tone='dark'] .stats-commandbar-filters > [role='group'],
+  .statistics-desktop[data-stats-design='astra'][data-astra-tone='dark'] .stats-commandbar-period > [role='group'],
+  .statistics-desktop[data-stats-design='astra'][data-astra-tone='dark'] .stats-trend-strip { background: var(--astra-field) !important; }
+  .statistics-desktop[data-stats-design='astra'][data-astra-tone='dark'] .stats-commandbar-filters button > span { background: rgb(192 209 242 / 14%); }
+  .statistics-desktop[data-stats-design='astra'][data-astra-tone='dark'] .stats-commandbar-filters button[aria-pressed='true'] > span { background: rgb(0 0 0 / 24%); }
+  .statistics-desktop[data-stats-design='astra'][data-astra-tone='dark'] .stats-commandbar-filters button:not([aria-pressed='true']):hover,
+  .statistics-desktop[data-stats-design='astra'][data-astra-tone='dark'] .stats-commandbar-period button:not([aria-pressed='true']):hover { background: var(--astra-lift) !important; }
+  .statistics-desktop[data-stats-design='astra'][data-astra-tone='dark'] .stats-commandbar-actions button:not(.stats-period-export),
+  .statistics-desktop[data-stats-design='astra'][data-astra-tone='dark'] aside button:not([aria-label], :disabled) { background: var(--astra-field) !important; box-shadow: inset 0 0 0 1px var(--stats-border); }
+  .statistics-desktop[data-stats-design='astra'][data-astra-tone='dark'] .stats-commandbar-actions button:not(.stats-period-export, :disabled):hover,
+  .statistics-desktop[data-stats-design='astra'][data-astra-tone='dark'] aside button:not([aria-label], :disabled):hover { background: var(--astra-lift-strong) !important; color: #fff !important; }
+  .statistics-desktop[data-stats-design='astra'][data-astra-tone='dark'] input[type='date'] { color-scheme: dark; }
+  /* Nezaškrtnuté políčko prohlížeče je v tmavém režimu šedohnědé. */
+  .statistics-desktop[data-stats-design='astra'][data-astra-tone='dark'] .stats-phase-filter input { appearance: none; border: 1px solid var(--astra-line-strong); border-radius: 4px; background: var(--astra-field) center / 12px no-repeat; }
+  .statistics-desktop[data-stats-design='astra'][data-astra-tone='dark'] .stats-phase-filter input:checked { border-color: var(--astra-accent); background-color: var(--astra-brand); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5 9-10'/%3E%3C/svg%3E"); }
+  .statistics-desktop[data-stats-design='astra'][data-astra-tone='dark'] aside button[aria-label]:not(:disabled, [aria-current]):hover { background: var(--astra-lift) !important; }
+
+  /* Štítky v patičkách karet jsou světlé na tmavém. */
+  .statistics-desktop[data-stats-design='astra'][data-astra-tone='dark'] dl [data-tone][data-tone][data-tone] { background: rgb(192 209 242 / 14%); color: #dce6fc; }
+  .statistics-desktop[data-stats-design='astra'][data-astra-tone='dark'] dl [data-tone='good'][data-tone][data-tone] { background: rgb(60 200 120 / 18%); color: #9becb8; }
+  .statistics-desktop[data-stats-design='astra'][data-astra-tone='dark'] dl [data-tone='warn'][data-tone][data-tone] { background: rgb(255 190 100 / 18%); color: #ffd79f; }
+
+  .statistics-desktop[data-stats-design='astra'][data-astra-tone='dark'] .stats-tab-panel tbody tr:is(:hover, [data-selected]) > :is(:first-child:not([rowspan]), [rowspan] + td:not([rowspan])) { box-shadow: inset 2px 0 0 var(--astra-accent); }
+  .statistics-desktop[data-stats-design='astra'][data-astra-tone='dark'] [data-meter] > [style*='239, 68, 68'] { background: #e0675f !important; }
+  .statistics-desktop[data-stats-design='astra'][data-astra-tone='dark'] [data-meter] > [style*='249, 115, 22'] { background: #e08a5f !important; }
+  .statistics-desktop[data-stats-design='astra'][data-astra-tone='dark'] [data-meter] > [style*='251, 191, 36'] { background: #d9ad55 !important; }
+  .statistics-desktop[data-stats-design='astra'][data-astra-tone='dark'] [data-meter] > [style*='16, 185, 129'] { background: #5fb57c !important; }
+  .statistics-desktop[data-stats-design='astra'][data-astra-tone='dark'] :is(button, input, [tabindex]):focus-visible { outline-color: #b8dcff; }
+}

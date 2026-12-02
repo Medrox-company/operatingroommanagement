@@ -1,4 +1,8 @@
 'use client';
+// i18n-presentation-enabled
+import { tr } from '../../lib/i18n/translate';
+import { useAppLanguage } from '../../contexts/LanguageContext';
+
 
 import * as React from 'react';
 import * as RadixDialog from '@radix-ui/react-dialog';
@@ -33,12 +37,13 @@ export const useConfirm = (): ConfirmFn => {
   const ctx = React.useContext(ConfirmContext);
   if (!ctx) {
     // Fallback na nativní confirm, kdyby provider chyběl (bezpečnostní síť).
-    return async (o) => window.confirm(typeof o.title === 'string' ? o.title : 'Potvrdit akci?');
+    return async (o) => window.confirm(tr(typeof o.title === 'string' ? o.title : 'Potvrdit akci?'));
   }
   return ctx;
 };
 
 export const ConfirmProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  useAppLanguage();
   const [open, setOpen] = React.useState(false);
   const [options, setOptions] = React.useState<ConfirmOptions | null>(null);
   const resolverRef = React.useRef<((value: boolean) => void) | null>(null);
@@ -59,7 +64,7 @@ export const ConfirmProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   return (
     <ConfirmContext.Provider value={confirm}>
-      {children}
+      {tr(children)}
       <RadixDialog.Root
         open={open}
         onOpenChange={(next) => {
@@ -67,40 +72,38 @@ export const ConfirmProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }}
       >
         <RadixDialog.Portal>
-          <RadixDialog.Overlay className="fixed inset-0 z-[200] bg-black/60 backdrop-blur-sm" />
+          <RadixDialog.Overlay className="app-dialog-backdrop fixed inset-0 z-[200]" />
           <RadixDialog.Content
             className={cn(
               'fixed left-1/2 top-1/2 z-[201] w-[calc(100vw-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2',
-              'rounded-2xl p-6 outline-none',
-              'bg-[#0b1220]/98 border border-white/12 backdrop-blur-2xl',
-              'shadow-[0_24px_64px_rgba(0,0,0,0.6)]',
+              'app-dialog-surface max-h-[calc(100dvh-2rem)] overflow-y-auto p-6',
             )}
           >
             <div className="flex items-start gap-3.5">
-              {options?.danger && (
+              {tr(options?.danger && (
                 <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-500/15">
-                  <AlertTriangle className="h-5 w-5 text-red-400" />
+                  <AlertTriangle className="h-5 w-5 text-[var(--dialog-danger)]" />
                 </div>
-              )}
+              ))}
               <div className="flex-1">
                 <RadixDialog.Title className="text-base font-bold text-white">
-                  {options?.title}
+                  {tr(options?.title)}
                 </RadixDialog.Title>
-                {options?.description && (
+                {tr(options?.description && (
                   <RadixDialog.Description className="mt-1.5 text-sm text-white/60 leading-relaxed">
-                    {options.description}
+                    {tr(options.description)}
                   </RadixDialog.Description>
-                )}
+                ))}
               </div>
             </div>
 
-            <div className="mt-6 flex justify-end gap-2.5">
+            <div className="mt-6 flex flex-wrap justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => settle(false)}
                 className="rounded-xl px-4 py-2.5 text-sm font-semibold text-white/80 bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 transition-colors"
               >
-                {options?.cancelLabel ?? 'Zrušit'}
+                {tr(options?.cancelLabel ?? 'Zrušit')}
               </button>
               <button
                 type="button"
@@ -109,11 +112,11 @@ export const ConfirmProvider: React.FC<{ children: React.ReactNode }> = ({ child
                 className={cn(
                   'rounded-xl px-4 py-2.5 text-sm font-bold transition-colors',
                   options?.danger
-                    ? 'text-white bg-red-500/90 hover:bg-red-500'
-                    : 'text-black bg-[#FBBF24] hover:bg-[#F59E0B]',
+                    ? 'text-white bg-red-700 hover:bg-red-800'
+                    : 'text-white bg-[var(--dialog-brand)] hover:bg-[var(--dialog-brand-hover)]',
                 )}
               >
-                {options?.confirmLabel ?? 'Potvrdit'}
+                {tr(options?.confirmLabel ?? 'Potvrdit')}
               </button>
             </div>
           </RadixDialog.Content>

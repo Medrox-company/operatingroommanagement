@@ -1,6 +1,12 @@
 'use client';
+import { formatFixed } from '../../lib/i18n/language';
+// i18n-presentation-enabled
+import { t, tr, localizeFormatter } from '../../lib/i18n/translate';
+import { getAppLocale, getAppLanguage } from '../../lib/i18n/language';
+import { useAppLanguage } from '../../contexts/LanguageContext';
 
-import React, { useMemo, useState } from 'react';
+
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
   Cell, CartesianGrid, AreaChart, Area,
@@ -15,6 +21,8 @@ import {
   C, Card, KPIBlock, AnimatedCounter, DistributionHeader, DistributionRing, formatMinutes, formatNumber,
 } from './shared';
 import { GlassCalendar } from './AppCharts';
+import { PhasesDashboard, PHASE_REFERENCE, type PhasesModel, type PhasesSection } from './PhasesDashboard';
+import type { TabDashboard } from './tab-dashboard';
 import { useStatisticsReport } from './StatisticsReportContext';
 import { useStatisticsPhaseHistory } from './StatisticsPhaseFilterContext';
 import { scopeStatisticsRooms, statisticsDayWindow, statisticsPeriodWindow, STATISTICS_ROOM_SCOPE_NOTE } from '../../lib/statistics-room-scope';
@@ -40,6 +48,8 @@ export interface PhasesTabProps {
   workflowSteps: WorkflowStep[];
   avgStepDurations: number[];
   workflowAgg: { title: string; pct: number; color: string }[];
+  /** Jen na počítači: vzhled Přehledu; sekci a nadpis drží hlavička Statistik. */
+  dashboard?: TabDashboard;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -70,6 +80,13 @@ function isIdlePhaseName(name: string): boolean {
   return normalized.includes('priprav') && normalized.includes('sal');
 }
 
+const operationalToday = () => {
+  const day = new Date();
+  if (day.getHours() < 7) day.setDate(day.getDate() - 1);
+  day.setHours(0, 0, 0, 0);
+  return day;
+};
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Phase Card Component — jednotlivá fáze s detailem
 // ─────────────────────────────────────────────────────────────────────────────
@@ -88,6 +105,7 @@ const PhaseCard = ({
   roomsInPhase: number;
   totalRooms: number;
 }) => {
+  useAppLanguage();
   return (
     <div
       className="relative overflow-hidden rounded-lg p-3.5"
@@ -97,14 +115,13 @@ const PhaseCard = ({
       }}
     >
       {/* Longest measured phase badge */}
-      {isBottleneck && (
+      {tr(isBottleneck && (
         <div className="mb-2 flex justify-end">
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9px] font-semibold"
             style={{ background: 'rgba(239,68,68,0.15)', color: C.red }}>
-            Nejdelší fáze
-          </span>
+            {tr("Nejdelší fáze")}</span>
         </div>
-      )}
+      ))}
 
       {/* Header */}
       <div className="flex items-start gap-3 mb-3">
@@ -118,9 +135,9 @@ const PhaseCard = ({
           <Layers className="h-4 w-4" style={{ color: step.color }} strokeWidth={1.9} />
         </div>
         <div className="min-w-0 flex-1">
-          <h4 className="text-[13px] font-semibold leading-5" style={{ color: C.textHi }}>{step.title}</h4>
+          <h4 className="text-[13px] font-semibold leading-5" style={{ color: C.textHi }}>{tr(step.title)}</h4>
           <p className="text-[10px] mt-0.5" style={{ color: C.muted }}>
-            {step.organizer}
+            {tr(step.organizer)}
           </p>
         </div>
       </div>
@@ -129,22 +146,20 @@ const PhaseCard = ({
       <div className="grid grid-cols-2 gap-3 mb-3">
         <div>
           <p className="text-[9px] uppercase tracking-wider mb-1" style={{ color: C.muted }}>
-            Trvání
-          </p>
+            {tr("Trvání")}</p>
           <div className="flex items-baseline gap-1">
             <span className="text-[24px] font-semibold leading-none tabular-nums" style={{ color: C.textHi }}>
-              {Math.round(duration)}
+              {tr(Math.round(duration))}
             </span>
-            <span className="text-xs" style={{ color: C.faint }}>min</span>
+            <span className="text-xs" style={{ color: C.faint }}>{tr("min")}</span>
           </div>
         </div>
         <div>
           <p className="text-[9px] uppercase tracking-wider mb-1" style={{ color: C.muted }}>
-            Podíl cyklu
-          </p>
+            {tr("Podíl cyklu")}</p>
           <div className="flex items-baseline gap-1">
             <span className="text-[24px] font-semibold leading-none tabular-nums" style={{ color: C.textHi }}>
-              {pct}
+              {tr(pct)}
             </span>
             <span className="text-xs" style={{ color: C.faint }}>%</span>
           </div>
@@ -154,9 +169,9 @@ const PhaseCard = ({
       {/* Room distribution mini bar */}
       <div>
         <div className="flex items-center justify-between text-[9px] mb-1.5">
-          <span style={{ color: C.muted }}>Sály v této fázi</span>
+          <span style={{ color: C.muted }}>{tr("Sály v této fázi")}</span>
           <span className="font-semibold" style={{ color: step.color }}>
-            {roomsInPhase} / {totalRooms}
+            {tr(roomsInPhase)} / {tr(totalRooms)}
           </span>
         </div>
         <div className="h-1.5 rounded-full overflow-hidden" style={{ background: C.ghost }}>
@@ -180,6 +195,7 @@ const TimelineGantt = ({
   workflowSteps: WorkflowStep[];
   avgStepDurations: number[];
 }) => {
+  useAppLanguage();
   // „Sál připraven" je klidový stav mezi výkony, ne fáze operačního cyklu —
   // v timeline ho vynecháváme, aby nezkresloval podíly ostatních fází.
   const steps = workflowSteps
@@ -192,7 +208,7 @@ const TimelineGantt = ({
       {/* Timeline bar */}
       <div className="relative h-14 overflow-hidden rounded-lg" style={INNER_PANEL_STYLE}>
         <div className="absolute inset-0 flex">
-          {steps.map(({ step, duration }) => {
+          {tr(steps.map(({ step, duration }) => {
             const widthPct = (duration / Math.max(1, totalDuration)) * 100;
 
             return (
@@ -210,16 +226,15 @@ const TimelineGantt = ({
                     background: `${step.color}c9`,
                   }}
                 >
-                  {widthPct > 8 && (
+                  {tr(widthPct > 8 && (
                     <div className="text-center px-1">
                       <p className="text-[10px] font-bold text-white/90 truncate">
-                        {step.title.split(' ').slice(-1)[0]}
+                        {tr(step.title.split(' ').slice(-1)[0])}
                       </p>
                       <p className="text-[9px] text-white/70 font-medium">
-                        {Math.round(duration)}m
-                      </p>
+                        {tr(Math.round(duration))}{tr("m")}</p>
                     </div>
-                  )}
+                  ))}
                 </div>
                 {/* Tooltip on hover */}
                 <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-10">
@@ -231,21 +246,21 @@ const TimelineGantt = ({
                       boxShadow: '0 8px 24px rgba(0,0,0,0.2)',
                     }}
                   >
-                    <p className="font-semibold text-white">{step.title}</p>
-                    <p style={{ color: step.color }}>{Math.round(duration)} minut</p>
+                    <p className="font-semibold text-white">{tr(step.title)}</p>
+                    <p style={{ color: step.color }}>{tr(Math.round(duration))}{tr(" minut")}</p>
                   </div>
                 </div>
               </div>
             );
-          })}
+          }))}
         </div>
       </div>
 
       {/* Time markers */}
       <div className="flex justify-between text-[9px] px-1" style={{ color: C.muted }}>
-        <span>0 min</span>
-        <span>{Math.round(totalDuration / 2)} min</span>
-        <span>{Math.round(totalDuration)} min</span>
+        <span>{tr("0 min")}</span>
+        <span>{tr(Math.round(totalDuration / 2))}{tr(" min")}</span>
+        <span>{tr(Math.round(totalDuration))}{tr(" min")}</span>
       </div>
     </div>
   );
@@ -262,17 +277,21 @@ export function PhasesTab({
   workflowSteps,
   avgStepDurations: periodAvgStepDurations,
   workflowAgg: periodWorkflowAgg,
+  dashboard,
 }: PhasesTabProps) {
-  const [calendarDay, setCalendarDay] = useState(() => {
-    const day = new Date();
-    if (day.getHours() < 7) day.setDate(day.getDate() - 1);
-    day.setHours(0, 0, 0, 0);
-    return day;
-  });
+  useAppLanguage();
+  const [calendarDay, setCalendarDay] = useState(operationalToday);
   const [calendarSelectionActive, setCalendarSelectionActive] = useState(false);
+  // Volba období v hlavičce zruší vybraný den, i když období zůstalo stejné.
+  const periodKey = dashboard?.periodKey;
+  useEffect(() => {
+    if (periodKey === undefined) return;
+    setCalendarSelectionActive(false);
+    setCalendarDay(operationalToday());
+  }, [periodKey]);
   const roomScope = useMemo(() => scopeStatisticsRooms(allRooms, calendarSelectionActive ? calendarHistory ?? allStatusHistory : allStatusHistory,
     calendarSelectionActive ? statisticsDayWindow(calendarDay) : statisticsPeriodWindow(periodLabel)),
-  [allRooms, allStatusHistory, calendarHistory, calendarSelectionActive, calendarDay, periodLabel]);
+  [allRooms, allStatusHistory, calendarHistory, calendarSelectionActive, calendarDay, periodLabel, getAppLanguage()]);
   const rooms = roomScope.rooms;
   const statusHistory = useStatisticsPhaseHistory(roomScope.history);
 
@@ -286,7 +305,7 @@ export function PhasesTab({
       const timestamp = new Date(event.timestamp).getTime();
       return timestamp >= start.getTime() && timestamp < end.getTime();
     });
-  }, [calendarDay, calendarSelectionActive, statusHistory]);
+  }, [calendarDay, calendarSelectionActive, statusHistory, getAppLanguage()]);
 
   const selectedDayStepTotals = useMemo(() => {
     const totals = new Map<string, number>();
@@ -296,7 +315,7 @@ export function PhasesTab({
       totals.set(event.step_name, (totals.get(event.step_name) || 0) + event.duration_seconds);
     });
     return totals;
-  }, [selectedDayHistory]);
+  }, [selectedDayHistory, getAppLanguage()]);
 
   const selectedDayStepDurations = useMemo(() => workflowSteps.map(step => {
     if (isIdlePhaseName(step.title)) return 0;
@@ -307,11 +326,11 @@ export function PhasesTab({
     ));
     if (samples.length === 0) return 0;
     return Math.round(samples.reduce((sum, event) => sum + (event.duration_seconds || 0), 0) / samples.length / 60);
-  }), [selectedDayHistory, workflowSteps]);
+  }), [selectedDayHistory, workflowSteps, getAppLanguage()]);
 
   const selectedDayTotalSeconds = useMemo(
     () => Array.from(selectedDayStepTotals.values()).reduce((sum, value) => sum + value, 0),
-    [selectedDayStepTotals],
+    [selectedDayStepTotals, getAppLanguage()],
   );
 
   const selectedDayWorkflowAgg = useMemo(() => workflowSteps.map(step => {
@@ -321,14 +340,15 @@ export function PhasesTab({
       color: step.color,
       pct: selectedDayTotalSeconds > 0 ? Math.round((seconds / selectedDayTotalSeconds) * 100) : 0,
     };
-  }), [selectedDayStepTotals, selectedDayTotalSeconds, workflowSteps]);
+  }), [selectedDayStepTotals, selectedDayTotalSeconds, workflowSteps, getAppLanguage()]);
 
   const avgStepDurations = calendarSelectionActive ? selectedDayStepDurations : periodAvgStepDurations;
   const workflowAgg = calendarSelectionActive ? selectedDayWorkflowAgg : periodWorkflowAgg;
 
   const calendarHeat = useMemo(() => {
     const counts: Record<string, number> = {};
-    statusHistory.forEach(event => {
+    // Na počítači kalendář ukazuje všechny načtené dny, ne jen vybraný rozsah.
+    (dashboard ? calendarHistory ?? statusHistory : statusHistory).forEach(event => {
       if (event.event_type !== 'step_change' || !event.timestamp || isIdlePhaseName(event.step_name || '')) return;
       const date = new Date(event.timestamp);
       if (date.getHours() < 7) date.setDate(date.getDate() - 1);
@@ -337,7 +357,7 @@ export function PhasesTab({
     });
     const maximum = Math.max(1, ...Object.values(counts));
     return Object.fromEntries(Object.entries(counts).map(([key, value]) => [key, value / maximum]));
-  }, [statusHistory]);
+  }, [Boolean(dashboard), calendarHistory, statusHistory, getAppLanguage()]);
 
   // ── Computed metrics ──
   const cyclePhaseIndices = useMemo(
@@ -345,12 +365,12 @@ export function PhasesTab({
       .map((step, index) => ({ step, index }))
       .filter(({ step }) => !isIdlePhaseName(step.title) && !isIdlePhaseName(step.name))
       .map(({ index }) => index),
-    [workflowSteps],
+    [workflowSteps, getAppLanguage()],
   );
 
   const avgCycleDuration = useMemo(
     () => cyclePhaseIndices.reduce((sum, index) => sum + (avgStepDurations[index] || 0), 0),
-    [avgStepDurations, cyclePhaseIndices],
+    [avgStepDurations, cyclePhaseIndices, getAppLanguage()],
   );
 
   const longestPhaseIdx = useMemo(
@@ -358,7 +378,7 @@ export function PhasesTab({
       (maxIdx, index) => (avgStepDurations[index] > (avgStepDurations[maxIdx] || 0) ? index : maxIdx),
       cyclePhaseIndices[0] ?? 0,
     ),
-    [avgStepDurations, cyclePhaseIndices],
+    [avgStepDurations, cyclePhaseIndices, getAppLanguage()],
   );
 
   const shortestPhaseIdx = useMemo(() => {
@@ -367,12 +387,12 @@ export function PhasesTab({
       (minIdx, index) => (avgStepDurations[index] < avgStepDurations[minIdx] ? index : minIdx),
       measured[0] ?? cyclePhaseIndices[0] ?? 0,
     );
-  }, [avgStepDurations, cyclePhaseIndices]);
+  }, [avgStepDurations, cyclePhaseIndices, getAppLanguage()]);
 
   // Room counts per phase
   const roomsPerPhase = useMemo(() => 
     workflowSteps.map((_, i) => rooms.filter(r => r.currentStepIndex === i).length),
-    [rooms, workflowSteps]
+    [rooms, workflowSteps, getAppLanguage()]
   );
 
   // Data for charts
@@ -404,10 +424,67 @@ export function PhasesTab({
   }));
 
   const activePeriodLabel = calendarSelectionActive
-    ? calendarDay.toLocaleDateString('cs-CZ', { day: 'numeric', month: 'long', year: 'numeric' })
+    ? calendarDay.toLocaleDateString(getAppLocale(), { day: 'numeric', month: 'long', year: 'numeric' })
     : periodLabel;
 
-  useStatisticsReport('faze', {
+  // Doplňující ukazatele počítače: stejné ukončené fáze, ze kterých jsou průměry výše.
+  const dashboardModel = useMemo<PhasesModel | null>(() => {
+    if (!dashboard) return null;
+    const cycle = cyclePhaseIndices.map(index => workflowSteps[index]);
+    const samplesOf = new Map<string, { roomId: string; seconds: number }[]>(cycle.map(step => [step.title, []]));
+    (calendarSelectionActive ? selectedDayHistory : statusHistory).forEach(event => {
+      if (event.event_type !== 'step_change' || !event.step_name || !event.duration_seconds) return;
+      samplesOf.get(event.step_name)?.push({ roomId: event.operating_room_id, seconds: event.duration_seconds });
+    });
+    const mean = (values: number[]) => values.length > 0 ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+    const median = (values: number[]) => {
+      if (values.length === 0) return null;
+      const sorted = [...values].sort((a, b) => a - b);
+      const middle = Math.floor(sorted.length / 2);
+      return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+    };
+    const titleIfMeasured = (index: number) => (avgStepDurations[index] || 0) > 0 ? workflowSteps[index].title : null;
+    return {
+      phases: cyclePhaseIndices.map(index => {
+        const { title, color } = workflowSteps[index];
+        const seconds = (samplesOf.get(title) ?? []).map(sample => sample.seconds);
+        return { title, color, duration: avgStepDurations[index] || 0, samples: seconds.length, medianSeconds: median(seconds), percent: workflowAgg[index]?.pct || 0 };
+      }),
+      cycle: avgCycleDuration,
+      longest: titleIfMeasured(longestPhaseIdx),
+      shortest: titleIfMeasured(shortestPhaseIdx),
+      rooms: rooms.map(room => {
+        const perPhase = cycle.map(step => (samplesOf.get(step.title) ?? []).filter(sample => sample.roomId === room.id).map(sample => sample.seconds));
+        return { id: room.id, name: room.name, samples: perPhase.reduce((sum, list) => sum + list.length, 0), seconds: perPhase.map(mean) };
+      }),
+      live: workflowSteps.map((step, index) => ({ title: step.title, color: step.color, rooms: rooms.filter(room => room.currentStepIndex === index).map(room => room.name) })),
+      roomCount: rooms.length,
+      scopeNote: STATISTICS_ROOM_SCOPE_NOTE,
+    };
+  }, [Boolean(dashboard), avgCycleDuration, avgStepDurations, calendarSelectionActive, cyclePhaseIndices, longestPhaseIdx, rooms, selectedDayHistory, shortestPhaseIdx, statusHistory, workflowAgg, workflowSteps, getAppLanguage()]);
+  const phaseReportView = dashboard?.section as PhasesSection | undefined;
+  useStatisticsReport('faze', phaseReportView === 'live' && dashboardModel ? {
+    periodLabel: 'Aktuální stav',
+    context: 'Živý stav sálů v okamžiku vytvoření reportu.',
+    metrics: [],
+    sections: [{
+      view: 'live',
+      title: 'Sály ve fázích právě teď',
+      chart: { kind: 'bars', unit: '', points: dashboardModel.live.map(phase => ({ label: phase.title, color: phase.color, value: phase.rooms.length })) },
+      columns: [{ label: 'Fáze' }, { label: 'Počet sálů', align: 'right' }, { label: 'Operační sály' }],
+      rows: dashboardModel.live.map(phase => [phase.title, phase.rooms.length, phase.rooms.join(', ') || '—']),
+    }],
+  } : phaseReportView === 'reference' ? {
+    periodLabel: 'Referenční praxe',
+    metrics: [],
+    sections: [{
+      view: 'reference',
+      title: 'Optimální timeline operačního cyklu',
+      description: 'Procesní benchmark pro elektivní provoz; délka samotného výkonu zůstává závislá na typu operace.',
+      columns: [{ label: 'Krok' }, { label: 'Doporučená doba' }, { label: 'Poznámka' }],
+      rows: PHASE_REFERENCE,
+    }],
+  } : {
     periodLabel: calendarSelectionActive ? `${activePeriodLabel} · provozní den 07:00–07:00` : undefined,
     requiredHistoryFrom: calendarSelectionActive ? statisticsDayWindow(calendarDay).start.toISOString() : undefined,
     context: [
@@ -424,34 +501,57 @@ export function PhasesTab({
       { label: 'Fází cyklu', value: cyclePhaseIndices.length },
       { label: 'Operačních sálů', value: rooms.length },
     ],
-    sections: [
-      {
-        title: 'Úplný přehled fází operačního cyklu',
-        description: 'Pořadí odpovídá nastavení workflow. Nulové trvání může znamenat chybějící měření nebo délku zaokrouhlenou na nulu; podíly jsou převzaté ze stejného výpočtu jako obrazovka.',
-        columns: [
-          { label: 'Fáze' },
-          { label: 'Organizátor' },
-          { label: 'Průměrná délka', align: 'right' },
-          { label: 'Podíl cyklu', align: 'right' },
-          { label: 'Kumulativně', align: 'right' },
-          { label: 'Vyhodnocení' },
-        ],
-        rows: cyclePhaseIndices.map((index, position) => {
-          const duration = avgStepDurations[index] || 0;
-          return [
-            workflowSteps[index].title,
-            workflowSteps[index].organizer || '—',
-            `${formatNumber(Math.round(duration))} min`,
-            `${formatNumber(workflowAgg[index]?.pct || 0)} %`,
-            `${formatNumber(Math.round(cumulativeData[position]?.cumulative || 0))} min`,
-            duration > 0 && index === longestPhaseIdx ? 'Nejdelší fáze'
-              : duration > 0 && index === shortestPhaseIdx ? 'Nejkratší fáze' : 'Standardní průběh',
-          ];
-        }),
-        emptyMessage: 'Nejsou nastavené žádné fáze operačního cyklu.',
-      },
-    ],
-  });
+    sections: phaseReportView === 'rooms' && dashboardModel ? [{
+      view: 'rooms',
+      title: 'Průměrné délky fází po sálech',
+      description: 'Průměr v minutách z ukončených fází sálu · „—“ fáze není v sále změřená.',
+      chart: { kind: 'bars', unit: 'min', description: 'Součet průměrných délek fází', points: dashboardModel.rooms.map(room => ({
+        label: room.name, value: room.samples ? room.seconds.reduce((sum, seconds) => sum + (seconds ?? 0), 0) / 60 : null,
+      })) },
+      columns: [{ label: 'Operační sál' }, { label: 'Fáze' }, { label: 'Průměr (min)', align: 'right' }],
+      rows: dashboardModel.rooms.flatMap(room => dashboardModel.phases.map((phase, index) => [
+        room.name, phase.title, room.seconds[index] === null ? '—' : formatNumber(room.seconds[index] / 60, 2),
+      ])),
+    }] : [{
+      view: 'cycle',
+      title: 'Úplný přehled fází operačního cyklu',
+      description: 'Pořadí odpovídá nastavení workflow. Nulové trvání může znamenat chybějící měření nebo délku zaokrouhlenou na nulu; podíly jsou převzaté ze stejného výpočtu jako obrazovka.',
+      chart: { kind: 'bars', unit: 'min', description: 'Průměrná délka fáze', points: cyclePhaseIndices.map(index => ({
+        label: workflowSteps[index].title, color: workflowSteps[index].color, value: avgStepDurations[index] > 0 ? avgStepDurations[index] : null,
+      })) },
+      columns: [
+        { label: 'Fáze' },
+        { label: 'Organizátor' },
+        { label: 'Průměrná délka', align: 'right' },
+        { label: 'Podíl cyklu', align: 'right' },
+        { label: 'Kumulativně', align: 'right' },
+        { label: 'Vyhodnocení' },
+      ],
+      rows: cyclePhaseIndices.map((index, position) => {
+        const duration = avgStepDurations[index] || 0;
+        return [
+          workflowSteps[index].title,
+          workflowSteps[index].organizer || '—',
+          `${formatNumber(Math.round(duration))} min`,
+          `${formatNumber(workflowAgg[index]?.pct || 0)} %`,
+          `${formatNumber(Math.round(cumulativeData[position]?.cumulative || 0))} min`,
+          duration > 0 && index === longestPhaseIdx ? 'Nejdelší fáze'
+            : duration > 0 && index === shortestPhaseIdx ? 'Nejkratší fáze' : 'Standardní průběh',
+        ];
+      }),
+      emptyMessage: 'Nejsou nastavené žádné fáze operačního cyklu.',
+    }],
+  }, phaseReportView);
+  const headerCounts = dashboardModel ? { cycle: dashboardModel.phases.length, rooms: dashboardModel.rooms.length, live: dashboardModel.live.length, reference: 4 } : null;
+  const onHeader = dashboard?.onHeader;
+  useEffect(() => {
+    onHeader?.({ day: calendarSelectionActive ? calendarDay : null, counts: headerCounts });
+  }, [onHeader, calendarSelectionActive, calendarDay, JSON.stringify(headerCounts)]);
+  useEffect(() => () => onHeader?.({ day: null, counts: null }), [onHeader]);
+
+  if (dashboardModel) return <PhasesDashboard model={dashboardModel} section={dashboard?.section as PhasesSection}
+    day={calendarDay} daySelected={calendarSelectionActive} heat={calendarHeat} today={operationalToday()}
+    onDayChange={day => { setCalendarDay(day); setCalendarSelectionActive(true); }} />;
 
   return (
     <div className="flex flex-col gap-4">
@@ -460,36 +560,34 @@ export function PhasesTab({
           <Card className={PHASE_CARD_CLASS}>
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="min-w-0">
-                <p className="text-[10px] font-medium" style={{ color: C.muted }}>Fáze</p>
+                <p className="text-[10px] font-medium" style={{ color: C.muted }}>{tr("Fáze")}</p>
                 <h2 className="stats-card-title mt-1 text-[16px] font-semibold tracking-tight" style={{ color: C.textHi }}>
-                  Průběh operačního cyklu
-                </h2>
+                  {tr("Průběh operačního cyklu")}</h2>
                 <p className="mt-1 text-[11px]" style={{ color: C.muted }}>
-                  Délky fází, jejich podíl a aktuální rozložení operačních sálů
-                </p>
+                  {tr("Délky fází, jejich podíl a aktuální rozložení operačních sálů")}</p>
               </div>
               <span className="rounded-md px-3 py-2 text-[11px] font-medium" style={{ color: C.text, background: C.ghost, border: `1px solid ${C.border}` }}>
-                Období: {activePeriodLabel}
+                {tr("Období: ")}{tr(activePeriodLabel)}
               </span>
             </div>
 
             <div className="stats-kpi-strip mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
-              <KPIBlock label="Průměrný cyklus" value={`${Math.round(avgCycleDuration)} min`} sublabel="součet průměrných fází" icon={Timer} color={C.accent} />
-              <KPIBlock label="Nejdelší fáze" value={`${Math.round(avgStepDurations[longestPhaseIdx] || 0)} min`} sublabel={workflowSteps[longestPhaseIdx]?.title || 'Bez dat'} icon={Clock} color={C.red} />
-              <KPIBlock label="Nejrychlejší fáze" value={`${Math.round(avgStepDurations[shortestPhaseIdx] || 0)} min`} sublabel={workflowSteps[shortestPhaseIdx]?.title || 'Bez dat'} icon={Zap} color={C.green} />
-              <KPIBlock label="Operační sály" value={String(rooms.length)} sublabel={`${cyclePhaseIndices.filter(index => roomsPerPhase[index] > 0).length} aktivních fází cyklu`} icon={Layers} color={C.purple} />
+              <KPIBlock label={tr("Průměrný cyklus")} value={`${Math.round(avgCycleDuration)} min`} sublabel="součet průměrných fází" icon={Timer} color={C.accent} />
+              <KPIBlock label={tr("Nejdelší fáze")} value={`${Math.round(avgStepDurations[longestPhaseIdx] || 0)} min`} sublabel={workflowSteps[longestPhaseIdx]?.title || 'Bez dat'} icon={Clock} color={C.red} />
+              <KPIBlock label={tr("Nejrychlejší fáze")} value={`${Math.round(avgStepDurations[shortestPhaseIdx] || 0)} min`} sublabel={workflowSteps[shortestPhaseIdx]?.title || 'Bez dat'} icon={Zap} color={C.green} />
+              <KPIBlock label={tr("Operační sály")} value={String(rooms.length)} sublabel={`${cyclePhaseIndices.filter(index => roomsPerPhase[index] > 0).length} aktivních fází cyklu`} icon={Layers} color={C.purple} />
             </div>
           </Card>
 
           <Card className={PHASE_CARD_CLASS}>
             <DistributionHeader
               eyebrow="Fáze"
-              title="Podíl jednotlivých fází"
-              subtitle="Poměr průměrného času vůči celému operačnímu cyklu"
+              title={tr("Podíl jednotlivých fází")}
+              subtitle={tr("Poměr průměrného času vůči celému operačnímu cyklu")}
               badge={`${cycleWorkflowAgg.filter(item => item.pct > 0).length} měřených fází`}
             />
             <div className="mt-4 grid gap-x-4 gap-y-5 [grid-template-columns:repeat(auto-fit,minmax(150px,1fr))]">
-              {cycleWorkflowAgg.filter(item => item.pct > 0).map(item => (
+              {tr(cycleWorkflowAgg.filter(item => item.pct > 0).map(item => (
                 <div key={`${item.title}-${item.index}`} className="flex min-w-0 flex-col items-center gap-2.5">
                   <DistributionRing
                     segments={[{ name: item.title, cost: item.pct, color: item.color }]}
@@ -497,16 +595,16 @@ export function PhasesTab({
                     centerValue={`${Math.round(item.pct)}%`}
                     centerUnit={formatMinutes(avgStepDurations[item.index] || 0)}
                   />
-                  <p className="max-w-full truncate text-center text-[12px] font-semibold" style={{ color: C.text }} title={item.title}>{item.title}</p>
+                  <p className="max-w-full truncate text-center text-[12px] font-semibold" style={{ color: C.text }} title={tr(item.title)}>{tr(item.title)}</p>
                   <div className="w-full max-w-[170px] space-y-1">
                     <div className="flex items-center gap-1.5">
                       <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: item.color }} />
-                      <span className="min-w-0 flex-1 truncate text-[10px]" style={{ color: C.muted }}>Podíl cyklu</span>
-                      <span className="shrink-0 text-[10px] font-semibold tabular-nums" style={{ color: C.text }}>{item.pct.toFixed(1)} %</span>
+                      <span className="min-w-0 flex-1 truncate text-[10px]" style={{ color: C.muted }}>{tr("Podíl cyklu")}</span>
+                      <span className="shrink-0 text-[10px] font-semibold tabular-nums" style={{ color: C.text }}>{tr(formatFixed(item.pct, 1))} %</span>
                     </div>
                   </div>
                 </div>
-              ))}
+              )))}
             </div>
           </Card>
 
@@ -517,11 +615,11 @@ export function PhasesTab({
                   <Layers size={16} />
                 </span>
                 <div>
-                  <h3 className="stats-card-title text-[15px] font-semibold tracking-tight" style={{ color: C.textHi }}>Timeline operačního cyklu</h3>
-                  <p className="mt-0.5 text-[10px]" style={{ color: C.muted }}>Průměrná návaznost a délka fází</p>
+                  <h3 className="stats-card-title text-[15px] font-semibold tracking-tight" style={{ color: C.textHi }}>{tr("Timeline operačního cyklu")}</h3>
+                  <p className="mt-0.5 text-[10px]" style={{ color: C.muted }}>{tr("Průměrná návaznost a délka fází")}</p>
                 </div>
               </div>
-              <span className="rounded-md px-2.5 py-1 text-[10px] font-medium" style={{ background: C.ghost, color: C.muted, border: `1px solid ${C.border}` }}>{activePeriodLabel}</span>
+              <span className="rounded-md px-2.5 py-1 text-[10px] font-medium" style={{ background: C.ghost, color: C.muted, border: `1px solid ${C.border}` }}>{tr(activePeriodLabel)}</span>
             </div>
             <TimelineGantt workflowSteps={workflowSteps} avgStepDurations={avgStepDurations} />
           </Card>
@@ -529,15 +627,15 @@ export function PhasesTab({
           <Card className={PHASE_CARD_CLASS}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="text-[10px] font-medium" style={{ color: C.muted }}>Evropská referenční praxe</p>
-                <h3 className="stats-card-title mt-1 text-[15px] font-semibold tracking-tight" style={{ color: C.textHi }}>Optimální timeline operačního cyklu</h3>
-                <p className="mt-1 text-[10px]" style={{ color: C.muted }}>Procesní benchmark pro elektivní provoz; délka samotného výkonu zůstává závislá na typu operace.</p>
+                <p className="text-[10px] font-medium" style={{ color: C.muted }}>{tr("Evropská referenční praxe")}</p>
+                <h3 className="stats-card-title mt-1 text-[15px] font-semibold tracking-tight" style={{ color: C.textHi }}>{tr("Optimální timeline operačního cyklu")}</h3>
+                <p className="mt-1 text-[10px]" style={{ color: C.muted }}>{tr("Procesní benchmark pro elektivní provoz; délka samotného výkonu zůstává závislá na typu operace.")}</p>
               </div>
-              <span className="rounded-md px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.12em]" style={{ color: C.green, background: `${C.green}0d`, border: `1px solid ${C.green}30` }}>NHS England 2025</span>
+              <span className="rounded-md px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.12em]" style={{ color: C.green, background: `${C.green}0d`, border: `1px solid ${C.green}30` }}>{tr("NHS England 2025")}</span>
             </div>
 
             <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
-              {[
+              {tr([
                 { order: '01', title: 'Příprava dalšího pacienta', time: '−20 až 0 min', note: 'Probíhá souběžně před uvolněním sálu', color: C.blue },
                 { order: '02', title: 'Převzetí pacienta', time: 'čekání max. 5–10 min', note: 'Pacient nemá čekat zbytečně v anesteziologickém prostoru', color: C.cyan },
                 { order: '03', title: 'Anesteziologický přechod', time: 'kritická cesta ≈ 10 min', note: 'Další pacient je připraven při návratu anesteziologa', color: C.purple },
@@ -545,18 +643,18 @@ export function PhasesTab({
               ].map(item => (
                 <div key={item.order} className="relative overflow-hidden rounded-lg p-3" style={INNER_PANEL_STYLE}>
                   <div className="flex items-center gap-2.5">
-                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-[9px] font-mono" style={{ color: item.color, background: C.surface2, border: `1px solid ${C.border}` }}>{item.order}</span>
-                    <p className="text-[10px] font-semibold leading-4" style={{ color: C.textHi }}>{item.title}</p>
+                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-[9px] font-mono" style={{ color: item.color, background: C.surface2, border: `1px solid ${C.border}` }}>{tr(item.order)}</span>
+                    <p className="text-[10px] font-semibold leading-4" style={{ color: C.textHi }}>{tr(item.title)}</p>
                   </div>
-                  <p className="mt-3 text-[14px] font-light tabular-nums" style={{ color: item.color }}>{item.time}</p>
-                  <p className="mt-1 text-[9px] leading-4" style={{ color: C.muted }}>{item.note}</p>
+                  <p className="mt-3 text-[14px] font-light tabular-nums" style={{ color: item.color }}>{tr(item.time)}</p>
+                  <p className="mt-1 text-[9px] leading-4" style={{ color: C.muted }}>{tr(item.note)}</p>
                 </div>
-              ))}
+              )))}
             </div>
 
             <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-4" style={{ borderColor: C.border }}>
-              <span className="rounded-md px-2.5 py-1 text-[9px] font-medium" style={{ color: C.text, background: C.ghost, border: `1px solid ${C.border}` }}>Cíl touch-time využití ≥ 85 %</span>
-              <span className="rounded-md px-2.5 py-1 text-[9px] font-medium" style={{ color: C.text, background: C.ghost, border: `1px solid ${C.border}` }}>První pacient bez pozdního startu</span>
+              <span className="rounded-md px-2.5 py-1 text-[9px] font-medium" style={{ color: C.text, background: C.ghost, border: `1px solid ${C.border}` }}>{tr("Cíl touch-time využití ≥ 85 %")}</span>
+              <span className="rounded-md px-2.5 py-1 text-[9px] font-medium" style={{ color: C.text, background: C.ghost, border: `1px solid ${C.border}` }}>{tr("První pacient bez pozdního startu")}</span>
               <a
                 href="https://www.england.nhs.uk/long-read/theatres-surgery-and-perioperative-care/"
                 target="_blank"
@@ -564,8 +662,7 @@ export function PhasesTab({
                 className="ml-auto text-[9px] font-medium underline decoration-white/20 underline-offset-2 hover:decoration-white/50"
                 style={{ color: C.muted }}
               >
-                Zdroj a metodika
-              </a>
+                {tr("Zdroj a metodika")}</a>
             </div>
           </Card>
         </div>
@@ -577,45 +674,45 @@ export function PhasesTab({
                 <span className="grid h-8 w-8 place-items-center rounded-lg" style={{ color: C.accent, background: C.surface2, border: `1px solid ${C.border}` }}>
                   <Timer className="h-4 w-4" />
                 </span>
-                <span className="rounded-md px-2.5 py-1 text-[8px] font-semibold uppercase tracking-[0.1em]" style={{ color: C.muted, border: `1px solid ${C.border}` }}>reálná data</span>
+                <span className="rounded-md px-2.5 py-1 text-[8px] font-semibold uppercase tracking-[0.1em]" style={{ color: C.muted, border: `1px solid ${C.border}` }}>{tr("reálná data")}</span>
               </div>
-              <p className="mt-4 text-[9px] font-semibold uppercase tracking-[0.1em]" style={{ color: C.muted }}>Průměrný cyklus</p>
+              <p className="mt-4 text-[9px] font-semibold uppercase tracking-[0.1em]" style={{ color: C.muted }}>{tr("Průměrný cyklus")}</p>
               <div className="mt-1 flex items-end gap-2">
                 <AnimatedCounter value={avgCycleDuration} format={value => Math.round(value).toString()} className="text-[32px] font-semibold leading-none tracking-tight tabular-nums" style={{ color: C.textHi }} />
-                <span className="pb-1 text-[11px]" style={{ color: C.muted }}>minut</span>
+                <span className="pb-1 text-[11px]" style={{ color: C.muted }}>{tr("minut")}</span>
               </div>
-              <p className="mt-2 text-[11px]" style={{ color: C.muted }}>{activePeriodLabel} · naměřené fáze výkonu</p>
+              <p className="mt-2 text-[11px]" style={{ color: C.muted }}>{tr(activePeriodLabel)}{tr(" · naměřené fáze výkonu")}</p>
 
               <div className="mt-5 flex h-2 overflow-hidden rounded-full" style={{ background: C.ghost }}>
-                {cycleWorkflowAgg.filter(item => item.pct > 0).map(item => (
-                  <span key={`${item.title}-${item.index}`} style={{ width: `${item.pct}%`, background: item.color }} title={`${item.title}: ${item.pct} %`} />
-                ))}
+                {tr(cycleWorkflowAgg.filter(item => item.pct > 0).map(item => (
+                  <span key={`${item.title}-${item.index}`} style={{ width: `${item.pct}%`, background: item.color }} title={t("{0}: {1} %", tr(item.title), tr(item.pct))} />
+                )))}
               </div>
               <div className="mt-4 space-y-2.5">
-                {[...cycleWorkflowAgg]
+                {tr([...cycleWorkflowAgg]
                   .sort((a, b) => b.pct - a.pct)
                   .slice(0, 4)
                   .map(item => (
                     <div key={`${item.title}-${item.index}`} className="flex items-center gap-2.5">
                       <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: item.color }} />
-                      <span className="min-w-0 flex-1 truncate text-[10px]" style={{ color: C.muted }}>{item.title}</span>
-                      <span className="text-[11px] font-semibold tabular-nums" style={{ color: C.textHi }}>{item.pct} %</span>
+                      <span className="min-w-0 flex-1 truncate text-[10px]" style={{ color: C.muted }}>{tr(item.title)}</span>
+                      <span className="text-[11px] font-semibold tabular-nums" style={{ color: C.textHi }}>{tr(item.pct)} %</span>
                     </div>
-                  ))}
+                  )))}
               </div>
             </div>
             <div className="relative mt-5 space-y-2.5 border-t pt-4" style={{ borderColor: C.border }}>
-              {[
+              {tr([
                 ['Nejdelší fáze', workflowSteps[longestPhaseIdx]?.title || '–'],
                 ['Nejkratší fáze', workflowSteps[shortestPhaseIdx]?.title || '–'],
                 ['Počet fází', String(cyclePhaseIndices.length)],
                 ['Počet sálů', String(rooms.length)],
               ].map(([label, value]) => (
                 <div key={label} className="flex items-center justify-between gap-3">
-                  <span className="text-[11px]" style={{ color: C.muted }}>{label}</span>
-                  <span className="max-w-[145px] truncate text-[11px] font-semibold" style={{ color: C.textHi }} title={value}>{value}</span>
+                  <span className="text-[11px]" style={{ color: C.muted }}>{tr(label)}</span>
+                  <span className="max-w-[145px] truncate text-[11px] font-semibold" style={{ color: C.textHi }} title={tr(value)}>{tr(value)}</span>
                 </div>
-              ))}
+              )))}
             </div>
           </Card>
 
@@ -629,38 +726,37 @@ export function PhasesTab({
               heat={calendarHeat}
               accent={C.blue}
             />
-            {calendarSelectionActive && (
+            {tr(calendarSelectionActive && (
               <button
                 type="button"
                 onClick={() => setCalendarSelectionActive(false)}
                 className="mt-2 w-full rounded-lg px-3 py-2 text-[10px] font-medium transition-colors hover:bg-white/5"
                 style={{ color: C.text, background: C.surface2, border: `1px solid ${C.border}` }}
               >
-                Zobrazit celé období
-              </button>
-            )}
+                {tr("Zobrazit celé období")}</button>
+            ))}
           </div>
         </aside>
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Card className={PHASE_CARD_CLASS} icon={BarChart3} title="Trvání jednotlivých fází" subtitle="Průměr v minutách" accent={C.blue}>
+        <Card className={PHASE_CARD_CLASS} icon={BarChart3} title={tr("Trvání jednotlivých fází")} subtitle={tr("Průměr v minutách")} accent={C.blue}>
           <div className="mt-3 rounded-lg p-3" style={INNER_PANEL_STYLE}>
             <ResponsiveContainer width="100%" height={190} minWidth={0} minHeight={0}>
               <BarChart data={barChartData} layout="vertical" margin={{ top: 0, right: 12, bottom: 0, left: 58 }} barSize={13}>
                 <CartesianGrid stroke={C.ghost} strokeDasharray="3 3" horizontal={false} />
-                <XAxis type="number" stroke={C.ghost} fontSize={9} tickLine={false} axisLine={false} />
-                <YAxis type="category" dataKey="fullName" stroke={C.ghost} fontSize={8} tickLine={false} axisLine={false} width={54} />
-                <Tooltip {...TIP} formatter={(value: number) => [`${Math.round(value)} min`, 'Trvání']} />
+                <XAxis type="number" stroke={C.ghost} fontSize={9} tickLine={false} axisLine={false} tickFormatter={tr} />
+                <YAxis type="category" dataKey="fullName" stroke={C.ghost} fontSize={8} tickLine={false} axisLine={false} width={54} tickFormatter={tr} />
+                <Tooltip {...TIP} formatter={localizeFormatter((value: number) => [`${Math.round(value)} min`, 'Trvání'])} labelFormatter={tr} />
                 <Bar dataKey="duration" radius={[0, 5, 5, 0]}>
-                  {barChartData.map((entry, index) => <Cell key={index} fill={entry.color} />)}
+                  {tr(barChartData.map((entry, index) => <Cell key={index} fill={entry.color} />))}
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
         </Card>
 
-        <Card className={PHASE_CARD_CLASS} icon={Timer} title="Kumulativní průběh" subtitle="Nárůst času během cyklu" accent={C.cyan}>
+        <Card className={PHASE_CARD_CLASS} icon={Timer} title={tr("Kumulativní průběh")} subtitle={tr("Nárůst času během cyklu")} accent={C.cyan}>
           <div className="mt-3 rounded-lg p-3" style={INNER_PANEL_STYLE}>
             <ResponsiveContainer width="100%" height={190} minWidth={0} minHeight={0}>
               <AreaChart data={cumulativeData} margin={{ top: 8, right: 8, bottom: 0, left: -14 }}>
@@ -671,34 +767,34 @@ export function PhasesTab({
                   </linearGradient>
                 </defs>
                 <CartesianGrid stroke={C.ghost} strokeDasharray="3 3" />
-                <XAxis dataKey="name" stroke={C.ghost} fontSize={8} tickLine={false} axisLine={false} />
-                <YAxis stroke={C.ghost} fontSize={9} tickLine={false} axisLine={false} />
-                <Tooltip {...TIP} formatter={(value: number) => [`${Math.round(value)} min`, 'Kumulativně']} />
+                <XAxis dataKey="name" stroke={C.ghost} fontSize={8} tickLine={false} axisLine={false} tickFormatter={tr} />
+                <YAxis stroke={C.ghost} fontSize={9} tickLine={false} axisLine={false} tickFormatter={tr} />
+                <Tooltip {...TIP} formatter={localizeFormatter((value: number) => [`${Math.round(value)} min`, 'Kumulativně'])} labelFormatter={tr} />
                 <Area type="monotone" dataKey="cumulative" stroke={C.accent} strokeWidth={2} fill="url(#cumGradient)" dot={{ fill: C.accent, strokeWidth: 0, r: 3 }} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
         </Card>
 
-        <Card className={PHASE_CARD_CLASS} icon={Layers} title="Nejvýznamnější fáze" subtitle="Pořadí podle podílu cyklu" accent={C.purple}>
+        <Card className={PHASE_CARD_CLASS} icon={Layers} title={tr("Nejvýznamnější fáze")} subtitle={tr("Pořadí podle podílu cyklu")} accent={C.purple}>
           <div className="mt-4 space-y-3">
-            {[...cycleWorkflowAgg]
+            {tr([...cycleWorkflowAgg]
               .sort((a, b) => b.pct - a.pct)
               .slice(0, 5)
               .map((item, rank) => (
                 <div key={`${item.title}-${item.index}`} className="flex items-center gap-3">
-                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-[9px] font-semibold tabular-nums" style={{ color: item.color, background: C.surface2, border: `1px solid ${C.border}` }}>{String(rank + 1).padStart(2, '0')}</span>
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-[9px] font-semibold tabular-nums" style={{ color: item.color, background: C.surface2, border: `1px solid ${C.border}` }}>{tr(String(rank + 1).padStart(2, '0'))}</span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-3">
-                      <span className="truncate text-[10px] font-medium" style={{ color: C.text }}>{item.title}</span>
-                      <span className="shrink-0 text-[10px] font-semibold tabular-nums" style={{ color: C.textHi }}>{item.pct} %</span>
+                      <span className="truncate text-[10px] font-medium" style={{ color: C.text }}>{tr(item.title)}</span>
+                      <span className="shrink-0 text-[10px] font-semibold tabular-nums" style={{ color: C.textHi }}>{tr(item.pct)} %</span>
                     </div>
                     <div className="mt-1.5 h-1 overflow-hidden rounded-full" style={{ background: C.ghost }}>
                       <div className="h-full rounded-full" style={{ width: `${item.pct}%`, background: item.color }} />
                     </div>
                   </div>
                 </div>
-              ))}
+              )))}
           </div>
         </Card>
       </div>
@@ -706,13 +802,13 @@ export function PhasesTab({
       <Card className={PHASE_CARD_CLASS}>
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>
-            <h3 className="stats-card-title text-[15px] font-semibold tracking-tight" style={{ color: C.textHi }}>Přehled jednotlivých fází</h3>
-            <p className="mt-0.5 text-[10px]" style={{ color: C.muted }}>Délka, podíl cyklu a počet sálů v každé fázi</p>
+            <h3 className="stats-card-title text-[15px] font-semibold tracking-tight" style={{ color: C.textHi }}>{tr("Přehled jednotlivých fází")}</h3>
+            <p className="mt-0.5 text-[10px]" style={{ color: C.muted }}>{tr("Délka, podíl cyklu a počet sálů v každé fázi")}</p>
           </div>
-          <span className="rounded-md px-2.5 py-1 text-[10px] font-medium tabular-nums" style={{ color: C.text, background: C.ghost, border: `1px solid ${C.border}` }}>{cyclePhaseIndices.length} fází</span>
+          <span className="rounded-md px-2.5 py-1 text-[10px] font-medium tabular-nums" style={{ color: C.text, background: C.ghost, border: `1px solid ${C.border}` }}>{tr(cyclePhaseIndices.length)}{tr(" fází")}</span>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {cyclePhaseIndices.map(index => {
+          {tr(cyclePhaseIndices.map(index => {
             const step = workflowSteps[index];
             return (
             <PhaseCard
@@ -725,7 +821,7 @@ export function PhasesTab({
               totalRooms={rooms.length}
             />
             );
-          })}
+          }))}
         </div>
       </Card>
 
@@ -733,21 +829,21 @@ export function PhasesTab({
         <div className="mb-4 flex items-center gap-2.5">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg" style={{ color: C.blue, background: C.ghost, border: `1px solid ${C.border}` }}><Layers className="h-4 w-4" /></span>
           <div>
-            <h3 className="stats-card-title text-[15px] font-semibold tracking-tight" style={{ color: C.textHi }}>Podrobná evidence fází</h3>
-            <p className="mt-0.5 text-[10px]" style={{ color: C.muted }}>Úplné pořadí, naměřené časy a aktuální stav sálů</p>
+            <h3 className="stats-card-title text-[15px] font-semibold tracking-tight" style={{ color: C.textHi }}>{tr("Podrobná evidence fází")}</h3>
+            <p className="mt-0.5 text-[10px]" style={{ color: C.muted }}>{tr("Úplné pořadí, naměřené časy a aktuální stav sálů")}</p>
           </div>
         </div>
         <div className="overflow-x-auto rounded-lg" style={INNER_PANEL_STYLE}>
           <table className="w-full min-w-[680px] text-xs">
             <thead>
               <tr style={{ background: C.ghost }}>
-                {['Fáze', 'Trvání', 'Podíl', 'Sály', 'Vyhodnocení'].map((label, index) => (
-                  <th key={label} className={`px-3 py-2.5 text-[9px] font-bold uppercase tracking-[0.12em] ${index === 0 ? 'text-left' : index === 4 ? 'text-center' : 'text-right'}`} style={{ color: C.faint }}>{label}</th>
-                ))}
+                {tr(['Fáze', 'Trvání', 'Podíl', 'Sály', 'Vyhodnocení'].map((label, index) => (
+                  <th key={label} className={`px-3 py-2.5 text-[9px] font-bold uppercase tracking-[0.12em] ${index === 0 ? 'text-left' : index === 4 ? 'text-center' : 'text-right'}`} style={{ color: C.faint }}>{tr(label)}</th>
+                )))}
               </tr>
             </thead>
             <tbody>
-              {cyclePhaseIndices.map((index, phasePosition) => {
+              {tr(cyclePhaseIndices.map((index, phasePosition) => {
                 const step = workflowSteps[index];
                 const duration = avgStepDurations[index] || 0;
                 const pct = workflowAgg[index]?.pct || 0;
@@ -757,23 +853,23 @@ export function PhasesTab({
                   <tr key={step.name} style={{ borderTop: `1px solid ${C.border}` }}>
                     <td className="px-3 py-3">
                       <div className="flex items-center gap-2.5">
-                        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-[9px] font-mono" style={{ color: step.color, background: `${step.color}14`, border: `1px solid ${step.color}28` }}>{String(phasePosition + 1).padStart(2, '0')}</span>
-                        <span className="font-medium" style={{ color: C.textHi }}>{step.title}</span>
+                        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-[9px] font-mono" style={{ color: step.color, background: `${step.color}14`, border: `1px solid ${step.color}28` }}>{tr(String(phasePosition + 1).padStart(2, '0'))}</span>
+                        <span className="font-medium" style={{ color: C.textHi }}>{tr(step.title)}</span>
                       </div>
                     </td>
-                    <td className="px-3 py-3 text-right font-semibold tabular-nums" style={{ color: step.color }}>{Math.round(duration)} min</td>
-                    <td className="px-3 py-3 text-right tabular-nums" style={{ color: C.muted }}>{pct} %</td>
-                    <td className="px-3 py-3 text-right tabular-nums" style={{ color: C.text }}>{roomsPerPhase[index]}</td>
+                    <td className="px-3 py-3 text-right font-semibold tabular-nums" style={{ color: step.color }}>{tr(Math.round(duration))}{tr(" min")}</td>
+                    <td className="px-3 py-3 text-right tabular-nums" style={{ color: C.muted }}>{tr(pct)} %</td>
+                    <td className="px-3 py-3 text-right tabular-nums" style={{ color: C.text }}>{tr(roomsPerPhase[index])}</td>
                     <td className="px-3 py-3 text-center">
-                      {isBottleneck ? (
-                        <span className="inline-flex rounded-full px-2 py-0.5 text-[9px] font-bold" style={{ background: `${C.red}15`, color: C.red }}>Nejdelší fáze</span>
+                      {tr(isBottleneck ? (
+                        <span className="inline-flex rounded-full px-2 py-0.5 text-[9px] font-bold" style={{ background: `${C.red}15`, color: C.red }}>{tr("Nejdelší fáze")}</span>
                       ) : isFastest ? (
-                        <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold" style={{ background: `${C.green}15`, color: C.green }}><CheckCircle2 size={9} /> Nejkratší fáze</span>
-                      ) : <span className="text-[9px]" style={{ color: C.muted }}>Standardní průběh</span>}
+                        <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold" style={{ background: `${C.green}15`, color: C.green }}><CheckCircle2 size={9} />{tr(" Nejkratší fáze")}</span>
+                      ) : <span className="text-[9px]" style={{ color: C.muted }}>{tr("Standardní průběh")}</span>)}
                     </td>
                   </tr>
                 );
-              })}
+              }))}
             </tbody>
           </table>
         </div>

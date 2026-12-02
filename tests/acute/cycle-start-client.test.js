@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -7,7 +8,7 @@ const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'ut
 function evaluate(source, dependencies = {}) {
   const module = { exports: {} };
   const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  new Function('module', 'exports', ...Object.keys(dependencies), output)(module, module.exports, ...Object.values(dependencies));
+  new LocalizedFunction('module', 'exports', ...Object.keys(dependencies), output)(module, module.exports, ...Object.values(dependencies));
   return module.exports;
 }
 const app = ts.createSourceFile('App.tsx', read('App.tsx'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);

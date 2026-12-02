@@ -1,7 +1,14 @@
 'use client';
+// i18n-presentation-enabled
+import { t, tr } from '../lib/i18n/translate';
+import { getAppLocale, getAppLanguage } from '../lib/i18n/language';
+import { useAppLanguage } from '../contexts/LanguageContext';
+
 
 import React, { useMemo, useRef, useState } from 'react';
 import ModulePageHeading from './ModulePageHeading';
+import { useMediaQuery } from '../hooks/useMediaQuery';
+import { NotificationsDashboard } from './settings/desktop/NotificationsDashboard';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertCircle,
@@ -129,17 +136,12 @@ const ModalShell: React.FC<{
   iconColor: string;
   onClose: () => void;
   children: React.ReactNode;
-}> = ({ eyebrow, title, icon: Icon, iconColor, onClose, children }) => (
+}> = ({ eyebrow, title, icon: Icon, iconColor, onClose, children }) => { useAppLanguage(); return (
   <div
     role="dialog"
     aria-modal="true"
     aria-labelledby="notification-modal-title"
-    className="w-full max-w-2xl rounded-[26px] p-4 font-sans sm:p-6"
-    style={{
-      background: 'linear-gradient(145deg, rgba(8,20,30,0.985), rgba(5,12,20,0.985))',
-      border: '1px solid rgba(125,165,185,0.22)',
-      boxShadow: '0 30px 90px rgba(0,0,0,0.62), inset 0 1px 0 rgba(255,255,255,0.04)',
-    }}
+    className="app-dialog-surface w-full max-w-2xl p-4 sm:p-6"
   >
     <div className="mb-5 flex items-start justify-between gap-4 border-b border-white/[0.07] pb-4">
       <div className="flex min-w-0 items-center gap-3">
@@ -150,22 +152,22 @@ const ModalShell: React.FC<{
           <Icon className="h-5 w-5" />
         </span>
         <div className="min-w-0">
-          <p className="text-[9px] font-bold uppercase tracking-[0.22em]" style={{ color: iconColor }}>{eyebrow}</p>
-          <h2 id="notification-modal-title" className="mt-1 truncate text-lg font-bold text-white">{title}</h2>
+          <p className="text-[9px] font-bold uppercase tracking-[0.22em]" style={{ color: iconColor }}>{tr(eyebrow)}</p>
+          <h2 id="notification-modal-title" className="mt-1 truncate text-lg font-bold text-white">{tr(title)}</h2>
         </div>
       </div>
       <button
         type="button"
         onClick={onClose}
-        aria-label="Zavřít"
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.03] text-white/40 transition-colors hover:text-white"
+        aria-label={tr("Zavřít")}
+        className="app-dialog-close flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors"
       >
         <X className="h-4 w-4" />
       </button>
     </div>
-    {children}
+    {tr(children)}
   </div>
-);
+); };
 
 /** Karta kanálu ve stejném jazyce jako karty v modulu Operační obory:
     barevný pruh na levé hraně, pevná dlaždice, název, řádek metadat,
@@ -185,6 +187,7 @@ const NotificationCard: React.FC<{
   onCancelDelete,
   onConfirmDelete,
 }) => {
+  useAppLanguage();
   const meta = TYPE_META[notification.type];
   const TypeIcon = meta.icon;
   const color = meta.color;
@@ -198,23 +201,21 @@ const NotificationCard: React.FC<{
         <span className="mb-3 grid h-10 w-10 place-items-center rounded-lg bg-rose-300/[0.1] text-rose-300">
           <AlertCircle className="h-4 w-4" />
         </span>
-        <p className="text-sm font-bold text-white">Odstranit „{notification.title}“?</p>
-        <p className="mt-1 text-[11px] text-white/35">Tuto notifikační cestu nebude možné obnovit.</p>
+        <p className="text-sm font-bold text-white">{tr("Odstranit „")}{tr(notification.title)}“?</p>
+        <p className="mt-1 text-[11px] text-white/35">{tr("Tuto notifikační cestu nebude možné obnovit.")}</p>
         <div className="mt-4 flex gap-2">
           <button
             type="button"
             onClick={onCancelDelete}
             className="h-9 rounded-lg border border-white/[0.08] bg-white/[0.025] px-4 text-xs font-semibold text-white/55 hover:text-white/80"
           >
-            Zrušit
-          </button>
+            {tr("Zrušit")}</button>
           <button
             type="button"
             onClick={onConfirmDelete}
             className="h-9 rounded-lg border border-rose-300/20 bg-rose-300/[0.1] px-4 text-xs font-bold text-rose-200 hover:bg-rose-300/[0.16]"
           >
-            Odstranit
-          </button>
+            {tr("Odstranit")}</button>
         </div>
       </article>
     );
@@ -237,15 +238,15 @@ const NotificationCard: React.FC<{
         </span>
 
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-[15px] font-bold leading-tight text-white/90">{notification.title}</h3>
+          <h3 className="truncate text-[15px] font-bold leading-tight text-white/90">{tr(notification.title)}</h3>
           <p className="mt-1 flex items-center gap-1.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-white/30">
             <span
               className="inline-block h-1.5 w-1.5 rounded-full"
               style={{ backgroundColor: notification.enabled ? COLORS.green : 'rgba(255,255,255,0.22)' }}
             />
-            {notification.enabled ? 'Aktivní' : 'Neaktivní'}
+            {tr(notification.enabled ? 'Aktivní' : 'Neaktivní')}
             <span className="text-white/16">·</span>
-            <span className="truncate" style={{ color: `${color}B0` }}>{meta.label}</span>
+            <span className="truncate" style={{ color: `${color}B0` }}>{tr(meta.label)}</span>
           </p>
         </div>
 
@@ -253,17 +254,17 @@ const NotificationCard: React.FC<{
           <button
             type="button"
             onClick={onToggle}
-            aria-label={`${notification.enabled ? 'Vypnout' : 'Zapnout'} ${notification.title}`}
-            title={notification.enabled ? 'Vypnout kanál' : 'Zapnout kanál'}
+            aria-label={t("{0} {1}", tr(notification.enabled ? 'Vypnout' : 'Zapnout'), tr(notification.title))}
+            title={tr(notification.enabled ? 'Vypnout kanál' : 'Zapnout kanál')}
             className={`grid h-8 w-8 place-items-center rounded-lg border transition-colors ${notification.enabled ? 'border-emerald-200/[0.14] text-emerald-200/70 hover:bg-emerald-300/[0.08] hover:text-emerald-200' : 'border-white/[0.065] text-white/34 hover:bg-white/[0.06] hover:text-white/75'}`}
           >
-            {notification.enabled ? <UserRoundCheck className="h-3.5 w-3.5" /> : <UserRoundX className="h-3.5 w-3.5" />}
+            {tr(notification.enabled ? <UserRoundCheck className="h-3.5 w-3.5" /> : <UserRoundX className="h-3.5 w-3.5" />)}
           </button>
           <button
             type="button"
             onClick={onRequestDelete}
-            aria-label={`Odstranit ${notification.title}`}
-            title="Odstranit kanál"
+            aria-label={t("Odstranit {0}", tr(notification.title))}
+            title={tr("Odstranit kanál")}
             className="grid h-8 w-8 place-items-center rounded-lg border border-red-200/[0.08] text-red-200/40 transition-colors hover:bg-red-300/[0.06] hover:text-red-200/75"
           >
             <Trash2 className="h-3.5 w-3.5" />
@@ -272,22 +273,22 @@ const NotificationCard: React.FC<{
       </div>
 
       <p className="mt-3 min-h-[30px] text-[11.5px] leading-[15px] text-white/42 line-clamp-2">
-        {notification.description}
+        {tr(notification.description)}
       </p>
 
       <div className="mt-auto flex items-center gap-2 border-t border-white/[0.055] pt-2.5">
         <span className="text-[8px] font-bold uppercase tracking-[0.16em] text-white/26">
-          {notification.type === 'email' ? 'Příjemce' : 'Doručení'}
+          {tr(notification.type === 'email' ? 'Příjemce' : 'Doručení')}
         </span>
         <span
           className={`ml-auto min-w-0 truncate text-[10px] ${TYPE_META[notification.type].delivers ? 'text-white/45' : 'text-amber-300/70'}`}
-          title={TYPE_META[notification.type].delivers ? undefined : 'Kanál je připravený v konfiguraci, ale zprávy zatím neodesílá.'}
+          title={tr(TYPE_META[notification.type].delivers ? undefined : 'Kanál je připravený v konfiguraci, ale zprávy zatím neodesílá.')}
         >
-          {!TYPE_META[notification.type].delivers
+          {tr(!TYPE_META[notification.type].delivers
             ? 'Zatím nedoručuje'
             : notification.type === 'email'
               ? notification.recipientEmail || 'Výchozí distribuční seznam'
-              : notification.enabled ? 'Povoleno v systému' : 'Doručování vypnuto'}
+              : notification.enabled ? 'Povoleno v systému' : 'Doručování vypnuto')}
         </span>
       </div>
     </article>
@@ -295,6 +296,7 @@ const NotificationCard: React.FC<{
 };
 
 const NotificationsManager: React.FC<NotificationsManagerProps> = ({ onNotificationsChange }) => {
+  useAppLanguage();
   const [notifications, setNotifications] = useState<Notification[]>(INITIAL_NOTIFICATIONS);
   const [filter, setFilter] = useState<NotificationFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -304,6 +306,7 @@ const NotificationsManager: React.FC<NotificationsManagerProps> = ({ onNotificat
   const [newNotification, setNewNotification] = useState<NotificationDraft>(EMPTY_DRAFT);
   const [testRecipientEmail, setTestRecipientEmail] = useState('');
   const testRequest = useRef<{ email: string; id: string } | null>(null);
+  const isMobileViewport = useMediaQuery('(max-width: 767px)');
   const [emailTestState, setEmailTestState] = useState<EmailTestState>({
     isLoading: false,
     message: '',
@@ -386,10 +389,10 @@ const NotificationsManager: React.FC<NotificationsManagerProps> = ({ onNotificat
       digital: active.filter(notification => notification.type === 'email' || notification.type === 'sms').length,
       realtime: active.filter(notification => notification.type === 'push' || notification.type === 'sound').length,
     };
-  }, [notifications]);
+  }, [notifications, getAppLanguage()]);
 
   const filteredNotifications = useMemo(() => {
-    const query = searchQuery.trim().toLocaleLowerCase('cs');
+    const query = searchQuery.trim().toLocaleLowerCase(getAppLocale());
     return notifications.filter(notification => {
       const matchesFilter =
         filter === 'all'
@@ -400,10 +403,10 @@ const NotificationsManager: React.FC<NotificationsManagerProps> = ({ onNotificat
         notification.description,
         notification.recipientEmail,
         TYPE_META[notification.type].label,
-      ].filter(Boolean).join(' ').toLocaleLowerCase('cs');
+      ].filter(Boolean).join(' ').toLocaleLowerCase(getAppLocale());
       return matchesFilter && (!query || haystack.includes(query));
     });
-  }, [filter, notifications, searchQuery]);
+  }, [filter, notifications, searchQuery, getAppLanguage()]);
 
   const closeAddModal = () => {
     setIsAddingNew(false);
@@ -415,16 +418,26 @@ const NotificationsManager: React.FC<NotificationsManagerProps> = ({ onNotificat
     setEmailTestState({ isLoading: false, message: '', isError: false });
   };
 
+  // Počítač má notifikace ve vzhledu Statistik; telefon dál karty níže.
+  if (!isMobileViewport) return (
+    <NotificationsDashboard notifications={notifications} visible={filteredNotifications} meta={TYPE_META} filter={filter} onFilter={setFilter}
+      query={searchQuery} onQuery={setSearchQuery} onToggle={handleToggle}
+      adding={isAddingNew} draft={newNotification} onDraft={setNewNotification} onAdd={handleAddNotification} onOpenAdd={() => setIsAddingNew(true)} onCloseAdd={closeAddModal}
+      deleting={deleteConfirm} onRequestDelete={setDeleteConfirm} onCancelDelete={() => setDeleteConfirm(null)} onDelete={handleDeleteNotification}
+      testing={showEmailTest} testEmail={testRecipientEmail} onTestEmail={setTestRecipientEmail} testState={emailTestState}
+      onSendTest={() => void handleSendTestEmail()} onOpenTest={() => setShowEmailTest(true)} onCloseTest={closeTestModal} />
+  );
+
   return (
     <div className="statistics-module min-h-full w-full pb-10 font-sans">
       <header className="mb-7">
-        <ModulePageHeading icon={BellRing} kicker="NOTIFICATION CONTROL" title="NOTIFIKAČNÍ" mutedTitle="CENTRUM" />
+        <ModulePageHeading icon={BellRing} kicker={tr("NOTIFICATION CONTROL")} title={tr("NOTIFIKAČNÍ")} mutedTitle={tr("CENTRUM")} />
       </header>
 
       {/* Stejná lišta jako v Rozpisu sálů a Operačních oborech. */}
       <section className="admin-toolbar hide-scrollbar mb-4 overflow-x-auto rounded-xl border border-white/[0.06] bg-white/[0.025] p-3">
         <div className="flex min-w-max items-center gap-2.5">
-          {([
+          {tr(([
             { label: 'Celkem kanálů', value: stats.total, suffix: 'pravidel', icon: Bell, color: COLORS.cyan },
             { label: 'Aktivní', value: stats.active, suffix: 'kanálů', icon: UserRoundCheck, color: COLORS.green },
             { label: 'Neaktivní', value: stats.inactive, suffix: 'kanálů', icon: UserRoundX, color: stats.inactive ? COLORS.amber : COLORS.green },
@@ -434,26 +447,26 @@ const NotificationsManager: React.FC<NotificationsManagerProps> = ({ onNotificat
             <div key={label} className="relative flex h-[68px] w-[112px] shrink-0 items-center overflow-hidden rounded-lg border border-white/[0.05] bg-black/10 px-3 py-2.5 2xl:w-[128px]">
               <div className="flex w-full items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="truncate text-[8px] font-semibold uppercase tracking-[0.08em] text-white/38" title={label}>{label}</p>
+                  <p className="truncate text-[8px] font-semibold uppercase tracking-[0.08em] text-white/38" title={tr(label)}>{tr(label)}</p>
                   <div className="mt-1.5 flex items-baseline gap-1">
-                    <span className="text-[22px] font-light leading-none tabular-nums text-white/95">{value}</span>
-                    <span className="text-[8px] font-medium text-white/28">{suffix}</span>
+                    <span className="text-[22px] font-light leading-none tabular-nums text-white/95">{tr(value)}</span>
+                    <span className="text-[8px] font-medium text-white/28">{tr(suffix)}</span>
                   </div>
                 </div>
                 <Icon className="h-4 w-4 shrink-0" style={{ color }} strokeWidth={1.5} />
               </div>
             </div>
-          ))}
+          )))}
 
           <div className="ml-1 h-10 w-px shrink-0 bg-white/[0.07]" aria-hidden="true" />
 
           <div className="w-[104px] shrink-0">
-            <h2 className="text-[11px] font-semibold leading-tight text-white/92">Notifikační kanály</h2>
-            <p className="mt-1 text-[8px] leading-tight text-white/38">Doručování zpráv</p>
+            <h2 className="text-[11px] font-semibold leading-tight text-white/92">{tr("Notifikační kanály")}</h2>
+            <p className="mt-1 text-[8px] leading-tight text-white/38">{tr("Doručování zpráv")}</p>
           </div>
 
           <div className="grid shrink-0 grid-cols-3 rounded-lg border border-white/[0.055] bg-white/[0.025] p-0.5">
-            {([['all', 'Všechny'], ['active', 'Aktivní'], ['inactive', 'Neaktivní']] as const).map(([id, label]) => (
+            {tr(([['all', 'Všechny'], ['active', 'Aktivní'], ['inactive', 'Neaktivní']] as const).map(([id, label]) => (
               <button
                 key={id}
                 type="button"
@@ -461,9 +474,9 @@ const NotificationsManager: React.FC<NotificationsManagerProps> = ({ onNotificat
                 aria-pressed={filter === id}
                 className={`h-8 rounded-md px-3 text-[8px] font-semibold uppercase tracking-[0.08em] ${filter === id ? 'bg-white/[0.09] text-cyan-200' : 'text-white/38 hover:text-white/70'}`}
               >
-                {label}
+                {tr(label)}
               </button>
-            ))}
+            )))}
           </div>
 
           <label className="flex h-10 w-[190px] shrink-0 items-center gap-2 rounded-lg border border-white/[0.055] bg-black/10 px-3">
@@ -472,8 +485,8 @@ const NotificationsManager: React.FC<NotificationsManagerProps> = ({ onNotificat
               type="search"
               value={searchQuery}
               onChange={event => setSearchQuery(event.target.value)}
-              placeholder="Hledat kanál"
-              aria-label="Hledat v notifikacích"
+              placeholder={tr("Hledat kanál")}
+              aria-label={tr("Hledat v notifikacích")}
               className="min-w-0 flex-1 bg-transparent text-[11px] font-semibold text-white/88 outline-none placeholder:font-normal placeholder:text-white/28"
             />
           </label>
@@ -484,8 +497,7 @@ const NotificationsManager: React.FC<NotificationsManagerProps> = ({ onNotificat
             className="flex h-10 shrink-0 items-center gap-2 rounded-lg border border-white/[0.06] bg-white/[0.025] px-4 text-[9px] font-semibold uppercase tracking-[0.08em] text-white/52 hover:text-white"
           >
             <Send className="h-4 w-4" />
-            Test e-mailu
-          </button>
+            {tr("Test e-mailu")}</button>
 
           <button
             type="button"
@@ -493,22 +505,21 @@ const NotificationsManager: React.FC<NotificationsManagerProps> = ({ onNotificat
             className="flex h-10 shrink-0 items-center gap-2 rounded-lg border border-cyan-200/[0.20] bg-cyan-300/[0.10] px-4 text-[9px] font-semibold uppercase tracking-[0.08em] text-cyan-100 hover:bg-cyan-300/[0.16]"
           >
             <Plus className="h-4 w-4" />
-            Přidat kanál
-          </button>
+            {tr("Přidat kanál")}</button>
         </div>
       </section>
 
-      {filteredNotifications.length === 0 ? (
+      {tr(filteredNotifications.length === 0 ? (
         <section className="flex min-h-[320px] flex-col items-center justify-center rounded-xl border border-white/[0.06] bg-white/[0.025] px-6 text-center">
           <MessageSquareText className="mb-3 h-9 w-9 text-white/16" />
           <p className="text-sm font-semibold text-white/45">
-            {notifications.length === 0 ? 'Zatím nejsou vytvořené žádné notifikace' : 'Filtru neodpovídá žádný kanál'}
+            {tr(notifications.length === 0 ? 'Zatím nejsou vytvořené žádné notifikace' : 'Filtru neodpovídá žádný kanál')}
           </p>
-          <p className="mt-1 text-xs text-white/25">Upravte filtr nebo přidejte nový notifikační kanál.</p>
+          <p className="mt-1 text-xs text-white/25">{tr("Upravte filtr nebo přidejte nový notifikační kanál.")}</p>
         </section>
       ) : (
         <section className="grid gap-2.5 xl:grid-cols-2">
-          {filteredNotifications.map(notification => (
+          {tr(filteredNotifications.map(notification => (
             <NotificationCard
               key={notification.id}
               notification={notification}
@@ -518,17 +529,17 @@ const NotificationsManager: React.FC<NotificationsManagerProps> = ({ onNotificat
               onCancelDelete={() => setDeleteConfirm(null)}
               onConfirmDelete={() => handleDeleteNotification(notification.id)}
             />
-          ))}
+          )))}
         </section>
-      )}
+      ))}
 
       <AnimatePresence>
-        {isAddingNew && (
+        {tr(isAddingNew && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#02060a]/88 p-3 backdrop-blur-md sm:p-5"
+            className="app-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-3 sm:p-5"
             onMouseDown={event => {
               if (event.target === event.currentTarget) closeAddModal();
             }}
@@ -541,89 +552,87 @@ const NotificationsManager: React.FC<NotificationsManagerProps> = ({ onNotificat
             >
               <ModalShell
                 eyebrow="Nové pravidlo"
-                title="Přidat notifikační kanál"
+                title={tr("Přidat notifikační kanál")}
                 icon={BellRing}
                 iconColor={COLORS.cyan}
                 onClose={closeAddModal}
               >
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <label className="block">
-                    <span className="text-[9px] font-bold uppercase tracking-[0.16em] text-white/38">Typ kanálu</span>
+                    <span className="text-[9px] font-bold uppercase tracking-[0.16em] text-white/38">{tr("Typ kanálu")}</span>
                     <select
                       value={newNotification.type}
                       onChange={event => setNewNotification(current => ({ ...current, type: event.target.value as NotificationType }))}
                       className={`${fieldClass} mt-1.5 [color-scheme:dark]`}
                     >
-                      {(Object.entries(TYPE_META) as Array<[NotificationType, typeof TYPE_META[NotificationType]]>).map(([type, meta]) => (
-                        <option key={type} value={type} className="bg-[#08141e]">{meta.label}</option>
-                      ))}
+                      {tr((Object.entries(TYPE_META) as Array<[NotificationType, typeof TYPE_META[NotificationType]]>).map(([type, meta]) => (
+                        <option key={type} value={type} className="bg-[#08141e]">{tr(meta.label)}</option>
+                      )))}
                     </select>
                   </label>
                   <label className="block">
-                    <span className="text-[9px] font-bold uppercase tracking-[0.16em] text-white/38">Název *</span>
+                    <span className="text-[9px] font-bold uppercase tracking-[0.16em] text-white/38">{tr("Název *")}</span>
                     <input
                       type="text"
                       value={newNotification.title}
                       onChange={event => setNewNotification(current => ({ ...current, title: event.target.value }))}
                       className={`${fieldClass} mt-1.5`}
-                      placeholder="Např. Upozornění na zpoždění"
+                      placeholder={tr("Např. Upozornění na zpoždění")}
                     />
                   </label>
                 </div>
 
                 <label className="mt-3 block">
-                  <span className="text-[9px] font-bold uppercase tracking-[0.16em] text-white/38">Popis *</span>
+                  <span className="text-[9px] font-bold uppercase tracking-[0.16em] text-white/38">{tr("Popis *")}</span>
                   <textarea
                     value={newNotification.description}
                     onChange={event => setNewNotification(current => ({ ...current, description: event.target.value }))}
                     className="mt-1.5 w-full resize-none rounded-xl border border-white/[0.09] bg-white/[0.025] px-3.5 py-3 text-sm text-white outline-none transition-colors placeholder:text-white/20 focus:border-cyan-300/40"
-                    placeholder="Popište účel notifikačního pravidla…"
+                    placeholder={tr("Popište účel notifikačního pravidla…")}
                     rows={3}
                   />
                 </label>
 
-                {newNotification.type === 'email' && (
+                {tr(newNotification.type === 'email' && (
                   <label className="mt-3 block">
-                    <span className="text-[9px] font-bold uppercase tracking-[0.16em] text-white/38">E-mail příjemce</span>
+                    <span className="text-[9px] font-bold uppercase tracking-[0.16em] text-white/38">{tr("E-mail příjemce")}</span>
                     <input
                       type="email"
                       value={newNotification.recipientEmail}
                       onChange={event => setNewNotification(current => ({ ...current, recipientEmail: event.target.value }))}
                       className={`${fieldClass} mt-1.5`}
-                      placeholder="Volitelné – jinak výchozí distribuční seznam"
+                      placeholder={tr("Volitelné – jinak výchozí distribuční seznam")}
                     />
                   </label>
-                )}
+                ))}
 
                 <div className="mt-5 flex gap-2 border-t border-white/[0.07] pt-4">
                   <button
                     type="button"
                     onClick={handleAddNotification}
                     disabled={!newNotification.title.trim() || !newNotification.description.trim()}
-                    className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-amber-300 px-4 text-xs font-bold text-[#071019] transition-colors hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="app-dialog-primary flex h-11 flex-1 items-center justify-center gap-2 rounded-xl px-4 text-xs font-bold transition-colors disabled:cursor-not-allowed"
                   >
                     <Check className="h-4 w-4" />
-                    Přidat kanál
-                  </button>
+                    {tr("Přidat kanál")}</button>
                   <button
                     type="button"
                     onClick={closeAddModal}
                     className="flex h-11 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.025] px-4 text-xs font-semibold text-white/50"
                   >
-                    Zrušit
-                  </button>
+                    {tr("Zrušit")}</button>
                 </div>
               </ModalShell>
             </motion.div>
           </motion.div>
-        )}
+        ))}
 
         {showEmailTest && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#02060a]/88 p-3 backdrop-blur-md sm:p-5"
+            className="app-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-3 sm:p-5"
             onMouseDown={event => {
               if (event.target === event.currentTarget && !emailTestState.isLoading) closeTestModal();
             }}
@@ -636,27 +645,26 @@ const NotificationsManager: React.FC<NotificationsManagerProps> = ({ onNotificat
             >
               <ModalShell
                 eyebrow="Kontrola doručení"
-                title="Test e-mailové notifikace"
+                title={tr("Test e-mailové notifikace")}
                 icon={Mail}
                 iconColor={COLORS.blue}
                 onClose={closeTestModal}
               >
                 <p className="mb-4 text-xs leading-relaxed text-white/38">
-                  Test může odeslat pouze oprávněný správce na aktivní kontakt v sekci Management kontakty. Platí stejné bezpečnostní limity jako pro ostatní e-maily.
-                </p>
+                  {tr("Test může odeslat pouze oprávněný správce na aktivní kontakt v sekci Management kontakty. Platí stejné bezpečnostní limity jako pro ostatní e-maily.")}</p>
                 <label className="block">
-                  <span className="text-[9px] font-bold uppercase tracking-[0.16em] text-white/38">E-mail příjemce</span>
+                  <span className="text-[9px] font-bold uppercase tracking-[0.16em] text-white/38">{tr("E-mail příjemce")}</span>
                   <input
                     type="email"
                     value={testRecipientEmail}
                     onChange={event => setTestRecipientEmail(event.target.value)}
                     className={`${fieldClass} mt-1.5`}
-                    placeholder="vas.email@nemocnice.cz"
+                    placeholder={tr("vas.email@nemocnice.cz")}
                     disabled={emailTestState.isLoading}
                   />
                 </label>
 
-                {emailTestState.message && (
+                {tr(emailTestState.message && (
                   <div
                     role="status"
                     className="mt-3 flex items-start gap-2.5 rounded-xl border px-3.5 py-3 text-xs"
@@ -666,24 +674,24 @@ const NotificationsManager: React.FC<NotificationsManagerProps> = ({ onNotificat
                       borderColor: `${emailTestState.isError ? COLORS.red : COLORS.green}28`,
                     }}
                   >
-                    {emailTestState.isError
+                    {tr(emailTestState.isError
                       ? <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                      : <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />}
-                    {emailTestState.message}
+                      : <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />)}
+                    {tr(emailTestState.message)}
                   </div>
-                )}
+                ))}
 
                 <div className="mt-5 flex gap-2 border-t border-white/[0.07] pt-4">
                   <button
                     type="button"
                     onClick={() => void handleSendTestEmail()}
                     disabled={emailTestState.isLoading}
-                    className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-cyan-300 px-4 text-xs font-bold text-[#071019] transition-colors hover:bg-cyan-200 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="app-dialog-primary flex h-11 flex-1 items-center justify-center gap-2 rounded-xl px-4 text-xs font-bold transition-colors disabled:cursor-not-allowed"
                   >
-                    {emailTestState.isLoading
+                    {tr(emailTestState.isLoading
                       ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-black/25 border-t-black/80" />
-                      : <Send className="h-4 w-4" />}
-                    {emailTestState.isLoading ? 'Odesílání…' : 'Odeslat test'}
+                      : <Send className="h-4 w-4" />)}
+                    {tr(emailTestState.isLoading ? 'Odesílání…' : 'Odeslat test')}
                   </button>
                   <button
                     type="button"
@@ -691,8 +699,7 @@ const NotificationsManager: React.FC<NotificationsManagerProps> = ({ onNotificat
                     disabled={emailTestState.isLoading}
                     className="flex h-11 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.025] px-4 text-xs font-semibold text-white/50 disabled:opacity-40"
                   >
-                    Zavřít
-                  </button>
+                    {tr("Zavřít")}</button>
                 </div>
               </ModalShell>
             </motion.div>

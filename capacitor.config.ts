@@ -33,6 +33,9 @@ const config: CapacitorConfig = {
     allowMixedContent: false,
   },
   plugins: {
+    PushNotifications: {
+      presentationOptions: ['badge', 'sound', 'banner', 'list'],
+    },
     // Use URLSession for fetch and keep HttpOnly sessions in the native jar.
     CapacitorHttp: {
       enabled: true,

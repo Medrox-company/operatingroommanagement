@@ -1,3 +1,5 @@
+import { readCzechPresentationFile } from '../helpers/presentation-source.js';
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -9,9 +11,9 @@ import ts from 'typescript';
 
 // Presentation contracts only. No browser, WebGL, database or clinical writes.
 const componentPath = '../../components/SpatialEditorManager.tsx';
-const componentSource = readFileSync(new URL(componentPath, import.meta.url), 'utf8');
+const componentSource = readCzechPresentationFile(new URL(componentPath, import.meta.url), 'utf8');
 const source = ts.createSourceFile('SpatialEditorManager.tsx', componentSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-const css = postcss.parse(readFileSync(new URL('../../components/spatial/spatial-editor-theme.css', import.meta.url), 'utf8'));
+const css = postcss.parse(readCzechPresentationFile(new URL('../../components/spatial/spatial-editor-theme.css', import.meta.url), 'utf8'));
 const compact = value => value.replace(/\s+/g, '');
 
 function openings(tag) {
@@ -80,9 +82,13 @@ function loadPresentation() {
     if (name === '../lib/spatial-project') return { autoLinkSpatialRooms: noMutation, createDefaultSpatialProject: noMutation };
     if (name === '../vendor/orms-spatial-editor/src/editor.js') return { mountEditor: noMutation };
     if (name === './spatial/spatial-editor-theme.css') return {};
+    // Prezentační test ověřuje rozvržení editoru bez počítačové hlavičky Statistik.
+    if (name === '../hooks/useMediaQuery') return { useMediaQuery: () => true };
+    if (name === './settings/desktop/SettingsShell') return { SettingsShell: () => null, SettingsBar: () => null };
+    if (name === './alerts/alerts-dashboard.module.css' || name === './settings/desktop/settings-desktop.module.css') return { __esModule: true, default: {} };
     throw new Error(`Unexpected presentation dependency: ${name}`);
   };
-  new Function('require', 'module', 'exports', outputText)(resolve, module, module.exports);
+  new LocalizedFunction('require', 'module', 'exports', outputText)(resolve, module, module.exports);
   return overrides => {
     state.current = overrides;
     return renderToStaticMarkup(React.createElement(module.exports.default, { rooms: [{ id: 'actual-room', name: 'Sál z aplikace' }] }));

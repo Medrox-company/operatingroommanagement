@@ -1,0 +1,113 @@
+.stage {
+  --carousel-card-width: clamp(13rem, 21vw, 21.25rem);
+  --carousel-card-height: clamp(16.25rem, 48dvh, 31.25rem);
+  --carousel-card-padding: clamp(1.5rem, 3vw, 2.375rem);
+  --carousel-card-muted: #a9b5ca;
+  --carousel-step: clamp(138px, 14.5vw, 250px);
+  perspective: 1300px;
+}
+
+.frame {
+  position: relative;
+  width: var(--carousel-card-width);
+  height: var(--carousel-card-height);
+  transform-style: preserve-3d;
+}
+
+/* The statistics shell normally disables button transitions. */
+.stage :is(.motion, .position) {
+  --carousel-transition: .7s cubic-bezier(.2, .72, .22, 1);
+  transition: transform var(--carousel-transition), opacity var(--carousel-transition),
+    filter var(--carousel-transition), border-color var(--carousel-transition),
+    background-color var(--carousel-transition) !important;
+}
+
+.stage .motion {
+  container-type: inline-size;
+  min-width: 0;
+  font: inherit;
+}
+
+.motion :is(.title, .description) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  flex-shrink: 0;
+  font-weight: inherit;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+.motion .title {
+  margin-block-end: 10px;
+  font-size: clamp(16px, 9cqi, 30px);
+  line-height: 1.15;
+  letter-spacing: -.035em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.motion .description {
+  min-height: 42px;
+  color: var(--carousel-card-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+[data-astra-tone='light'] .stage { --carousel-card-muted: #e6efff; }
+
+.motion .eyebrow {
+  margin-block-end: auto;
+  color: var(--carousel-card-muted);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: .38em;
+  text-align: center;
+}
+
+[data-astra-tone='light'] .stage .motion {
+  isolation: isolate;
+  border-color: rgb(169 199 249 / 24%);
+  background: linear-gradient(148deg, #9abbef91 2%, #5f8cc596 31%, #335383d4 77%, #4d72a7e3 100%);
+  box-shadow: inset 0 1px 6px #dae8ff16, 0 8px 15px #040d232e;
+  color: #f2f6ff;
+}
+
+[data-astra-tone='light'] .stage .motion::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(119deg, transparent 24%, #c9e0ff25 44%, #c9e0ff13 53%, transparent 71%);
+  content: '';
+  pointer-events: none;
+}
+
+[data-astra-tone='light'] .stage .motion:is([aria-current='true'], [aria-pressed='true']) {
+  border-color: rgb(168 201 253 / 43%);
+  background: linear-gradient(141deg, #395f9f, #2d4f8c 43%, #172f62 84%, #41649d);
+  box-shadow: inset 0 1px 8px #dfedff26, 0 12px 24px #040b235e;
+}
+
+[data-astra-tone='dark'] .stage .motion {
+  border-color: rgb(139 158 193 / 24%);
+  background: linear-gradient(180deg, rgb(24 39 82 / 58%), rgb(9 20 50 / 78%));
+  box-shadow: 0 18px 52px rgb(4 10 34 / 20%);
+}
+
+[data-astra-tone='dark'] .stage .motion:is([aria-current='true'], [aria-pressed='true']) {
+  --carousel-accent: var(--carousel-card-accent, var(--astra-brand));
+  border-color: color-mix(in srgb, var(--carousel-accent) 46%, transparent);
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--carousel-accent) 32%, transparent),
+    color-mix(in srgb, var(--carousel-accent) 14%, transparent) 42%,
+    rgb(10 22 54 / 90%));
+}
+
+@media (width < 840px) {
+  .stage { --carousel-step: clamp(92px, 14.5vw, 250px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage :is(.motion, .position) { transition: none !important; }
+}

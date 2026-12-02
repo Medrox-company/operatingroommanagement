@@ -35,3 +35,13 @@ export function localScheduleDateKey(date = new Date()) {
   const day = String(date.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
 }
+
+const scheduleClock = new Intl.DateTimeFormat('en-GB', {
+  timeZone: process.env.NEXT_PUBLIC_OPERATINGROOM_TIMEZONE || 'Europe/Prague',
+  year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23',
+});
+
+export function roomScheduleSlotAt(date: Date): { date: string; dayPart: RoomScheduleDayPart } {
+  const parts = Object.fromEntries(scheduleClock.formatToParts(date).map(part => [part.type, part.value]));
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, dayPart: Number(parts.hour) < 12 ? 'AM' : 'PM' };
+}

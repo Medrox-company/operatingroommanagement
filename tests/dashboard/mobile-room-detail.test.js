@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -20,7 +21,7 @@ const { outputText } = ts.transpileModule(source, {
   },
 });
 const phaseVisualExports = {};
-new Function('exports', ts.transpileModule(readFileSync(new URL('../../lib/mobile-room-phase-visual.ts', import.meta.url), 'utf8'), {
+new LocalizedFunction('exports', ts.transpileModule(readFileSync(new URL('../../lib/mobile-room-phase-visual.ts', import.meta.url), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText)(phaseVisualExports);
 
@@ -135,7 +136,7 @@ function harness(overrides = {}, context = {}) {
   // TS's default-import helper requires __esModule for default component mocks.
   for (const entry of Object.values(imports)) if (entry.default) entry.__esModule = true;
   const mod = { exports: {} };
-  new Function('require', 'exports', 'module', outputText)(name => {
+  new LocalizedFunction('require', 'exports', 'module', outputText)(name => {
     assert.ok(Object.hasOwn(imports, name), `Unexpected dependency: ${name}`);
     return imports[name];
   }, mod.exports, mod);
@@ -889,4 +890,40 @@ test('personnel rows open the matching existing picker and retain assignment/una
     picker.props.onUnassign();
     assert.deepEqual(calls, [[role, 'test-staff', 'Testovací personál'], [role, '', '']]);
   }
+});
+
+test('desktop atmosphere follows each phase and priority state immediately on the same mounted detail', () => {
+  const phases = ['#00C9C0', '#7C4DCC', '#C50059', '#008C00', '#0044EE', '#E37413'].map((color, index) => ({
+    id: `phase-${index}`, name: `Fáze ${index + 1}`, title: `Fáze ${index + 1}`, color,
+  }));
+  const app = harness({}, { statuses: phases });
+  const cases = [
+    ...phases.map((phase, currentStepIndex) => ({ currentStepIndex, expected: phase.color })),
+    { isPaused: true, expected: '#06b6d4' },
+    { isPaused: true, isLocked: true, expected: '#FBBF24' },
+    { isPaused: true, isLocked: true, isEmergency: true, expected: '#FF3B30' },
+    { currentStepIndex: 0, expected: phases[0].color },
+  ];
+  for (const { expected, ...state } of cases) {
+    // The lightweight harness does not run the pause prop synchronization effect.
+    const current = state.isPaused ? harness({ room: { ...baseRoom, ...state } }, { statuses: phases }) : app;
+    current.props.room = { ...baseRoom, ...state };
+    const { tree } = current.render();
+    const [desktop] = elements(tree, node => node.props.className?.split(' ').includes('room-detail-desktop'));
+    assert.equal(desktop.props.style['--room-detail-accent'], expected);
+    const [atmosphere] = elements(desktop, node => node.props.className === 'room-detail-atmosphere');
+    assert.ok(atmosphere, 'one shared background inherits the current color');
+    assert.equal(elements(desktop, node => node.props.className === 'room-detail-atmosphere').length, 1);
+    const glows = elements(desktop, node => /room-detail-(center|side)-glow/.test(node.props.className ?? ''));
+    assert.equal(glows.length, 3);
+    for (const glow of glows) {
+      assert.equal(glow.props['aria-hidden'], 'true');
+      assert.equal(glow.props.style, undefined, 'glows cannot retain independently transitioned phase colors');
+    }
+    assert.equal(elements(desktop, node => /blur-\[(60|80|100|140)px\]/.test(node.props.className ?? '')).length, 0);
+    const strokes = elements(desktop, node => node.type === 'circle' && node.props.strokeWidth === '8');
+    assert.equal(strokes[0].props.stroke, expected);
+    assert.equal(strokes[0].props.style?.filter, undefined);
+  }
+  assert.deepEqual(app.events, [], 'rendering and phase changes in the fixture perform no clinical writes');
 });

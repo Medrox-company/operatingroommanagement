@@ -2,7 +2,8 @@
    live workflow is drawn by the functional SVG/chart markers in RoomDetail. */
 @media (max-width: 767px) {
   .mobile-room-detail.mobile-room-reference.mobile-room-orbit,
-  .mobile-room-orbit ~ .step-confirm-overlay {
+  .mobile-room-orbit ~ .step-confirm-overlay,
+  .room-notifications-screen {
     --mrd-orbit-ink: #F8F7FF;
     --mrd-orbit-muted: #C1BFF1;
     --mrd-orbit-glass-surface: rgba(146, 141, 190, .08);
@@ -28,6 +29,7 @@
     min-height: 0;
     overflow-x: hidden;
     overflow-y: auto;
+    height: 100%;
     overscroll-behavior-y: contain;
     container: room-orbit / inline-size;
     /* Keep this detail close to the bright reference artwork; the overview
@@ -49,7 +51,8 @@
   }
 
   .mobile-room-detail.mobile-room-reference.mobile-room-orbit[data-hygiene='true'],
-  .mobile-room-orbit[data-hygiene='true'] ~ .step-confirm-overlay {
+  .mobile-room-orbit[data-hygiene='true'] ~ .step-confirm-overlay,
+  .room-notifications-screen[data-hygiene='true'] {
     --mrd-orbit-floor: #241208;
   }
 
@@ -285,7 +288,7 @@
     text-align: center;
     white-space: normal;
     overflow: visible;
-    overflow-wrap: anywhere;
+    overflow-wrap: normal;
     text-wrap: balance;
     word-break: normal;
     hyphens: none;
@@ -466,6 +469,7 @@
     padding: 24px 20px 20px;
     gap: 16px;
     overflow-y: auto;
+    height: auto;
     overscroll-behavior: contain;
     border: var(--mrd-orbit-glass-border);
     border-radius: 32px;
@@ -475,8 +479,10 @@
     backdrop-filter: blur(28px);
   }
   .mobile-room-orbit ~ .step-confirm-overlay .msc-dialog > * { flex-shrink: 0; }
-  .mobile-room-orbit ~ .step-confirm-overlay .msc-kicker { color: var(--mrd-orbit-muted); font-size: 10px; font-weight: 400; letter-spacing: .08em; }
-  .mobile-room-orbit ~ .step-confirm-overlay .msc-title {
+  .mobile-room-orbit ~ .step-confirm-overlay .msc-kicker,
+  .room-notifications-screen .msc-kicker { color: var(--mrd-orbit-muted); font-size: 10px; font-weight: 400; letter-spacing: .08em; }
+  .mobile-room-orbit ~ .step-confirm-overlay .msc-title,
+  .room-notifications-screen .msc-title {
     color: var(--mrd-orbit-ink) !important;
     font-size: clamp(22px, 6.05vw, 28px) !important;
     font-weight: 400 !important;
@@ -504,8 +510,10 @@
   .mobile-room-orbit ~ .step-confirm-overlay .msc-warning strong { color: var(--mrd-orbit-ink); }
   .mobile-room-orbit ~ .step-confirm-overlay .msc-warning .msc-warning-value { color: #FFD38A; }
   .mobile-room-orbit ~ .step-confirm-overlay .msc-warning-icon { color: #FFD38A; border-color: color-mix(in srgb, var(--color-warning, #FFB020) 35%, transparent); }
-  .mobile-room-orbit ~ .step-confirm-overlay .msc-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 0; }
-  .mobile-room-orbit ~ .step-confirm-overlay .msc-box {
+  .mobile-room-orbit ~ .step-confirm-overlay .msc-actions,
+  .room-notifications-screen .msc-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 0; }
+  .mobile-room-orbit ~ .step-confirm-overlay .msc-box,
+  .room-notifications-screen .msc-box {
     --msc-tint: var(--color-success, #20C997);
     min-width: 44px;
     min-height: 74px;
@@ -518,12 +526,18 @@
     box-shadow: var(--mrd-orbit-glass-shadow);
     color: var(--mrd-orbit-ink);
   }
-  .mobile-room-orbit ~ .step-confirm-overlay .msc-box--cancel { --msc-tint: var(--color-danger, #FF5560); }
-  .mobile-room-orbit ~ .step-confirm-overlay .msc-box:active { transform: none; opacity: .85; }
-  .mobile-room-orbit ~ .step-confirm-overlay .msc-box:focus-visible { outline: 2px solid #E5DDFF; outline-offset: 3px; }
-  .mobile-room-orbit ~ .step-confirm-overlay .msc-box-icon { width: 29px; height: 29px; background: transparent; color: inherit; box-shadow: none; }
-  .mobile-room-orbit ~ .step-confirm-overlay .msc-box-icon svg { width: 29px; height: 29px; stroke-width: 1.5; }
-  .mobile-room-orbit ~ .step-confirm-overlay .msc-box-label { color: inherit; font-size: 13.5px; font-weight: 400; line-height: 1.2; letter-spacing: -.025em; text-transform: none; }
+  .mobile-room-orbit ~ .step-confirm-overlay .msc-box--cancel,
+  .room-notifications-screen .msc-box--cancel { --msc-tint: var(--color-danger, #FF5560); }
+  .mobile-room-orbit ~ .step-confirm-overlay .msc-box:active,
+  .room-notifications-screen .msc-box:active { transform: none; opacity: .85; }
+  .mobile-room-orbit ~ .step-confirm-overlay .msc-box:focus-visible,
+  .room-notifications-screen .msc-box:focus-visible { outline: 2px solid #E5DDFF; outline-offset: 3px; }
+  .mobile-room-orbit ~ .step-confirm-overlay .msc-box-icon,
+  .room-notifications-screen .msc-box-icon { width: 29px; height: 29px; background: transparent; color: inherit; box-shadow: none; }
+  .mobile-room-orbit ~ .step-confirm-overlay .msc-box-icon svg,
+  .room-notifications-screen .msc-box-icon svg { width: 29px; height: 29px; stroke-width: 1.5; }
+  .mobile-room-orbit ~ .step-confirm-overlay .msc-box-label,
+  .room-notifications-screen .msc-box-label { color: inherit; font-size: 13.5px; font-weight: 400; line-height: 1.2; letter-spacing: -.025em; text-transform: none; }
 
   /* The interval warning keeps its original detection/dismissal. Only the
      popup inside this room inherits the same glass palette and hygiene floor. */
@@ -549,6 +563,7 @@
     margin: auto;
     padding: 24px 20px 20px;
     overflow-y: auto;
+    height: 100%;
     overscroll-behavior: contain;
     border: var(--mrd-orbit-glass-border) !important;
     border-radius: 32px;
@@ -645,10 +660,10 @@
   .mobile-room-reference.mobile-room-orbit .mrd-staff-row strong { font-size: 12px; }
 }
 
-/* Short phones: give the diagram the space left AFTER the real header,
+/* All phones: give the diagram the space left AFTER the real header,
    controls and dock. Never scale clinical touch targets or clip warnings.
    Exceptional content / enlarged text can still use the root scroll fallback. */
-@media (max-width: 767px) and (max-height: 900px) {
+@media (max-width: 767px) {
   .mobile-room-reference.mobile-room-orbit .mrd-header {
     min-height: 0;
     padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 6px;
@@ -662,14 +677,14 @@
     font-size: 10px;
   }
   .mobile-room-detail.mobile-room-reference.mobile-room-orbit > .mrd-scroll-content {
-    flex: 1 0 auto;
+    flex: 1 1 0;
     padding: 0 20px calc(84px + 2.98svh + env(safe-area-inset-bottom, 0px)) !important;
   }
   .mobile-room-orbit .mrd-orbit-viewport {
     position: relative;
     display: block;
-    flex: 1 0 200px;
-    min-height: 200px;
+    flex: 1 1 0;
+    min-height: 120px;
     width: calc(100% + 40px);
     margin: 2px -20px 0;
     container: orbit-viewport / size;

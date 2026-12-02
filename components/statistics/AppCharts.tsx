@@ -1,4 +1,11 @@
 'use client';
+import { weekdayLabel } from '../../lib/i18n/language';
+import { formatFixed } from '../../lib/i18n/language';
+// i18n-presentation-enabled
+import { t, tr } from '../../lib/i18n/translate';
+import { getAppLocale, getAppLanguage } from '../../lib/i18n/language';
+import { useAppLanguage } from '../../contexts/LanguageContext';
+
 
 import React from 'react';
 import { C, DistributionHeader } from './shared';
@@ -38,10 +45,11 @@ export const BarList: React.FC<{
   barHeight?: number;
   emptyText?: string;
 }> = ({ items, max, ranked = false, barHeight = 8, emptyText = 'Žádná data' }) => {
+  useAppLanguage();
   if (!items || items.length === 0) {
     return (
       <p className="text-xs py-6 text-center" style={{ color: C.faint }}>
-        {emptyText}
+        {tr(emptyText)}
       </p>
     );
   }
@@ -49,32 +57,32 @@ export const BarList: React.FC<{
 
   return (
     <div className="flex flex-col gap-3">
-      {items.map((it, i) => {
+      {tr(items.map((it, i) => {
         const color = it.color || C.accent;
         const pct = Math.max(0, Math.min(100, (it.value / peak) * 100));
         return (
           <div key={`${it.label}-${i}`}>
             <div className="flex items-baseline justify-between gap-3 mb-1.5">
               <div className="flex items-center gap-2 min-w-0">
-                {ranked && (
+                {tr(ranked && (
                   <span
                     className="w-5 h-5 rounded-md flex items-center justify-center text-[10px] font-bold shrink-0 tabular-nums"
                     style={{ background: `${color}1f`, color }}
                   >
-                    {i + 1}
+                    {tr(i + 1)}
                   </span>
-                )}
+                ))}
                 <span className="text-[13px] font-semibold truncate" style={{ color: C.text }}>
-                  {it.label}
+                  {tr(it.label)}
                 </span>
-                {it.sub && (
+                {tr(it.sub && (
                   <span className="text-[11px] truncate shrink-0" style={{ color: C.faint }}>
-                    {it.sub}
+                    {tr(it.sub)}
                   </span>
-                )}
+                ))}
               </div>
               <span className="text-[14px] font-bold tabular-nums shrink-0" style={{ color }}>
-                {it.display ?? short(it.value)}
+                {tr(it.display ?? short(it.value))}
               </span>
             </div>
             <div
@@ -91,7 +99,7 @@ export const BarList: React.FC<{
             </div>
           </div>
         );
-      })}
+      }))}
     </div>
   );
 };
@@ -114,10 +122,11 @@ export const ColumnChart: React.FC<{
   format?: (v: number) => string;
   emptyText?: string;
 }> = ({ items, height = 150, format, emptyText = 'Žádná data' }) => {
+  useAppLanguage();
   if (!items || items.length === 0) {
     return (
       <p className="text-xs py-6 text-center" style={{ color: C.faint }}>
-        {emptyText}
+        {tr(emptyText)}
       </p>
     );
   }
@@ -127,17 +136,17 @@ export const ColumnChart: React.FC<{
     <div className="relative" style={{ paddingTop: 18 }}>
       {/* Vodicí linky */}
       <div className="absolute inset-x-0 pointer-events-none" style={{ top: 18, height }}>
-        {[0, 0.5, 1].map(f => (
+        {tr([0, 0.5, 1].map(f => (
           <div
             key={f}
             className="absolute left-0 right-0"
             style={{ top: `${f * 100}%`, height: 1, background: 'var(--stats-border)' }}
           />
-        ))}
+        )))}
       </div>
 
       <div className="relative flex items-end gap-1.5" style={{ height }}>
-        {items.map((it, i) => {
+        {tr(items.map((it, i) => {
           const color = it.color || C.accent;
           const h = Math.max(3, (it.value / peak) * 100);
           return (
@@ -146,7 +155,7 @@ export const ColumnChart: React.FC<{
                 className="text-[11px] font-bold tabular-nums mb-1.5 leading-none"
                 style={{ color: it.value > 0 ? color : C.faint }}
               >
-                {format ? format(it.value) : short(it.value)}
+                {tr(format ? format(it.value) : short(it.value))}
               </span>
               <div
                 className="w-full rounded-t-[6px] transition-all duration-500"
@@ -160,20 +169,20 @@ export const ColumnChart: React.FC<{
               />
             </div>
           );
-        })}
+        }))}
       </div>
 
       {/* Popisky */}
       <div className="flex gap-1.5 mt-2">
-        {items.map((it, i) => (
+        {tr(items.map((it, i) => (
           <span
             key={`${it.label}-lbl-${i}`}
             className="flex-1 min-w-0 text-center text-[11px] font-semibold truncate"
             style={{ color: it.highlight ? C.text : C.muted }}
           >
-            {it.label}
+            {tr(it.label)}
           </span>
-        ))}
+        )))}
       </div>
     </div>
   );
@@ -186,6 +195,7 @@ export const SegmentBar: React.FC<{
   items: { name: string; value: number; color: string }[];
   unit?: string;
 }> = ({ items, unit = '' }) => {
+  useAppLanguage();
   const total = items.reduce((a, b) => a + b.value, 0) || 1;
   return (
     <div>
@@ -193,11 +203,11 @@ export const SegmentBar: React.FC<{
         className="flex rounded-full overflow-hidden"
         style={{ height: 14, background: 'var(--stats-ghost)' }}
       >
-        {items.map(s =>
+        {tr(items.map(s =>
           s.value > 0 ? (
             <div
               key={s.name}
-              title={`${s.name}: ${s.value}${unit}`}
+              title={t("{0}: {1}{2}", tr(s.name), tr(s.value), tr(unit))}
               className="h-full transition-all duration-500"
               style={{
                 width: `${(s.value / total) * 100}%`,
@@ -205,20 +215,20 @@ export const SegmentBar: React.FC<{
               }}
             />
           ) : null,
-        )}
+        ))}
       </div>
       <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 mt-4">
-        {items.map(s => (
+        {tr(items.map(s => (
           <div key={s.name} className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: s.color }} />
             <span className="text-[12px] truncate" style={{ color: C.muted }}>
-              {s.name}
+              {tr(s.name)}
             </span>
             <span className="text-[13px] font-bold ml-auto tabular-nums" style={{ color: s.color }}>
-              {s.value}
+              {tr(s.value)}
             </span>
           </div>
-        ))}
+        )))}
       </div>
     </div>
   );
@@ -245,14 +255,15 @@ export const DayNavigator: React.FC<{
   today?: Date;
   className?: string;
 }> = ({ value, onChange, minDate, noFuture = true, today: todayProp, className = '' }) => {
+  useAppLanguage();
   const today = React.useMemo(() => {
     if (todayProp) { const d = new Date(todayProp); d.setHours(0, 0, 0, 0); return d; }
     const d = new Date(); d.setHours(0, 0, 0, 0); return d;
-  }, [todayProp]);
+  }, [todayProp, getAppLanguage()]);
   const min = React.useMemo(() => {
     if (minDate) return minDate;
     const d = new Date(today); d.setDate(d.getDate() - 29); return d;
-  }, [minDate, today]);
+  }, [minDate, today, getAppLanguage()]);
 
   const isToday = value.getTime() === today.getTime();
   const atMin = value.getTime() <= min.getTime();
@@ -275,7 +286,7 @@ export const DayNavigator: React.FC<{
 
   return (
     <div className={`flex items-center gap-2 ${className}`}>
-      <button onClick={() => shift(-1)} disabled={atMin} aria-label="Předchozí den" className={btn} style={surface}>
+      <button onClick={() => shift(-1)} disabled={atMin} aria-label={tr("Předchozí den")} className={btn} style={surface}>
         <span className="text-lg leading-none">‹</span>
       </button>
 
@@ -286,7 +297,7 @@ export const DayNavigator: React.FC<{
         <span className="text-[13px]" style={{ color: C.accent }}>🕐</span>
         <input
           type="date"
-          aria-label="Vybraný den"
+          aria-label={tr("Vybraný den")}
           value={toDateInput(value)}
           max={noFuture ? toDateInput(today) : undefined}
           min={toDateInput(min)}
@@ -300,7 +311,7 @@ export const DayNavigator: React.FC<{
         />
       </label>
 
-      <button onClick={() => shift(1)} disabled={noFuture && isToday} aria-label="Následující den" className={btn} style={surface}>
+      <button onClick={() => shift(1)} disabled={noFuture && isToday} aria-label={tr("Následující den")} className={btn} style={surface}>
         <span className="text-lg leading-none">›</span>
       </button>
 
@@ -310,8 +321,7 @@ export const DayNavigator: React.FC<{
         className="h-10 px-4 rounded-lg text-[11px] font-semibold transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
         style={surface}
       >
-        Dnes
-      </button>
+        {tr("Dnes")}</button>
     </div>
   );
 };
@@ -328,22 +338,27 @@ export const GlassCalendar: React.FC<{
   minDate?: Date;
   /** Zakáže výběr budoucích dnů (výchozí true) */
   noFuture?: boolean;
+  /** Dovolí prohlížet i budoucí měsíce; jejich dny zůstanou nevolitelné (výchozí false) */
+  browseFuture?: boolean;
   /** Volitelné zvýraznění dnů s daty (klíč `YYYY-MM-DD` → intenzita 0–1) */
   heat?: Record<string, number>;
   /** Akcentní barva zvoleného dne */
   accent?: string;
   /** „Dnes" — u provozního dne 7:00–7:00 nemusí jít o dnešní datum */
   today?: Date;
+  /** Bez vybraného dne (platí období) není označený žádný den a Dnes i Včera lze zvolit (výchozí true) */
+  selected?: boolean;
   className?: string;
-}> = ({ value, onChange, minDate, noFuture = true, heat, accent = C.accent, today: todayProp, className = '' }) => {
+}> = ({ value, onChange, minDate, noFuture = true, browseFuture = false, selected = true, heat, accent = C.accent, today: todayProp, className = '' }) => {
+  useAppLanguage();
   const today = React.useMemo(() => {
     if (todayProp) { const d = new Date(todayProp); d.setHours(0, 0, 0, 0); return d; }
     const d = new Date(); d.setHours(0, 0, 0, 0); return d;
-  }, [todayProp]);
+  }, [todayProp, getAppLanguage()]);
   const min = React.useMemo(() => {
     if (minDate) return minDate;
     const d = new Date(today); d.setDate(d.getDate() - 89); return d;
-  }, [minDate, today]);
+  }, [minDate, today, getAppLanguage()]);
 
   // Zobrazený měsíc — drží se vybraného dne, ale lze listovat nezávisle
   const [view, setView] = React.useState(() => new Date(value.getFullYear(), value.getMonth(), 1));
@@ -367,13 +382,13 @@ export const GlassCalendar: React.FC<{
       d.setHours(0, 0, 0, 0);
       return d;
     });
-  }, [view]);
+  }, [view, getAppLanguage()]);
 
   const sameDay = (a: Date, b: Date) => a.getTime() === b.getTime();
   const key = (d: Date) => toDateInput(d);
 
   const canGoPrev = new Date(view.getFullYear(), view.getMonth(), 1).getTime() > new Date(min.getFullYear(), min.getMonth(), 1).getTime();
-  const canGoNext = !noFuture || new Date(view.getFullYear(), view.getMonth(), 1).getTime() < new Date(today.getFullYear(), today.getMonth(), 1).getTime();
+  const canGoNext = !noFuture || browseFuture || new Date(view.getFullYear(), view.getMonth(), 1).getTime() < new Date(today.getFullYear(), today.getMonth(), 1).getTime();
 
   return (
     <div
@@ -388,19 +403,19 @@ export const GlassCalendar: React.FC<{
         <button
           onClick={() => shiftMonth(-1)}
           disabled={!canGoPrev}
-          aria-label="Předchozí měsíc"
+          aria-label={tr("Předchozí měsíc")}
           className="w-8 h-8 rounded-lg flex items-center justify-center text-lg leading-none transition-colors disabled:opacity-25 disabled:cursor-not-allowed hover:bg-white/5"
           style={{ color: C.text }}
         >
           ‹
         </button>
         <p className="text-[13px] font-semibold capitalize" style={{ color: C.textHi }}>
-          {view.toLocaleDateString('cs-CZ', { month: 'long', year: 'numeric' })}
+          {tr(view.toLocaleDateString(getAppLocale(), { month: 'long', year: 'numeric' }))}
         </p>
         <button
           onClick={() => shiftMonth(1)}
           disabled={!canGoNext}
-          aria-label="Následující měsíc"
+          aria-label={tr("Následující měsíc")}
           className="w-8 h-8 rounded-lg flex items-center justify-center text-lg leading-none transition-colors disabled:opacity-25 disabled:cursor-not-allowed hover:bg-white/5"
           style={{ color: C.text }}
         >
@@ -410,22 +425,22 @@ export const GlassCalendar: React.FC<{
 
       {/* Dny v týdnu */}
       <div className="grid grid-cols-7 gap-1 mb-1.5">
-        {CZ_DAYS.map((d, i) => (
+        {tr(CZ_DAYS.map((d, i) => (
           <span
             key={d}
             className="text-center text-[9px] font-semibold uppercase tracking-wider"
             style={{ color: i >= 5 ? C.faint : C.muted }}
           >
-            {d}
+            {weekdayLabel(d)}
           </span>
-        ))}
+        )))}
       </div>
 
       {/* Mřížka dnů */}
       <div className="grid grid-cols-7 gap-1">
-        {cells.map(d => {
+        {tr(cells.map(d => {
           const inMonth = d.getMonth() === view.getMonth();
-          const isSelected = sameDay(d, value);
+          const isSelected = selected && sameDay(d, value);
           const isToday = sameDay(d, today);
           const disabled = (noFuture && d.getTime() > today.getTime()) || d.getTime() < min.getTime();
           const intensity = heat?.[key(d)] ?? 0;
@@ -435,10 +450,11 @@ export const GlassCalendar: React.FC<{
               key={d.toISOString()}
               onClick={() => !disabled && onChange(d)}
               disabled={disabled}
-              aria-label={d.toLocaleDateString('cs-CZ', { day: 'numeric', month: 'long', year: 'numeric' })}
+              aria-label={tr(d.toLocaleDateString(getAppLocale(), { day: 'numeric', month: 'long', year: 'numeric' }))}
               aria-current={isSelected ? 'date' : undefined}
               className="relative aspect-square rounded-lg flex items-center justify-center text-[12px] font-semibold tabular-nums transition-colors disabled:cursor-not-allowed"
               style={{
+                ['--heat' as string]: intensity,
                 background: isSelected
                   ? accent
                   : intensity > 0
@@ -453,37 +469,35 @@ export const GlassCalendar: React.FC<{
                 border: isToday && !isSelected ? `1px solid ${accent}66` : '1px solid transparent',
               }}
             >
-              {d.getDate()}
+              {tr(d.getDate())}
               {/* Tečka u dnů s daty (mimo vybraný den) */}
-              {intensity > 0 && !isSelected && (
+              {tr(intensity > 0 && !isSelected && (
                 <span
                   className="absolute bottom-1 w-1 h-1 rounded-full"
                   style={{ background: accent }}
                 />
-              )}
+              ))}
             </button>
           );
-        })}
+        }))}
       </div>
 
       {/* Patička — rychlé volby */}
       <div className="flex items-center gap-2 mt-3 pt-3" style={{ borderTop: `1px solid ${C.border}` }}>
         <button
           onClick={() => onChange(today)}
-          disabled={sameDay(value, today)}
+          disabled={selected && sameDay(value, today)}
           className="flex-1 h-9 rounded-lg text-[11px] font-semibold transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
           style={{ background: C.surface2, color: C.text, border: `1px solid ${C.border}` }}
         >
-          Dnes
-        </button>
+          {tr("Dnes")}</button>
         <button
           onClick={() => { const d = new Date(today); d.setDate(d.getDate() - 1); onChange(d); }}
-          disabled={(() => { const y = new Date(today); y.setDate(y.getDate() - 1); return sameDay(value, y); })()}
+          disabled={(() => { const y = new Date(today); y.setDate(y.getDate() - 1); return selected && sameDay(value, y); })()}
           className="flex-1 h-9 rounded-lg text-[11px] font-semibold transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
           style={{ background: C.surface2, color: C.text, border: `1px solid ${C.border}` }}
         >
-          Včera
-        </button>
+          {tr("Včera")}</button>
       </div>
     </div>
   );
@@ -495,14 +509,14 @@ export const GlassCalendar: React.FC<{
 export const StatSectionLabel: React.FC<{ children: React.ReactNode; className?: string }> = ({
   children,
   className = '',
-}) => (
+}) => { useAppLanguage(); return (
   <p
     className={`text-[8px] font-semibold uppercase text-center ${className}`}
     style={{ color: C.muted, letterSpacing: '0.18em' }}
   >
-    {children}
+    {tr(children)}
   </p>
-);
+); };
 
 // ─────────────────────────────────────────────────────────────────────────────
 // useCountUp — plynulé dopočítání hodnoty (stejný pocit jako v Toku pacienta)
@@ -556,6 +570,7 @@ export const GaugeRing: React.FC<{
   /** Tečkované kroužky kolem prstence */
   dotted?: boolean;
 }> = ({ value, valueLabel, size = 340, stroke, color = C.accent, kicker, sublabel, unit = '%', dotted = true }) => {
+  useAppLanguage();
   const on = useMounted();
   const displayValue = Math.max(0, value);
   const visualPercent = Math.min(100, displayValue);
@@ -570,7 +585,7 @@ export const GaugeRing: React.FC<{
   return (
     <div className="flex flex-col items-center">
     <div className="relative shrink-0" style={{ width: size, height: size }}>
-      {dotted && (
+      {tr(dotted && (
         <>
           <svg
             className="absolute inset-0 w-full h-full pointer-events-none"
@@ -585,7 +600,7 @@ export const GaugeRing: React.FC<{
             <circle cx="180" cy="180" r="150" fill="none" stroke="var(--stats-ghost)" strokeWidth="1" strokeDasharray="1 14" />
           </svg>
         </>
-      )}
+      ))}
 
       <svg viewBox={`0 0 ${VB} ${VB}`} className="absolute inset-0 w-full h-full -rotate-90">
         <circle cx="180" cy="180" r={R} fill="none" stroke="var(--stats-ghost)" strokeWidth={SW} />
@@ -603,33 +618,33 @@ export const GaugeRing: React.FC<{
       </svg>
 
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-[12%]">
-        {kicker && (
+        {tr(kicker && (
           <span
             className="uppercase mb-1.5"
             style={{ color: C.faint, fontSize: size * 0.029, letterSpacing: '0.25em' }}
           >
-            {kicker}
+            {tr(kicker)}
           </span>
-        )}
+        ))}
         <span
           className="font-semibold tabular-nums leading-none"
           style={{ color: C.textHi, fontSize: size * 0.185 }}
         >
-          {valueLabel ?? Math.round(shown)}
-          {valueLabel === undefined && <span className="align-top" style={{ fontSize: size * 0.07, color: C.text }}>{unit}</span>}
+          {tr(valueLabel ?? Math.round(shown))}
+          {tr(valueLabel === undefined && <span className="align-top" style={{ fontSize: size * 0.07, color: C.text }}>{tr(unit)}</span>)}
         </span>
       </div>
     </div>
 
     {/* Doplňkový popisek POD prstencem — uvnitř by delší text přesahoval kruh */}
-    {sublabel && (
+    {tr(sublabel && (
       <p
         className="tabular-nums text-center mt-3 leading-snug"
         style={{ color: C.muted, fontSize: 13, maxWidth: size + 80 }}
       >
-        {sublabel}
+        {tr(sublabel)}
       </p>
-    )}
+    ))}
     </div>
   );
 };
@@ -651,9 +666,10 @@ export const RingRow: React.FC<{ items: RingItem[]; size?: number; emptyText?: s
   size = 120,
   emptyText = 'Žádná data',
 }) => {
+  useAppLanguage();
   const on = useMounted();
   if (!items || items.length === 0) {
-    return <p className="text-xs py-6 text-center" style={{ color: C.faint }}>{emptyText}</p>;
+    return <p className="text-xs py-6 text-center" style={{ color: C.faint }}>{tr(emptyText)}</p>;
   }
   // Poměry dle originálu z Toku pacienta (viewBox 108, r 46, stroke 11)
   const R = 46;
@@ -661,7 +677,7 @@ export const RingRow: React.FC<{ items: RingItem[]; size?: number; emptyText?: s
 
   return (
     <div className="flex flex-wrap justify-center gap-x-6 gap-y-8">
-      {items.map((it, i) => {
+      {tr(items.map((it, i) => {
         const pct = Math.max(0, Math.min(100, it.percent));
         return (
           <div
@@ -686,7 +702,7 @@ export const RingRow: React.FC<{ items: RingItem[]; size?: number; emptyText?: s
               </svg>
               <div className="absolute inset-0 flex items-center justify-center">
                 <span className="text-2xl font-semibold tabular-nums" style={{ color: C.textHi }}>
-                  {pct.toFixed(0)}
+                  {tr(formatFixed(pct, 0))}
                   <span className="text-xs align-top" style={{ color: C.text }}>%</span>
                 </span>
               </div>
@@ -698,23 +714,23 @@ export const RingRow: React.FC<{ items: RingItem[]; size?: number; emptyText?: s
               <p
                 className="text-[13px] font-semibold flex items-center justify-center gap-1.5"
                 style={{ color: C.text, maxWidth: size + 20 }}
-                title={it.label}
+                title={tr(it.label)}
               >
                 <span
                   className="w-2.5 h-2.5 rounded-full shrink-0"
                   style={{ background: it.color }}
                 />
-                <span className="min-w-0 truncate">{it.label}</span>
+                <span className="min-w-0 truncate">{tr(it.label)}</span>
               </p>
-              {it.detail && (
+              {tr(it.detail && (
                 <p className="text-[11px] tabular-nums mt-0.5" style={{ color: C.muted }}>
-                  {it.detail}
+                  {tr(it.detail)}
                 </p>
-              )}
+              ))}
             </div>
           </div>
         );
-      })}
+      }))}
     </div>
   );
 };
@@ -745,6 +761,8 @@ export interface OrbitSegment {
   value: number;
   color: string;
   label?: string;
+  /** Skutečný začátek úseku, pokud je známý. */
+  startMs?: number;
 }
 
 export interface OrbitItem {
@@ -777,12 +795,13 @@ export const OrbitRings: React.FC<{
   align?: 'center' | 'start';
   emptyText?: string;
 }> = ({ center, items, onSelect, selectedId = null, align = 'center', emptyText = 'Žádné sály k zobrazení.' }) => {
+  useAppLanguage();
   const on = useMounted();
   const [wrapRef, wrapW] = useElementWidth<HTMLDivElement>();
   const [hovered, setHovered] = React.useState<string | null>(null);
 
   if (!items || items.length === 0) {
-    return <p className="text-xs py-8 text-center" style={{ color: C.faint }}>{emptyText}</p>;
+    return <p className="text-xs py-8 text-center" style={{ color: C.faint }}>{tr(emptyText)}</p>;
   }
 
   const n = items.length;
@@ -844,16 +863,16 @@ export const OrbitRings: React.FC<{
         }}
       >
         <div className="relative" style={{ width: sat, height: sat }}>
-          {selectedId === it.id && (
+          {tr(selectedId === it.id && (
             <div
               className="absolute inset-0 rounded-full pointer-events-none"
               style={{ border: `2px solid ${it.color}` }}
             />
-          )}
+          ))}
           <svg viewBox="0 0 108 108" className="absolute inset-0 w-full h-full -rotate-90">
             <circle cx="54" cy="54" r={R} fill="none" stroke="var(--stats-ghost)" strokeWidth="10" />
 
-            {it.segments && it.segments.length > 0 ? (
+            {tr(it.segments && it.segments.length > 0 ? (
               /* Vícebarevný prstenec — fáze jednoho operačního cyklu */
               (() => {
                 const total = it.segments.reduce((a, s) => a + s.value, 0) || 1;
@@ -876,7 +895,7 @@ export const OrbitRings: React.FC<{
                         transition: `stroke-dasharray 0.8s cubic-bezier(.22,1,.36,1) ${delayBase + 0.15 + idx * 0.045 + si * 0.05}s`,
                       }}
                     >
-                      <title>{sgm.label}</title>
+                      <title>{tr(sgm.label)}</title>
                     </circle>
                   );
                 });
@@ -893,43 +912,43 @@ export const OrbitRings: React.FC<{
                   transition: `stroke-dasharray 0.9s cubic-bezier(.22,1,.36,1) ${delayBase + 0.2 + idx * 0.045}s`,
                 }}
               />
-            )}
+            ))}
           </svg>
           <div className="absolute inset-0 flex items-center justify-center px-2">
-            {it.centerLabel ? (
+            {tr(it.centerLabel ? (
               <span
                 className="font-semibold tabular-nums leading-none text-center"
                 style={{ color: C.textHi, fontSize: Math.max(11, sat * 0.19) }}
               >
-                {it.centerLabel}
+                {tr(it.centerLabel)}
               </span>
             ) : (
               <span
                 className="font-semibold tabular-nums leading-none"
                 style={{ color: C.textHi, fontSize: sat * 0.24 }}
               >
-                {Math.round(displayPercent)}
+                {tr(Math.round(displayPercent))}
                 <span className="align-top" style={{ fontSize: sat * 0.11, color: C.text }}>%</span>
               </span>
-            )}
+            ))}
           </div>
         </div>
         {/* Popisek — pevná výška a truncate, aby se sousedé nikdy nepřekryli */}
         <span
           className="mt-1.5 text-center font-semibold leading-tight truncate w-full px-1"
           style={{ color: isHot ? C.textHi : C.text, fontSize: Math.max(11, sat * 0.125) }}
-          title={it.label}
+          title={tr(it.label)}
         >
-          {it.label}
+          {tr(it.label)}
         </span>
-        {it.detail && (
+        {tr(it.detail && (
           <span
             className="text-center tabular-nums truncate w-full px-1"
             style={{ color: C.muted, fontSize: Math.max(10, sat * 0.11) }}
           >
-            {it.detail}
+            {tr(it.detail)}
           </span>
-        )}
+        ))}
       </button>
     );
   };
@@ -953,7 +972,7 @@ export const OrbitRings: React.FC<{
             fill="none" stroke="var(--stats-border)" strokeWidth="1" strokeDasharray="2 9"
           />
           {/* Paprsky ke satelitům — končí na okraji prstence, ne pod popiskem */}
-          {outer.map((it, i) => {
+          {tr(outer.map((it, i) => {
             const { x, y } = place(i, outer.length, rOuter);
             // Buňka je vycentrovaná na orbitu, prstenec je v její horní části
             const ringDx = x;
@@ -972,7 +991,7 @@ export const OrbitRings: React.FC<{
                 strokeWidth="1"
               />
             );
-          })}
+          }))}
         </svg>
 
         {/* Centrální prstenec */}
@@ -982,13 +1001,13 @@ export const OrbitRings: React.FC<{
             valueLabel={center.valueLabel}
             size={centerSize}
             color={center.color}
-            kicker={center.kicker}
+            kicker={tr(center.kicker)}
             dotted={false}
           />
         </div>
 
         {/* Satelity */}
-        {outer.map((it, i) => renderSat(it, i, outer.length, rOuter, 0, 0.1))}
+        {tr(outer.map((it, i) => renderSat(it, i, outer.length, rOuter, 0, 0.1)))}
       </div>
     </div>
   );
@@ -1005,6 +1024,7 @@ export const PhasePanel: React.FC<{
   emptyText?: string;
   className?: string;
 }> = ({ title = 'Fáze výkonu', subtitle, items, emptyText = 'Vyber výkon v grafu.', className = '' }) => {
+  useAppLanguage();
   const total = items.reduce((a, b) => a + b.ms, 0);
 
   const fmt = (min: number) => {
@@ -1022,21 +1042,21 @@ export const PhasePanel: React.FC<{
     >
       <div className="flex items-baseline justify-between gap-2 mb-3">
         <h3 className="text-lg font-semibold tracking-tight" style={{ color: C.textHi }}>
-          {title}
+          {tr(title)}
         </h3>
-        {subtitle && (
+        {tr(subtitle && (
           <span className="text-[11px] tabular-nums shrink-0" style={{ color: C.faint }}>
-            {subtitle}
+            {tr(subtitle)}
           </span>
-        )}
+        ))}
       </div>
 
-      {items.length === 0 ? (
-        <p className="text-[12px] text-center py-4" style={{ color: C.faint }}>{emptyText}</p>
+      {tr(items.length === 0 ? (
+        <p className="text-[12px] text-center py-4" style={{ color: C.faint }}>{tr(emptyText)}</p>
       ) : (
         <>
           <div className="flex flex-col gap-2.5">
-            {items.map((it, i) => {
+            {tr(items.map((it, i) => {
               const pct = total > 0 ? (it.ms / total) * 100 : 0;
               return (
                 <div
@@ -1051,15 +1071,15 @@ export const PhasePanel: React.FC<{
                         style={{ background: it.color }}
                       />
                       <span className="text-[12px] font-semibold truncate" style={{ color: C.textHi }}>
-                        {it.label}
+                        {tr(it.label)}
                       </span>
                     </span>
                     <span className="flex items-baseline gap-2 shrink-0">
                       <span className="text-[11px] tabular-nums" style={{ color: C.muted }}>
-                        {fmt(it.ms / 60000)}
+                        {tr(fmt(it.ms / 60000))}
                       </span>
                       <span className="text-[13px] font-bold tabular-nums" style={{ color: it.color }}>
-                        {Math.round(pct)} %
+                        {tr(Math.round(pct))} %
                       </span>
                     </span>
                   </div>
@@ -1074,7 +1094,7 @@ export const PhasePanel: React.FC<{
                   </div>
                 </div>
               );
-            })}
+            }))}
           </div>
 
           <div
@@ -1082,14 +1102,13 @@ export const PhasePanel: React.FC<{
             style={{ borderTop: `1px solid ${C.border}` }}
           >
             <span className="text-[11px] uppercase font-bold" style={{ color: C.muted, letterSpacing: '0.16em' }}>
-              Celkem
-            </span>
+              {tr("Celkem")}</span>
             <span className="text-[14px] font-bold tabular-nums" style={{ color: C.textHi }}>
-              {fmt(total / 60000)}
+              {tr(fmt(total / 60000))}
             </span>
           </div>
         </>
-      )}
+      ))}
     </div>
   );
 };
@@ -1122,6 +1141,7 @@ export const InsightPanel: React.FC<{
   items: InsightItem[];
   className?: string;
 }> = ({ title = 'Co zlepšit a urychlit', eyebrow, subtitle, badge, accent = C.accent, icon, items, className = '' }) => {
+  useAppLanguage();
   const hasSectionHeader = Boolean(eyebrow || subtitle || badge);
 
   return (
@@ -1129,22 +1149,22 @@ export const InsightPanel: React.FC<{
       className={`relative overflow-hidden rounded-xl p-4 ${className}`}
       style={{ background: 'var(--stats-surface)', border: `1px solid ${C.border}` }}
     >
-      {hasSectionHeader ? (
+      {tr(hasSectionHeader ? (
         <DistributionHeader
           eyebrow={eyebrow ?? 'Přehled'}
-          title={title}
-          subtitle={subtitle ?? ''}
+          title={tr(title)}
+          subtitle={tr(subtitle ?? '')}
           badge={badge ?? `${items.length} doporučení`}
           accent={accent}
         />
       ) : (
         <h3 className="mb-3 flex items-center gap-2 text-lg font-semibold tracking-tight" style={{ color: C.textHi }}>
-          {icon}
-          {title}
+          {tr(icon)}
+          {tr(title)}
         </h3>
-      )}
+      ))}
       <div className={hasSectionHeader ? 'mt-4 grid grid-cols-1 gap-2.5 md:grid-cols-3' : 'flex flex-col gap-2.5'}>
-      {items.map((it, i) => {
+      {tr(items.map((it, i) => {
         const col = TONE_COLOR[it.tone ?? 'info'];
         return (
           <div
@@ -1154,17 +1174,16 @@ export const InsightPanel: React.FC<{
           >
             <span className="w-1.5 h-1.5 mt-1 shrink-0 rounded-full" style={{ background: col }} />
             <div className="min-w-0">
-              <p className="text-[12px] font-semibold leading-tight" style={{ color: C.textHi }}>{it.title}</p>
-              <p className="text-[11px] leading-snug mt-0.5" style={{ color: C.muted }}>{it.text}</p>
+              <p className="text-[12px] font-semibold leading-tight" style={{ color: C.textHi }}>{tr(it.title)}</p>
+              <p className="text-[11px] leading-snug mt-0.5" style={{ color: C.muted }}>{tr(it.text)}</p>
             </div>
           </div>
         );
-      })}
-      {items.length === 0 && (
+      }))}
+      {tr(items.length === 0 && (
         <p className="text-[12px] text-center py-3" style={{ color: C.faint }}>
-          Žádná doporučení — provoz běží podle plánu.
-        </p>
-      )}
+          {tr("Žádná doporučení — provoz běží podle plánu.")}</p>
+      ))}
       </div>
     </div>
   );
@@ -1179,11 +1198,11 @@ export const ScatterGrid: React.FC<{
   yLabel: string;
   height?: number;
 }> = ({ points, xLabel, yLabel, height = 170 }) => {
+  useAppLanguage();
   if (!points || points.length === 0) {
     return (
       <p className="text-xs py-6 text-center" style={{ color: C.faint }}>
-        Žádná data
-      </p>
+        {tr("Žádná data")}</p>
     );
   }
   const maxX = Math.max(...points.map(p => p.x), 1);
@@ -1196,19 +1215,19 @@ export const ScatterGrid: React.FC<{
         style={{ height, background: 'var(--stats-surface-2)', border: `1px solid ${C.border}` }}
       >
         {/* Mřížka */}
-        {[0.25, 0.5, 0.75].map(f => (
+        {tr([0.25, 0.5, 0.75].map(f => (
           <React.Fragment key={f}>
             <div className="absolute left-0 right-0" style={{ top: `${f * 100}%`, height: 1, background: 'var(--stats-border)' }} />
             <div className="absolute top-0 bottom-0" style={{ left: `${f * 100}%`, width: 1, background: 'var(--stats-border)' }} />
           </React.Fragment>
-        ))}
-        {points.map((p, i) => {
+        )))}
+        {tr(points.map((p, i) => {
           const color = p.color || C.accent;
           const d = 10 + Math.min(18, (p.size || 0) * 4);
           return (
             <div
               key={`${p.label}-${i}`}
-              title={`${p.label} — ${xLabel}: ${p.x}, ${yLabel}: ${p.y}`}
+              title={t("{0} — {1}: {2}, {3}: {4}", tr(p.label), tr(xLabel), tr(p.x), tr(yLabel), tr(p.y))}
               className="absolute rounded-full -translate-x-1/2 translate-y-1/2 flex items-center justify-center"
               style={{
                 left: `${6 + (p.x / maxX) * 88}%`,
@@ -1220,22 +1239,22 @@ export const ScatterGrid: React.FC<{
               }}
             />
           );
-        })}
+        }))}
         <span className="absolute left-2 top-2 text-[10px] font-bold uppercase tracking-wider" style={{ color: C.faint }}>
-          {yLabel} ↑
+          {tr(yLabel)} ↑
         </span>
         <span className="absolute right-2 bottom-2 text-[10px] font-bold uppercase tracking-wider" style={{ color: C.faint }}>
-          {xLabel} →
+          {tr(xLabel)} →
         </span>
       </div>
       {/* Legenda bodů */}
       <div className="flex flex-wrap gap-x-3 gap-y-1.5 mt-3">
-        {points.slice(0, 8).map((p, i) => (
+        {tr(points.slice(0, 8).map((p, i) => (
           <span key={`${p.label}-lg-${i}`} className="flex items-center gap-1.5 text-[11px]" style={{ color: C.muted }}>
             <span className="w-2 h-2 rounded-full" style={{ background: p.color || C.accent }} />
-            {p.label}
+            {tr(p.label)}
           </span>
-        ))}
+        )))}
       </div>
     </div>
   );

@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -17,7 +18,7 @@ const { outputText } = ts.transpileModule(componentSource, {
   compilerOptions: { jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
 });
 const mod = { exports: {} };
-new Function('require', 'exports', 'module', outputText)(name => {
+new LocalizedFunction('require', 'exports', 'module', outputText)(name => {
   assert.ok(Object.hasOwn(imports, name), `Unexpected confirmation dependency: ${name}`);
   return imports[name];
 }, mod.exports, mod);
@@ -193,6 +194,17 @@ test('desktop confirmation retains its two original red and green disc controls'
   assert.ok(discs.every(disc => disc.props.style.boxShadow.includes('inset 0 0 0 5px')));
 });
 
+test('phase confirmation keeps its original surfaces in a local dark theme', () => {
+  const { tree, desktop } = render();
+  assert.ok(tree.props.className.split(' ').includes('m-dark'));
+  assert.doesNotMatch(desktop.props.className, /max-w-3xl/);
+  assert.deepEqual(byClass(tree, 'glow-soft').map(glow => glow.props.style['--glow']), ['#ef4444', '#10b981']);
+  assert.deepEqual(byClass(tree, 'app-dialog-surface'), []);
+  assert.deepEqual(byClass(tree, 'app-dialog-backdrop'), []);
+  const sharedDialogCss = readFileSync(new URL('../../public/dialog-theme.css', import.meta.url), 'utf8');
+  assert.doesNotMatch(sharedDialogCss, /\.(?:msc-|step-confirm-)/);
+});
+
 test('every confirmation appearance override is scoped to the open mobile orbit sibling', () => {
   let count = 0;
   styles.walkRules(rule => {
@@ -259,6 +271,7 @@ test('short mobile screens can scroll the entire card without shrinking its cont
   const card = declarationsFor(`${overlayRoot} .msc-dialog`);
   assert.equal(card.position, 'relative');
   assert.equal(card.inset, 'auto', 'Do not retain the previous full-screen absolute card');
+  assert.equal(card.height, 'auto', 'The centered popup must size to its content, never stretch to full screen');
   assert.equal(card.width, '100%');
   assert.equal(card['max-width'], '400px');
   assert.equal(card['min-height'], '0');

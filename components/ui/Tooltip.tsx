@@ -1,4 +1,8 @@
 'use client';
+// i18n-presentation-enabled
+import { tr } from '../../lib/i18n/translate';
+import { useAppLanguage } from '../../contexts/LanguageContext';
+
 
 import * as React from 'react';
 import * as RadixTooltip from '@radix-ui/react-tooltip';
@@ -34,11 +38,12 @@ export const Tooltip: React.FC<TooltipProps> = ({
   delayDuration = 200,
   className,
 }) => {
-  if (content == null || content === '') return <>{children}</>;
+  useAppLanguage();
+  if (content == null || content === '') return <>{tr(children)}</>;
   return (
     <RadixTooltip.Provider delayDuration={delayDuration}>
       <RadixTooltip.Root>
-        <RadixTooltip.Trigger asChild>{children}</RadixTooltip.Trigger>
+        <RadixTooltip.Trigger asChild>{tr(children)}</RadixTooltip.Trigger>
         <RadixTooltip.Portal>
           <RadixTooltip.Content
             side={side}
@@ -51,7 +56,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
               className,
             )}
           >
-            {content}
+            {tr(content)}
             <RadixTooltip.Arrow className="fill-[#0b1220]" />
           </RadixTooltip.Content>
         </RadixTooltip.Portal>

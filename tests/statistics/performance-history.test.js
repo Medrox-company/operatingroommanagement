@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -8,9 +9,15 @@ import ts from 'typescript';
 const source = ts.createSourceFile('db.ts', readFileSync(new URL('../../lib/db.ts', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true);
 const declaration = source.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'fetchStatusHistory');
 assert.ok(declaration, 'Production history loader exists');
+const pendingDeclaration = source.statements.find(node => ts.isVariableStatement(node) && node.declarationList.declarations.some(item => item.name.getText(source) === 'historyReadsInFlight'));
+assert.ok(pendingDeclaration);
 const loaderCode = ts.transpileModule(`let activeHospitalId = 'hospital-a';
+let accessRevision = 0;
+const getSupabaseAccessRevision = () => accessRevision;
+${pendingDeclaration.getText(source)}
 ${declaration.getText(source)}
-exports.changeHospital = value => { activeHospitalId = value; };`, {
+exports.changeHospital = value => { activeHospitalId = value; };
+exports.changeAccess = () => { accessRevision += 1; };`, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
 
@@ -21,7 +28,7 @@ const makeRows = (count, hospitalId = 'hospital-a') => Array.from({ length: coun
   step_name: 'Chirurgický výkon', duration_seconds: 60,
 }));
 
-function loader({ rows = [], onPage, errorPage, rejectPage, configured = true, countAvailable = true, reportedCount } = {}) {
+function loader({ rows = [], onPage, errorPage, rejectPage, configured = true, countAvailable = true, reportedCount, waitPage } = {}) {
   const queries = [];
   const errors = [];
   const exports = {};
@@ -53,13 +60,13 @@ function loader({ rows = [], onPage, errorPage, rejectPage, configured = true, c
           onPage?.(page, exports.changeHospital);
           if (page === rejectPage) return Promise.reject(new Error('Network unavailable')).then(resolve, reject);
           const count = countAvailable && query.selectOptions?.count === 'exact' ? reportedCount ?? selected.length : null;
-          return Promise.resolve(page === errorPage ? { data: null, error: new Error('History page failed') } : { data, count, error: null }).then(resolve, reject);
+          return Promise.resolve(waitPage?.(page)).then(() => page === errorPage ? { data: null, error: new Error('History page failed') } : { data, count, error: null }).then(resolve, reject);
         },
       };
       return builder;
     },
   };
-  new Function('exports', 'supabase', 'isSupabaseConfigured', 'console', loaderCode)(exports, supabase, configured, { error: (...args) => errors.push(args) });
+  new LocalizedFunction('exports', 'supabase', 'isSupabaseConfigured', 'console', loaderCode)(exports, supabase, configured, { error: (...args) => errors.push(args) });
   return { ...exports, queries, errors };
 }
 
@@ -220,7 +227,7 @@ function hook(history = []) {
     } },
   };
   const exports = {};
-  new Function('require', 'exports', hookCode)(name => {
+  new LocalizedFunction('require', 'exports', hookCode)(name => {
     assert.ok(Object.hasOwn(imports, name), `Unexpected performance history dependency: ${name}`);
     return imports[name];
   }, exports);
@@ -416,4 +423,69 @@ test('background refresh keeps the last valid data and exposes fresh progress se
   await refreshing;
   assert.equal(fixture.render().history.length, 5);
   assert.equal(fixture.render().isRefreshing, false);
+});
+
+
+test('simultaneous identical history reads share pages and progress but completed reads always reload', async () => {
+  const wait = deferred();
+  const fixture = loader({ rows: makeRows(1500), waitPage: page => page === 1 ? wait.promise : undefined });
+  const aProgress = [], bProgress = [];
+  const a = fixture.fetchStatusHistory({ all: true, onProgress: value => aProgress.push(value) });
+  // Wait for the first full page, then attach the second observer mid-pagination.
+  while (fixture.queries.length < 2) await Promise.resolve();
+  const b = fixture.fetchStatusHistory({ all: true, onProgress: value => bProgress.push(value) });
+  assert.deepEqual(bProgress.at(-1), { loaded: 1000, total: 1500, complete: false });
+  wait.resolve();
+  const [one, two] = await Promise.all([a, b]);
+  assert.equal(one.length, 1500); assert.deepEqual(two, one);
+  assert.equal(fixture.queries.length, 2, 'one page sequence for both callers');
+  assert.deepEqual(aProgress.at(-1), { loaded: 1500, total: 1500, complete: true });
+  assert.deepEqual(bProgress.at(-1), aProgress.at(-1));
+  await fixture.fetchStatusHistory({ all: true, onProgress() {} });
+  assert.equal(fixture.queries.length, 4, 'completed reads are not cached');
+});
+
+test('history coalescing separates filters, tenants and access revisions and discards superseded results', async () => {
+  const wait = deferred();
+  const fixture = loader({ rows: [...makeRows(2), ...makeRows(3, 'hospital-b')], waitPage: () => wait.promise });
+  const a = fixture.fetchStatusHistory({ all: true });
+  const differentLimit = fixture.fetchStatusHistory({ limit: 1 });
+  fixture.changeHospital('hospital-b');
+  const b = fixture.fetchStatusHistory({ all: true });
+  while (fixture.queries.length < 3) await Promise.resolve();
+  fixture.changeAccess();
+  const renewed = fixture.fetchStatusHistory({ all: true });
+  wait.resolve();
+  const result = await Promise.all([a, differentLimit, b, renewed]);
+  assert.deepEqual(result.slice(0, 3), [null, null, null]);
+  assert.equal(result[3].length, 3);
+  assert.equal(fixture.queries.length, 4, 'different filters, tenants and access revisions never share a query');
+});
+
+test('a coalesced history failure evicts the pending read so a later retry can recover', async () => {
+  const fixture = loader({ rows: makeRows(2), errorPage: 0 });
+  const [one, two] = await Promise.all([fixture.fetchStatusHistory(), fixture.fetchStatusHistory()]);
+  assert.equal(one, null); assert.equal(two, null); assert.equal(fixture.queries.length, 1);
+  const recovered = await fixture.fetchStatusHistory();
+  assert.equal(recovered.length, 2); assert.equal(fixture.queries.length, 2);
+});
+
+
+test('access revision changes synchronously only when the actual hospital JWT changes', async () => {
+  const authSource = ts.createSourceFile('supabase.ts', readFileSync(new URL('../../lib/supabase.ts', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true);
+  const declarations = authSource.statements.filter(node =>
+    ts.isFunctionDeclaration(node) && ['getSupabaseAccessRevision', 'setSupabaseHospitalToken'].includes(node.name?.text)
+    || ts.isVariableStatement(node) && node.declarationList.declarations.some(item => ['hospitalAccessToken', 'hospitalAccessRevision'].includes(item.name.getText(authSource))));
+  const code = ts.transpileModule(declarations.map(node => node.getText(authSource)).join('\n'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const exports = {};
+  const wait = deferred();
+  new LocalizedFunction('exports', 'supabaseInstance', 'hospitalRealtimeInstance', code)(exports, { realtime: { setAuth: () => wait.promise } }, null);
+  const starting = exports.getSupabaseAccessRevision();
+  const pending = exports.setSupabaseHospitalToken('test-hospital-token');
+  assert.equal(exports.getSupabaseAccessRevision(), starting + 1, 'new reads are isolated before websocket auth finishes');
+  wait.resolve(); await pending;
+  await exports.setSupabaseHospitalToken('test-hospital-token');
+  assert.equal(exports.getSupabaseAccessRevision(), starting + 1, 'same-token refresh does not change identity');
+  await exports.setSupabaseHospitalToken(null);
+  assert.equal(exports.getSupabaseAccessRevision(), starting + 2, 'logout invalidates pending reads');
 });

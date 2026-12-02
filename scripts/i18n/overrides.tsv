@@ -1,0 +1,358 @@
+Jazyk aplikace	Application language	Sprache der Anwendung
+Čeština	Čeština	Čeština
+Operační sály	Operating rooms	OP-Säle
+Operační sál	Operating room	OP-Saal
+Operační	Operating	OP
+Sály	Rooms	Säle
+Sál	Room	Saal
+Sálů	Rooms	Säle
+Časová osa	Timeline	Zeitachse
+Časová	Time	Zeit
+Osa	line	achse
+Tok pacienta	Patient flow	Patientenfluss
+Tok	Patient	Patienten
+Pacienta	flow	fluss
+Přehled	Overview	Übersicht
+Přehled dne	Day overview	Tagesübersicht
+Rozpis sálů	Room schedule	OP-Plan
+Rozpis operativy	Surgery schedule	OP-Planung
+Statistiky	Statistics	Statistiken
+Nastavení	Settings	Einstellungen
+Upozornění	Alerts	Hinweise
+Akutní požadavky	Urgent requests	Dringende Anfragen
+Akutní požadavek	Urgent request	Dringende Anfrage
+Akutní výkony	Urgent procedures	Dringende Eingriffe
+Akutní operační výkony	Urgent surgical procedures	Dringende operative Eingriffe
+Akutní	Urgent	Dringend
+Personál	Staff	Personal
+Pracovník	Staff member	Mitarbeiter
+Zaměstnanci	Staff members	Mitarbeiter
+Lékař	Physician	Arzt
+Lékaři	Physicians	Ärzte
+Sestra	Nurse	Pflegekraft
+Sestry	Nurses	Pflegekräfte
+Anesteziolog	Anaesthetist	Anästhesist
+Anesteziologický lékař	Anaesthetist	Anästhesist
+Anest. lékaři	Anaesthetists	Anästhesisten
+Primář	Head physician	Chefarzt
+Přidat tým	Assign team	Team zuweisen
+Přiřadit tým	Assign team	Team zuweisen
+Přiřazení personálu	Staff assignment	Personalzuweisung
+Bez personálu	No staff assigned	Kein Personal zugewiesen
+Volný personál	Available staff	Verfügbares Personal
+Zdravotnické zařízení	Healthcare facility	Gesundheitseinrichtung
+Nemocnice	Hospital	Krankenhaus
+Provoz	Operations	Betrieb
+Systém	System	System
+Moduly	Modules	Module
+Statusy	Statuses	Status
+Pracovní doba	Working hours	Arbeitszeit
+Pracovní doba sálu	Room working hours	Betriebszeit des OP-Saals
+Pracovní rozpis	Work schedule	Dienstplan
+Efektivita	Efficiency	Effizienz
+Prostoje	Idle time	Leerlaufzeiten
+Využití	Utilisation	Auslastung
+Vytížení	Utilisation	Auslastung
+Efektivní podíl	Effective share	Effektiver Anteil
+Výkon	Procedure	Eingriff
+Výkony	Procedures	Eingriffe
+Výkon (min)	Procedure (min)	Eingriff (min)
+Výkon nezahájen	Procedure not started	Eingriff nicht begonnen
+Probíhající výkon	Ongoing procedure	Laufender Eingriff
+Pokračující výkon	Continuing procedure	Fortgesetzter Eingriff
+Pokračující výkon;	Continuing procedure;	Fortgesetzter Eingriff;
+Chirurgický výkon	Surgery	Operativer Eingriff
+Začátek chirurgického výkonu	Start of surgery	Beginn des operativen Eingriffs
+Ukončení chirurgického výkonu	End of surgery	Ende des operativen Eingriffs
+Konec chirurgického výkonu	End of surgery	Ende des operativen Eingriffs
+Zavolání pacienta	Call for patient	Patient abrufen
+Příjezd na sál	Arrival in operating room	Ankunft im OP-Saal
+Odjezd ze sálu	Departure from operating room	Verlassen des OP-Saals
+Úklid sálu	Room cleaning	Reinigung des OP-Saals
+Úklid	Cleaning	Reinigung
+Sál připraven	Room ready	OP-Saal bereit
+Sál uzavřen	Room closed	OP-Saal geschlossen
+Uzavřeno	Closed	Geschlossen
+Pauza	Pause	Pause
+Pozastaveno	Paused	Pausiert
+Pokračovat	Resume	Fortsetzen
+Pauza aktivní	Pause active	Pause aktiv
+Stav nouze	Emergency	Notfall
+Zrušit stav nouze	End emergency	Notfall beenden
+Aktivní emergency režim	Emergency mode active	Notfallmodus aktiv
+Zvýšený hygienický režim	Enhanced hygiene precautions	Erhöhte Hygienemaßnahmen
+ARO přesah	ARO overtime	ARO-Überziehung
+ARO status · V pořádku	ARO status · All clear	ARO-Status · Alles in Ordnung
+Žádný sál není v přesahu	No rooms running overtime	Kein OP-Saal überschreitet die Arbeitszeit
+Přesah	Overtime	Überziehung
+Přes pracovní dobu	Beyond working hours	Über die Arbeitszeit hinaus
+Cyklus	Cycle	Zyklus
+Aktuální cyklus	Current cycle	Aktueller Zyklus
+Dokončený cyklus	Completed cycle	Abgeschlossener Zyklus
+Živý cyklus	Live cycle	Laufender Zyklus
+Zobrazený cyklus	Displayed cycle	Angezeigter Zyklus
+Fáze	Phase	Phase
+Aktuální fáze	Current phase	Aktuelle Phase
+Doba fáze	Phase duration	Phasendauer
+Zbývá	Remaining	Verbleibend
+Probíhá	In progress	Läuft
+Nyní	Now	Jetzt
+Živě	Live	Live
+Živý provoz	Live operations	Laufender Betrieb
+Živý operační program	Live surgical schedule	Laufendes OP-Programm
+Živá data	Live data	Live-Daten
+Historie	History	Verlauf
+Historický záznam	Historical record	Historischer Eintrag
+Plán	Plan	Plan
+Záznam	Record	Eintrag
+Obrazovka	Screen	Bildschirm
+Celá obrazovka	Full screen	Vollbild
+Nástroje	Tools	Werkzeuge
+Kalendář	Calendar	Kalender
+Vybrat den	Select day	Tag auswählen
+Předchozí den	Previous day	Vorheriger Tag
+Následující den	Next day	Nächster Tag
+Dnes	Today	Heute
+Včera	Yesterday	Gestern
+Zítra	Tomorrow	Morgen
+Den	Day	Tag
+Týden	Week	Woche
+Měsíc	Month	Monat
+Rok	Year	Jahr
+Leden	January	Januar
+Únor	February	Februar
+Březen	March	März
+Duben	April	April
+Květen	May	Mai
+Červen	June	Juni
+Červenec	July	Juli
+Srpen	August	August
+Září	September	September
+Říjen	October	Oktober
+Listopad	November	November
+Prosinec	December	Dezember
+Po	Mon	Mo
+Út	Tue	Di
+St	Wed	Mi
+Čt	Thu	Do
+Pá	Fri	Fr
+So	Sat	Sa
+Ne	Sun	So
+Dop	AM	VM
+Odp	PM	NM
+Uzav	CLOSED	GESCHL
+Serv	MAINT	WART
+Pondělí	Monday	Montag
+Úterý	Tuesday	Dienstag
+Středa	Wednesday	Mittwoch
+Čtvrtek	Thursday	Donnerstag
+Pátek	Friday	Freitag
+Sobota	Saturday	Samstag
+Neděle	Sunday	Sonntag
+Čas	Time	Zeit
+Datum	Date	Datum
+Začátek	Start	Beginn
+Konec	End	Ende
+Trvání	Duration	Dauer
+Celkem	Total	Gesamt
+Průměr	Average	Durchschnitt
+Medián	Median	Median
+Záznamů	Records	Einträge
+Počet	Count	Anzahl
+Uložit	Save	Speichern
+Uloženo	Saved	Gespeichert
+Uložit změny	Save changes	Änderungen speichern
+Zrušit	Cancel	Abbrechen
+Zavřít	Close	Schließen
+Zpět	Back	Zurück
+Další	Next	Weiter
+Hotovo	Done	Fertig
+Odstranit	Delete	Löschen
+Smazat	Delete	Löschen
+Upravit	Edit	Bearbeiten
+Přidat	Add	Hinzufügen
+Nový	New	Neu
+Ano	Yes	Ja
+Ne	No	Nein
+Vše	All	Alle
+Všechny	All	Alle
+Všechny sály	All rooms	Alle OP-Säle
+Hledat	Search	Suchen
+Hledat sál	Search rooms	OP-Saal suchen
+Vyhledávání	Search	Suche
+Abecedně	Alphabetically	Alphabetisch
+Řazení	Sort order	Sortierung
+Zrušit filtr	Clear filter	Filter zurücksetzen
+Načítání	Loading	Wird geladen
+Načítání…	Loading…	Wird geladen…
+Načítám…	Loading…	Wird geladen…
+Žádná data	No data	Keine Daten
+Bez záznamů	No records	Keine Einträge
+Žádné sály	No rooms	Keine OP-Säle
+Žádné události	No events	Keine Ereignisse
+Bez rozpisu	No schedule	Kein Plan
+Bez oboru	No specialty	Kein Fachbereich
+Obor	Specialty	Fachbereich
+Obory	Specialties	Fachbereiche
+Operační obory	Surgical specialties	Operative Fachbereiche
+Aktivní obory	Active specialties	Aktive Fachbereiche
+Dostupnost	Availability	Verfügbarkeit
+Kapacita	Capacity	Kapazität
+Volná kapacita	Available capacity	Freie Kapazität
+Omezení	Restrictions	Einschränkungen
+Asanace	Deep cleaning	Grundreinigung
+Asanační den	Deep cleaning day	Grundreinigungstag
+Prázdniny	School holidays	Schulferien
+Prázdninová kapacita	Holiday staffing capacity	Personalkapazität in den Schulferien
+Svátky	Public holidays	Feiertage
+Letní	Summer	Sommer
+Zimní	Winter	Winter
+Jarní	Spring	Frühling
+Podzimní	Autumn	Herbst
+Zpráva	Message	Nachricht
+Zpráva na sál	Message to room	Nachricht an den OP-Saal
+Zpráva pro sál	Message for room	Nachricht für den OP-Saal
+Notifikace	Notifications	Benachrichtigungen
+Oznámení	Notification	Benachrichtigung
+Čekající	Pending	Ausstehend
+Schváleno	Approved	Genehmigt
+Zamítnuto	Rejected	Abgelehnt
+Přijmout	Accept	Annehmen
+Zamítnout	Reject	Ablehnen
+Přihlášení	Sign in	Anmelden
+Přihlásit se	Sign in	Anmelden
+Odhlásit se	Sign out	Abmelden
+Heslo	Password	Passwort
+Zapomenuté heslo	Forgot password	Passwort vergessen
+Přihlásit přes Google	Sign in with Google	Mit Google anmelden
+Pokračovat přes Google	Continue with Google	Mit Google fortfahren
+Přihlašovací e-mail	Sign-in email	Anmelde-E-Mail
+E-mailová adresa	Email address	E-Mail-Adresse
+Správa účtu	Account management	Kontoverwaltung
+Oprávnění	Permissions	Berechtigungen
+Administrátor	Administrator	Administrator
+Databáze	Database	Datenbank
+Zařízení	Devices	Geräte
+Tisk	Print	Drucken
+Tisk / PDF	Print / PDF	Drucken / PDF
+Tisknout	Print	Drucken
+Export	Export	Export
+Stáhnout	Download	Herunterladen
+Import	Import	Import
+Hodnota	Value	Wert
+Poznámka	Note	Anmerkung
+Název	Name	Name
+Popis	Description	Beschreibung
+Barva	Colour	Farbe
+Karty	Cards	Karten
+3D dispozice	3D layout	3D-Ansicht
+Původní	Original	Original
+Světlý	Light	Hell
+Tmavý	Dark	Dunkel
+Vzhled	Appearance	Darstellung
+Motiv	Theme	Design
+Povoleno	Enabled	Aktiviert
+Zakázáno	Disabled	Deaktiviert
+Aktivní	Active	Aktiv
+Neaktivní	Inactive	Inaktiv
+Pracuje	Working	Im Dienst
+Volný	Available	Verfügbar
+Žádný aktivní sál — vše volné	No active rooms — all available	Keine aktiven OP-Säle — alle verfügbar
+Živé obsazení sálů	Live room occupancy	Aktuelle OP-Belegung
+Zázemí personálu	Staff facilities	Personalräume
+Zmenšit	Exit full screen	Vollbild verlassen
+OperatingRoom	OperatingRoom	OperatingRoom
+Operatingroom	OperatingRoom	OperatingRoom
+Primariát	Department heads	Chefärzte
+Přihlášení superadministrátora	Superadministrator sign-in	Superadministrator-Anmeldung
+Superadministrátor — vyžaduje dvoufázové ověření	Superadministrator — two-factor authentication required	Superadministrator — Zwei-Faktor-Authentifizierung erforderlich
+Zvolit jinou roli	Choose another role	Andere Rolle auswählen
+Vedení	Management	Leitung
+Správa systému	System administration	Systemverwaltung
+Systém pro správu a monitoring operačních sálů v reálném čase. Propojuje živý přehled, tok pacienta, časovou osu, personál, upozornění a provozní statistiky.	Real-time operating room management and monitoring. Connects the live overview, patient flow, timeline, staff, alerts and operational statistics.	Verwaltung und Überwachung der OP-Säle in Echtzeit. Verbindet die aktuelle Übersicht, den Patientenfluss, die Zeitachse, Personal, Hinweise und Betriebsstatistiken.
+Operating	Operating	Operating
+Room	Room	Room
+Operating Room	Operating Room	Operating Room
+Powered by	Powered by	Entwickelt von
+Management	Management	Management
+Neobsazeno	Unassigned	Nicht besetzt
+APLIKACE PRO ŘÍZENÍ OPERAČNÍCH SÁLŮ	OPERATING ROOM MANAGEMENT APPLICATION	ANWENDUNG ZUR OP-SAAL-VERWALTUNG
+Odhlásit	Sign out	Abmelden
+Ukončení výkonu	End of procedure	Eingriffsende
+Rozpis oborů (Dopol. / Odpol.)	Specialties (morning / afternoon)	Fachbereiche (Vormittag / Nachmittag)
+dopoledne	morning	Vormittag
+odpoledne	afternoon	Nachmittag
+Efektivita {0}	Efficiency {0}	Effizienz {0}
+{0} procent	{0} percent	{0} Prozent
+. Dokončené cykly:	. Completed cycles:	. Abgeschlossene Zyklen:
+. Prostoje:	. Idle time:	. Leerlaufzeiten:
+Emergentní	Emergency	Notfall
+Urgentní	Urgent	Dringend
+Elektivní	Elective	Elektiv
+Standardní	Standard	Standard
+Nouzový stav	Emergency	Notfall
+Sál uzamčen	Room locked	OP-Saal gesperrt
+Připraven	Ready	Bereit
+Příprava	Preparation	Vorbereitung
+Anestezie	Anaesthesia	Anästhesie
+Začátek anestezie	Start of anaesthesia	Beginn der Anästhesie
+Ukončení anestezie	End of anaesthesia	Ende der Anästhesie
+Po výkonu	After procedure	Nach dem Eingriff
+Před výkonem	Before procedure	Vor dem Eingriff
+Přehled operačních sálů	Operating room overview	OP-Saal-Übersicht
+Vyhlásit stav nouze	Declare emergency	Notfall auslösen
+Uzamknout sál	Lock room	OP-Saal sperren
+Odemknout sál	Unlock room	OP-Saal entsperren
+Hlavní navigace aplikace	Main application navigation	Hauptnavigation der Anwendung
+Navigace rozpisu	Schedule navigation	Plannavigation
+{0} minut	{0} minutes	{0} Minuten
+{0} čekajících	{0} waiting	{0} wartend
+{0} čekající	{0} waiting	{0} wartend
+{0} sál	{0} room	{0} OP-Saal
+{0} sály	{0} rooms	{0} OP-Säle
+{0} sálů	{0} rooms	{0} OP-Säle
+Dopol.	AM	VM
+Odpol.	PM	NM
+Provozní status	Operational status	Betriebsstatus
+OPERATINGROOM CONTROL	OPERATINGROOM CONTROL	OPERATINGROOM CONTROL
+Statistiky celého cyklu sálu {0}, {1} – {2}{3}	Complete cycle statistics for room {0}, {1} – {2}{3}	Statistik des gesamten Zyklus im OP-Saal {0}, {1} – {2}{3}
+Otevřít akutní požadavky.	Open urgent requests.	Dringende Anfragen öffnen.
+Akutní požadavky.	Urgent requests.	Dringende Anfragen.
+. Bloky odhadu začínají časem zadání požadavku; nejsou rezervací sálu.	. Estimated blocks start when the request is submitted; they do not reserve a room.	. Geschätzte Blöcke beginnen mit der Anfrage; sie reservieren keinen OP-Saal.
+min.	min.	min.
+min	min	min
+h	h	h
+s	s	s
+Směnová kapacita	Scheduled capacity	Geplante Kapazität
+Obsazeno ve směnách	Occupied during working hours	Belegte Arbeitszeit
+Využití pracovní kapacity	Working-hours utilisation	Auslastung der Arbeitszeit
+Sazby	Rates	Kostensätze
+Období exportu	Export period	Exportzeitraum
+Aktivní sály	Active rooms	Aktive OP-Säle
+Volné sály	Available rooms	Freie OP-Säle
+Minuty uplynulé pracovní doby bez aktivního statusu	Elapsed working minutes without an active status	Vergangene Arbeitsminuten ohne aktiven Status
+ARO přesah: {0}. Otevřít přehled.	ARO overtime: {0}. Open overview.	ARO-Überziehung: {0}. Übersicht öffnen.
+ARO přesah · {0}	ARO overtime · {0}	ARO-Überziehung · {0}
+Týdenní rozpis sálů	Weekly room schedule	Wochenplan der OP-Säle
+Obsazenost {0} %	Occupancy {0}%	Belegung {0} %
+lichý	odd	ungerade
+sudý	even	gerade
+liché	odd	ungerade
+sudé	even	gerade
+lichý týden	odd week	ungerade Woche
+sudý týden	even week	gerade Woche
+Nouze	Emergency	Notfall
+Požadavky	Requests	Anfragen
+Mřížka	Grid	Gitter
+Karusel	Carousel	Karussell
+MODUL	MODULE	MODUL
+SYSTEM CONFIGURATION	SYSTEM CONFIGURATION	SYSTEMKONFIGURATION
+{0} h {1} min	{0} h {1} min	{0} Std. {1} Min.
+{0} min	{0} min	{0} Min.
+s přesahem plánu	over planned time	über der Planzeit
+V této fázi nejsou žádné sály.	No operating rooms are in this phase.	In dieser Phase befinden sich keine OP-Säle.
+Předchozí sál	Previous operating room	Vorheriger OP-Saal
+Další sál	Next operating room	Nächster OP-Saal
+Listování sály	Browse operating rooms	OP-Säle durchblättern
+Detail vybraného sálu	Selected operating room details	Details zum ausgewählten OP-Saal
+Následuje	Next	Danach

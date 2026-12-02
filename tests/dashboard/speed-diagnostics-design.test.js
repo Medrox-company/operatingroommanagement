@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -31,7 +32,7 @@ function setup({ state = ['idle', 0, null, null, null, null], hospitalId = 'test
     'lucide-react': new Proxy({}, { get: () => () => React.createElement('svg', { 'aria-hidden': true }) }),
     './settings/settings-theme': { COLORS: { green: '#34D399', cyan: '#36D9EC', amber: '#FBBF24', red: '#FB7185', blue: '#38BDF8' } },
   };
-  new Function('require', 'exports', 'module', 'window', 'fetch', 'performance', outputText)(
+  new LocalizedFunction('require', 'exports', 'module', 'window', 'fetch', 'performance', outputText)(
     name => { assert.ok(name in dependencies, name); return dependencies[name]; },
     module.exports, module,
     { setTimeout: (fn, ms) => setTimeout(fn, ms < 1000 ? 0 : ms), clearTimeout },

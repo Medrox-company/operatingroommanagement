@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -12,7 +13,7 @@ function load(path, dependencies = {}) {
     fileName: path, compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React, esModuleInterop: true },
   });
   const module = { exports: {} };
-  new Function('require', 'module', 'exports', outputText)(name => {
+  new LocalizedFunction('require', 'module', 'exports', outputText)(name => {
     assert.ok(Object.hasOwn(dependencies, name), `Unexpected dependency: ${name}`);
     return dependencies[name];
   }, module, module.exports);
@@ -192,12 +193,15 @@ test('desktop gating checks real enabled hospital configuration, and proposals r
 test('mobile keeps every actual room and warning; the proposal click is a separate sibling control', () => {
   const display = load('lib/mobile-room-display.ts');
   const timeline = load('lib/mobile-timeline.ts', { './mobile-room-display': display });
+  const visibleRange = load('lib/timeline-visible-range.ts');
   const warnings = load('lib/timeline-operational-warnings.ts');
   const unused = load('lib/timeline-unused-minutes.ts', { '../types': { DEFAULT_DAILY_BREAK_MINUTES: 30 } });
   const icon = ({ children }) => React.createElement('span', null, children);
   const Mobile = load('components/mobile/MobileTimelineView.tsx', {
     react: React, 'lucide-react': { ChevronLeft: icon, ChevronRight: icon, LocateFixed: icon },
     '../../lib/mobile-room-display': display, '../../lib/mobile-timeline': timeline,
+    '../../lib/timeline-visible-range': visibleRange,
+    '../timeline/TimelineShiftEndMarker': load('components/timeline/TimelineShiftEndMarker.tsx', { react: React, '../../lib/timeline-visible-range': visibleRange }),
     '../../lib/timeline-operational-warnings': warnings, '../../lib/timeline-unused-minutes': unused,
     '../timeline/AcuteProposalLane': proposals,
     '../../lib/acute-cycle-links': load('lib/acute-cycle-links.ts'),

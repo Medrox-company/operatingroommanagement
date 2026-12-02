@@ -1,0 +1,55 @@
+/* Grafický styl Přehledu pro všechny záložky Statistik na počítači: skleněné karty se zaoblením 14 px,
+   tlačítka s hranami 6 px, akcent #3f51b5, v tmavém vzhledu neutrální šedé sklo bez podkladových řádků. */
+@media screen {
+  .statistics-desktop[data-stats-design='astra'] {
+    --astra-card: rgb(255 255 255 / 50%);
+    --astra-edge: inset 0 0 0 1px rgb(255 255 255 / 70%), 0 14px 30px -18px rgb(15 26 43 / 30%);
+    --stats-border: rgb(20 36 66 / 13%);
+    --stats-text-strong: #0f1a2b;
+    --stats-muted: #4a5870;
+    --astra-data: #3f51b5;
+    --astra-bar: rgb(20 36 66 / 16%);
+    --stats-ghost: rgb(20 36 66 / 16%);
+    --glass-button: #fff;
+    --glass-button-line: rgb(20 36 66 / 8%);
+  }
+  .statistics-desktop[data-stats-design='astra'][data-astra-tone='dark'] {
+    --astra-card: rgb(255 255 255 / 6%);
+    --astra-edge: inset 0 0 0 1px rgb(255 255 255 / 14%), 0 14px 30px -18px rgb(0 0 0 / 60%);
+    --stats-border: rgb(255 255 255 / 16%);
+    --stats-text-strong: #f2f4f7;
+    --stats-muted: #aab1bc;
+    --astra-data: #7986cb;
+    --astra-bar: rgb(255 255 255 / 18%);
+    --stats-ghost: rgb(255 255 255 / 15%);
+    --glass-button: transparent;
+    --glass-button-line: rgb(255 255 255 / 16%);
+  }
+
+  /* Panel pod nadpisem a horním menu: ve světlém vzhledu zaoblená karta, v tmavém bez panelu. */
+  .statistics-desktop[data-stats-design='astra']::before { border-radius: 14px; }
+  .statistics-desktop[data-stats-design='astra'][data-astra-tone='dark']::before { content: none; }
+
+  /* Přepínače (pohledy, oddíly, období) bez podkladového řádku; tlačítka s hranami 6 px, vybrané modré. */
+  .statistics-desktop[data-stats-design='astra'] :is(.stats-commandbar-filters, .stats-commandbar-period) > [role='group'] { gap: 6px; padding: 0; border: 0 !important; background: transparent !important; box-shadow: none; }
+  .statistics-desktop[data-stats-design='astra'] :is(.stats-commandbar-filters, .stats-commandbar-period) > [role='group'] button { min-height: 40px; padding: 0 16px; border: 1px solid var(--glass-button-line) !important; border-radius: 6px; background: var(--glass-button) !important; color: var(--stats-text-strong) !important; }
+  .statistics-desktop[data-stats-design='astra'] :is(.stats-commandbar-filters, .stats-commandbar-period) > [role='group'] button:not([aria-pressed='true']):hover { border-color: var(--stats-border-active, var(--stats-border)) !important; }
+  .statistics-desktop[data-stats-design='astra'] :is(.stats-commandbar-filters, .stats-commandbar-period) > [role='group'] button[aria-pressed='true'] { border-color: transparent !important; background: #3f51b5 !important; color: #fff !important; }
+  .statistics-desktop[data-stats-design='astra'] :is(.stats-commandbar-filters, .stats-commandbar-period) > [role='group'] button[aria-pressed='true'] svg { color: #fff; }
+  .statistics-desktop[data-stats-design='astra'] .stats-commandbar-filters > [role='group'] button > span { border-radius: 5px; }
+  .statistics-desktop[data-stats-design='astra'] .stats-commandbar-filters > [role='group'] button[aria-pressed='true'] > span { background: transparent; color: inherit; }
+
+  /* Tisk a export ve stejné velikosti a s hranami jako přepínače. */
+  .statistics-desktop[data-stats-design='astra'] .stats-commandbar-actions button { gap: 7px; min-height: 40px; padding: 0 16px; border-radius: 6px; font-size: 13px; font-weight: 500; }
+  .statistics-desktop[data-stats-design='astra'] .stats-commandbar-actions svg { width: 15px; height: 15px; }
+  .statistics-desktop[data-stats-design='astra'][data-astra-tone='dark'] .stats-commandbar-actions button:not(.stats-period-export) { background: transparent !important; }
+
+  /* Souhrnná čísla jako skleněná karta. */
+  .statistics-desktop[data-stats-design='astra'] .stats-trend-strip { overflow: hidden; border: 0 !important; border-radius: 14px; background: var(--astra-card) !important; box-shadow: var(--astra-edge); }
+  .statistics-desktop[data-stats-design='astra'] .stats-trend-strip > div { padding-inline: 20px; background: transparent !important; }
+
+  /* Přehled: přepínač pohledů a tisk s exportem v jednom řádku, souhrnná čísla vpravo vedle data. */
+  .statistics-desktop[data-stats-design='astra']:has(#statistics-panel-prehled) .stats-commandbar { align-items: center; }
+  .statistics-desktop[data-stats-design='astra']:has(#statistics-panel-prehled) .stats-commandbar > .stats-trend-strip { grid-area: 1 / 2; align-self: end; justify-self: end; }
+  .statistics-desktop[data-stats-design='astra']:has(#statistics-panel-prehled) .stats-commandbar-actions { grid-area: 2 / 2; align-self: center; }
+}

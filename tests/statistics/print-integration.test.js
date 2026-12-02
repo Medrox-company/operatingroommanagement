@@ -1,3 +1,5 @@
+import { readCzechPresentationFile } from '../helpers/presentation-source.js';
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -6,7 +8,7 @@ import { roomScope } from './load-room-scope.js';
 
 // Exercise the real module callbacks with explicit dependencies. These tests
 // cover report selection and value forwarding, not React scheduling or PDF layout.
-const source = readFileSync(new URL('../../components/StatisticsModule.tsx', import.meta.url), 'utf8');
+const source = readCzechPresentationFile(new URL('../../components/StatisticsModule.tsx', import.meta.url), 'utf8');
 const parsed = ts.createSourceFile('StatisticsModule.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 
 function initializer(name) {
@@ -28,16 +30,16 @@ function loadExpression(node, scope = {}) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   });
   const exports = {};
-  new Function('exports', ...Object.keys(scope), outputText)(exports, ...Object.values(scope));
+  new LocalizedFunction('exports', ...Object.keys(scope), outputText)(exports, ...Object.values(scope));
   return exports.value;
 }
 
 const tabLabelMap = loadExpression(initializer('tabLabelMap'));
 const periodLabelMap = loadExpression(initializer('periodLabelMap'));
-const labels = ['Přehled', 'Finance', 'Sazby', 'Sály', 'Fáze', 'Výkonnost', 'Notifikace', 'Zařízení'];
+const labels = ['Přehled', 'Finance', 'Nastavení sazby', 'Sály', 'Fáze', 'Výkonnost', 'Notifikace', 'Zařízení'];
 const payload = marker => ({ context: marker, metrics: [], sections: [] });
 const phaseFilter = {};
-new Function('exports', ts.transpileModule(readFileSync(new URL('../../lib/statistics-phase-filter.ts', import.meta.url), 'utf8'), {
+new LocalizedFunction('exports', ts.transpileModule(readCzechPresentationFile(new URL('../../lib/statistics-phase-filter.ts', import.meta.url), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText)(phaseFilter);
 
@@ -51,6 +53,8 @@ function printer(overrides = {}) {
   const scope = {
     tab: 'finance', period: 'týden', tabLabelMap, periodLabelMap,
     reportData: { current: reports }, isStatisticsLoading: false, statisticsError: undefined,
+    specialtySchedule: { allocations: [], departments: [] }, specialtyScheduleError: undefined,
+    isMobileViewport: true, activeReportView: undefined,
     performance: { isLoading: false, error: null },
     dayHistoryCoverageStart: '2026-08-14T10:00:00.000Z',
     activeHospital: { hospital_name: 'Nemocnice Žďár', hospital_short_name: 'NŽ' },
@@ -60,13 +64,15 @@ function printer(overrides = {}) {
     downloadStatisticsCsv: (...args) => exported.push(args),
     ...overrides,
   };
+  scope.activeReportLabel = overrides.activeReportLabel ?? tabLabelMap[scope.tab];
   // Tisk i CSV stojí na týchž dvou pomocnících — načítáme je z modulu, ne
   // jako atrapy, aby test pokrýval skutečné rozhodování o připravenosti dat.
   scope.resolveReport = loadExpression(initializer('resolveReport'), scope);
   scope.reportMetadata = loadExpression(initializer('reportMetadata'), scope);
   const print = loadExpression(initializer('handlePrint'), scope);
   const exportCsv = loadExpression(initializer('handleExportCsv'), scope);
-  return { print, exportCsv, opened, exported, errors, reports, overview, overviewBuilds: () => overviewBuilds };
+  const exportDay = loadExpression(initializer('handleDayExport'), scope);
+  return { print, exportCsv, exportDay, opened, exported, errors, reports, overview, overviewBuilds: () => overviewBuilds };
 }
 
 test('the exact local calendar filter labels both PDF and CSV instead of the outer rolling period', () => {
@@ -76,6 +82,66 @@ test('the exact local calendar filter labels both PDF and CSV instead of the out
   fixture.exportCsv();
   assert.equal(fixture.opened[0][1].periodLabel, fixture.reports.vykonnost.periodLabel);
   assert.equal(fixture.exported[0][1].periodLabel, fixture.reports.vykonnost.periodLabel);
+});
+
+test('desktop overview exports the selected day view without relying on the specialty schedule', () => {
+  const startMs = +new Date(2026, 8, 10, 7);
+  for (const [view, label] of [['rooms', 'Sály'], ['summary', 'Souhrn dne'], ['metrics', 'Časové metriky'], ['errors', 'Chybné zadání']]) {
+    const report = { ...payload(label), view, periodLabel: '10. září 2026 · 07:00–07:00' };
+    const fixture = printer({
+      tab: 'prehled', isMobileViewport: false, specialtySchedule: null,
+      activeReportView: { value: view, label }, activeReportLabel: `Přehled · ${label}`,
+      dayCourseBounds: { startMs },
+      operationalDayKey: date => {
+        assert.equal(date.getTime(), startMs);
+        return '2026-09-10';
+      },
+      buildDayViewReport: () => report,
+    });
+    fixture.print();
+    fixture.exportCsv();
+    assert.equal(fixture.overviewBuilds(), 0);
+    for (const [[result, metadata]] of [fixture.opened, fixture.exported]) {
+      assert.equal(result, report);
+      assert.equal(metadata.tabLabel, `Přehled · ${label}`);
+      assert.equal(metadata.periodLabel, report.periodLabel);
+      assert.equal(metadata.filename, `Statistiky_prehled_${view}_2026-09-10`);
+    }
+  }
+});
+
+test('a section change cannot export an older committed section of the same tab', () => {
+  const fixture = printer({
+    tab: 'saly', isMobileViewport: false, activeReportView: { value: 'rooms', label: 'Sály' },
+    reportData: { current: { saly: { ...payload('OLD PHASES'), view: 'phases' } } },
+  });
+  fixture.print();
+  fixture.exportCsv();
+  assert.equal(fixture.opened.length, 0);
+  assert.equal(fixture.exported.length, 0);
+  assert.match(fixture.errors[0], /ještě nejsou připravena/);
+});
+
+test('Export dne uses the selected operating day independently of the active section and mobile rolling report', () => {
+  const start = new Date(2026, 8, 10, 7);
+  const report = { ...payload('DAY'), view: 'all', periodLabel: '10. září 2026 · 07:00–07:00', requiredHistoryFrom: start.toISOString() };
+  for (const isMobileViewport of [false, true]) {
+    const fixture = printer({ tab: 'prehled', isMobileViewport, specialtySchedule: null,
+      activeReportView: isMobileViewport ? undefined : { value: 'errors', label: 'Chybné zadání' },
+      metricsDay: start, dayExportDate: '2026-09-10', timelineDateKey: date => date.toISOString().slice(0, 10),
+      dayCourseBounds: { startMs: +start }, operationalDayKey: () => '2026-09-10',
+      buildDayViewReport: view => { assert.equal(view, 'all'); return report; },
+    });
+    fixture.exportDay('pdf');
+    fixture.exportDay('csv');
+    assert.equal(fixture.overviewBuilds(), 0);
+    for (const [[result, metadata]] of [fixture.opened, fixture.exported]) {
+      assert.equal(result, report);
+      assert.equal(metadata.tabLabel, 'Statistiky dne');
+      assert.equal(metadata.periodLabel, report.periodLabel);
+      assert.equal(metadata.filename, 'Statistiky_dne_2026-09-10');
+    }
+  }
 });
 
 test('registry cleanup cannot remove a newer report or another tab', () => {
@@ -240,68 +306,24 @@ test('reports requiring historical coverage block missing or too-old data, but a
 });
 
 function overviewFixture(overrides = {}) {
-  const metricsDay = new Date(2026, 8, 10, 12);
-  const dayHistory = [{ id: 'DAY HISTORY' }];
-  const statusHistory = [{ id: 'PERIOD HISTORY' }];
-  const rooms = Array.from({ length: 15 }, (_, index) => ({ id: `room-${index}`, name: `Sál č. ${index + 1}`, index }));
-  const dayCalls = [];
-  const periodCalls = [];
-  const durationInputs = [];
-  const daily = value => (room, history, day) => {
-    assert.equal(history, dayHistory);
-    assert.equal(day, metricsDay);
-    dayCalls.push(room.id);
-    return value + room.index;
-  };
-  const periodValue = value => (room, history, period) => {
-    assert.equal(history, statusHistory);
-    assert.equal(period, overrides.period ?? 'týden');
-    periodCalls.push(room.id);
-    return value + room.index;
-  };
+  const rooms = Array.from({ length: 15 }, (_, index) => ({ id: `room-${index}`, name: `Sál č. ${index + 1}` }));
   const scope = {
-    metricsDay, period: 'týden', periodLabelMap, rooms, dayRooms: rooms, dayHistory, statusHistory,
+    period: 'týden', periodLabelMap, rooms,
     statisticsPhaseFilterNote: phaseFilter.statisticsPhaseFilterNote, excludeShortPhases: false,
     STATISTICS_ROOM_SCOPE_NOTE: roomScope.STATISTICS_ROOM_SCOPE_NOTE,
-    dayBounds: day => {
-      assert.equal(day, metricsDay);
-      const start = new Date(day);
-      start.setHours(7, 0, 0, 0);
-      return { start };
-    },
-    dayStats: { totalOps: 17, avgUtil: 61, activeRooms: 4, openRooms: 10 },
-    orbitRoom: rooms[14], selectedOp: { label: 'Výkon 15' },
-    dayPhaseRings: [{ label: 'Řez → Šití', detail: '2 h 10 min', percent: 25.5 }],
-    roomOperationRings: [{ label: '08:00–10:00', centerLabel: '2 h', detail: 'Dokončeno' }, { label: '10:30–nyní' }],
-    selectedOpPhases: [{ label: 'Anestezie', ms: 120000 }, { label: 'Operace', ms: 3600000 }],
-    weekdayIndex: day => { assert.equal(day, metricsDay); return 3; },
-    formatRoomWorkingHours: (_room, weekday) => { assert.equal(weekday, 3); return '07:00–15:00'; },
-    calculateRoomUtilizationForDay: daily(50),
-    countOperationsForDay: daily(0),
-    calculateActiveMinutesForDay: daily(90.4),
-    getRoomWorkingMinutesForDate: (_room, day) => { assert.equal(day, metricsDay); return 480; },
-    getRoomTotalWorkingMinutes: () => 480,
-    calculatePausedMinutesForDay: daily(3.6),
-    calculateOvertimeMinutesForDay: daily(0),
-    countOperationsInWorkingHours: periodValue(12),
-    calculateRoomUtilization: periodValue(77),
-    roomStatusLabel: room => `Aktuální stav ${room.index}`,
-    fmtDurationMin: minutes => { durationInputs.push(minutes); return `${minutes} min`; },
-    deptMap: Array.from({ length: 9 }, (_, index) => [`Oddělení ${index + 1}`, index]),
+    totalOps: 17, hasPeriodCapacity: true, avgUtil: 61, busyCount: 3, freeCount: 12,
+    overviewPeriodRoomRows: rooms.map((room, index) => ({ ...room, operations: 12 + index, utilization: 77 + index })),
+    specialtyCounts: Array.from({ length: 9 }, (_, index) => ({ label: `Obor ${index + 1}`, count: index })),
     dbStats: { operationsByDay: Object.fromEntries(Array.from({ length: 12 }, (_, index) => [`2026-09-${String(12 - index).padStart(2, '0')}`, 12 - index])) },
     intervalCompare: ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'].map((t, v) => ({ t, v })),
-    overviewInsights: [{ title: 'Zjištění', text: 'Doporučení' }],
     ...overrides,
   };
-  scope.dayPhaseNote = overrides.dayPhaseNote ?? loadExpression(initializer('dayPhaseNote'), {
-    dayPhaseSummary: { withoutWorkingHours: false },
-  });
-  return { report: loadExpression(initializer('buildOverviewReport'), scope)(), scope, dayCalls, periodCalls, durationInputs };
+  return { report: loadExpression(initializer('buildOverviewReport'), scope)(), scope };
 }
 
 test('Overview summary and historical report share clipped phase shares with a 100 percent total', () => {
   const dayPhases = {};
-  new Function('exports', ts.transpileModule(readFileSync(new URL('../../lib/statistics-day-phases.ts', import.meta.url), 'utf8'), {
+  new LocalizedFunction('exports', ts.transpileModule(readCzechPresentationFile(new URL('../../lib/statistics-day-phases.ts', import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText)(dayPhases);
   const start = new Date(2026, 8, 10, 7);
@@ -315,8 +337,9 @@ test('Overview summary and historical report share clipped phase shares with a 1
   ];
   const memo = fn => fn();
   const summary = loadExpression(initializer('dayPhaseSummary'), {
-    useMemo: memo, statisticsDayPhaseSummary: (...args) => dayPhases.statisticsDayPhaseSummary(...args, { now: end }),
-    dayHistory: history, dayRooms: [room], WORKFLOW_STEPS: [], dayBounds: () => ({ start, end }), metricsDay: start,
+    useMemo: memo, // Atrapa doplňuje jen hodiny; volby z aplikace (pauzy) zachovává.
+    statisticsDayPhaseSummary: (events, rooms, steps, bounds, options) => dayPhases.statisticsDayPhaseSummary(events, rooms, steps, bounds, { ...options, now: end }),
+    dayHistory: history, dayRooms: [room], WORKFLOW_STEPS: [], dayBounds: () => ({ start, end }), metricsDay: start, dayPhasePauses: undefined,
   });
   // A known completion can end after the selected day, while only its overlap counts.
   // Allow that completion's timestamp in the shared helper's clock.
@@ -327,73 +350,39 @@ test('Overview summary and historical report share clipped phase shares with a 1
     useMemo: memo, dayPhaseSummary: completeSummary, fmtDurationMin: min => `${min} min`,
   });
   const note = loadExpression(initializer('dayPhaseNote'), { dayPhaseSummary: completeSummary });
-  const { report } = overviewFixture({ dayPhaseRings: rings, dayPhaseNote: note });
-  const section = report.sections.find(item => item.title === 'Fáze operačního cyklu ve vybraném dni');
+  const selectedDayReport = loadExpression(initializer('buildDayViewReport'), {
+    metricsDay: start, dayView: 'summary', dayCourseBounds: { startMs: +start, endMs: +end },
+    dayStats: { totalOps: 5, openRooms: 1, avgUtil: 42, activeRooms: 1 },
+    dayRooms: [room], dayCourseRooms: [room], dayMetricsRows: () => [],
+    dayPhaseRings: rings, dayPhaseNote: note, dayEntryErrors: [], operationPhaseColumns: [],
+    STATISTICS_ROOM_SCOPE_NOTE: roomScope.STATISTICS_ROOM_SCOPE_NOTE,
+    buildStatisticsDayReport: inputs => inputs,
+  })();
   assert.equal(rings.reduce((total, phase) => total + phase.percent, 0), 100);
-  assert.deepEqual(section.rows, rings.map(phase => [phase.label, phase.detail, `${phase.percent} %`]));
-  assert.match(section.description, /součet 100 %/);
-  assert.equal(section.description, note);
-  assert.doesNotMatch(section.description, /nemusí/);
+  assert.deepEqual(selectedDayReport.phaseShares, rings);
+  assert.equal(selectedDayReport.phaseNote, note);
+  assert.match(note, /součet 100 %/);
   assert.match(note, /bez určené pracovní doby/);
   assert.match(source, /\{dayPhaseNote\}/, 'The visible summary uses the same explanation as the report');
 });
 
-test('Overview forwards the selected day and period separately and preserves minute units', () => {
-  const { report, scope, dayCalls, periodCalls, durationInputs } = overviewFixture();
+test('mobile Overview exports its rolling period without the desktop day sections', () => {
+  const { report, scope } = overviewFixture();
+  assert.equal(report.periodLabel, periodLabelMap['týden']);
+  assert.equal(report.requiredHistoryFrom, undefined);
+  assert.equal(report.timeline, undefined);
+  assert.equal(report.metrics.find(metric => metric.label === 'Výkony').value, 17);
+  assert.equal(report.metrics.find(metric => metric.label === 'Využití').value, '61 %');
   const section = title => report.sections.find(item => item.title === title);
-  assert.ok(report.context.includes(scope.metricsDay.toLocaleDateString('cs-CZ', { dateStyle: 'long' })));
-  assert.ok(report.context.includes('07:00'));
-  assert.ok(report.context.includes(periodLabelMap['týden'].toLowerCase()));
-  assert.ok(report.context.includes('Sál č. 15'));
-  assert.equal(report.requiredHistoryFrom, scope.dayBounds(scope.metricsDay).start.toISOString());
-  assert.equal(report.metrics.find(metric => metric.label === 'Výkony ve vybraném dni').value, 17);
-  assert.equal(report.metrics.find(metric => metric.label === 'Průměrné vytížení dne').value, '61 %');
-  const daily = section('Provozní metriky jednotlivých sálů');
-  assert.equal(daily.rows.length, 15);
-  assert.deepEqual(daily.rows[0], ['Sál č. 1', '07:00–15:00', '50 %', 0, '90 / 480', 4, 0]);
-  assert.equal(daily.rows.at(-1)[0], 'Sál č. 15');
-  assert.ok(daily.columns.some(column => column.label === 'Aktivní / kapacita (min)'));
-  assert.equal(new Set(dayCalls).size, 15);
-  const period = section(`Souhrn za období: ${periodLabelMap['týden']}`);
-  assert.equal(period.rows.length, 15);
-  assert.deepEqual(period.rows[0], ['Sál č. 1', 12, '77 %']);
-  assert.equal(period.columns.length, 3);
-  assert.equal(period.columns.some(column => column.label === 'Aktuální stav'), false);
-  assert.equal(new Set(periodCalls).size, 15);
-  assert.deepEqual(section('Fáze operačního cyklu ve vybraném dni').rows, [['Řez → Šití', '2 h 10 min', '25,5 %']]);
-  assert.deepEqual(section('Fáze vybraného výkonu: Výkon 15').rows, [['Anestezie', '2 min'], ['Operace', '60 min']]);
-  assert.deepEqual(durationInputs, [2, 60]);
-  assert.deepEqual(section('Výkony vybraného sálu: Sál č. 15').rows.at(-1), ['10:30–nyní', '', '']);
-});
-
-test('Overview includes all departments, available daily history and weekday rows without UI truncation', () => {
-  const { report, scope } = overviewFixture({ orbitRoom: null, selectedOp: null });
-  const section = title => report.sections.find(item => item.title === title);
-  assert.deepEqual(section('Výkony podle oddělení').rows, scope.deptMap);
-  const trend = section('Dokončené výkony podle dne').rows;
-  assert.equal(trend.length, 12);
-  assert.deepEqual(trend.map(row => row[1]), Array.from({ length: 12 }, (_, index) => index + 1));
+  assert.deepEqual(section('Souhrn za období').rows[0], ['Sál č. 1', 12, '77 %']);
+  assert.equal(section('Souhrn za období').rows.length, 15);
+  assert.deepEqual(section('Výkony podle oborů').rows, scope.specialtyCounts.map(({ label, count }) => [label, count]));
+  assert.deepEqual(section('Dokončené výkony podle dne').rows.map(row => row[1]), Array.from({ length: 12 }, (_, index) => index + 1));
   assert.deepEqual(section('Průměrný počet výkonů podle dne v týdnu').rows, scope.intervalCompare.map(day => [day.t, day.v]));
-  assert.deepEqual(section('Provozní doporučení').rows[0], ['Zjištění', 'Doporučení']);
-  assert.equal(report.sections.some(item => item.title.startsWith('Výkony vybraného sálu:')), false);
-  assert.equal(report.sections.some(item => item.title.startsWith('Fáze vybraného výkonu:')), false);
-});
-
-test('Overview qualifies daily utilization and excludes current emergency rooms from historical exports', () => {
-  const { report } = overviewFixture({
-    period: 'den',
-    overviewInsights: [
-      { title: 'Nouzový režim: 12 sály', text: 'Historical event count must not appear as current rooms' },
-      { title: 'Bez mimořádností', text: 'Historical period advice' },
-      { title: 'Využití vybraného dne', text: 'Keep the actual day insight' },
-    ],
-  });
-  const period = report.sections.find(item => item.title === `Souhrn za období: ${periodLabelMap.den}`);
-  assert.match(period.description, /aktuálnímu provoznímu dni od 07:00, nikoli k posuvným 24 hodinám/);
-  const insights = report.sections.find(item => item.title === 'Provozní doporučení').rows;
-  assert.deepEqual(insights[0], ['Využití vybraného dne', 'Keep the actual day insight']);
-  assert.equal(insights.length, 1);
-  assert.doesNotMatch(JSON.stringify(report), /Aktuální nouzový režim|Historical event count|Historical period advice|okamžiku vytvoření reportu/);
+  assert.doesNotMatch(JSON.stringify(report), /Chybná zadání|denní detail|Fáze vybraného výkonu|Nouzový režim/);
+  assert.equal(overviewFixture({ hasPeriodCapacity: false }).report.metrics.find(metric => metric.label === 'Využití').value, '—');
+  const daily = overviewFixture({ period: 'den' }).report;
+  assert.match(daily.sections[0].description, /posledních 24 hodin; využití se vztahuje k aktuálnímu provoznímu dni od 07:00/);
 });
 
 test('Overview report callback has no current clinical-state access and documents the active measurement filter', () => {

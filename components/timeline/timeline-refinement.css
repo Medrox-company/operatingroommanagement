@@ -1,6 +1,9 @@
 /* Presentation only: preserve the shared canvas and timestamp/density geometry.
    This scope excludes mobile, history and the application's popup surfaces. */
 .timeline-desktop-workspace {
+  --timeline-surface: rgba(8, 15, 38, .65);
+  /* Keep the divider within the room column so the time grid stays aligned. */
+  --timeline-room-rail: linear-gradient(to left, #8ea5ff 1px, #101734 1px);
   container-type: inline-size;
   container-name: timeline-workspace;
 }
@@ -97,10 +100,19 @@
   color: var(--color-text-primary);
 }
 
+/* A restrained translucent navy surface shared by the entire scheduler. */
+.timeline-desktop-workspace .timeline-scheduler-shell,
+.timeline-desktop-workspace .timeline-axis-header,
+.timeline-desktop-workspace .timeline-axis-track,
+.timeline-desktop-workspace .timeline-room-track {
+  background: var(--timeline-surface);
+}
+
 .timeline-desktop-workspace .timeline-room-label,
+.timeline-desktop-workspace .timeline-room-row:hover .timeline-room-label,
 .timeline-desktop-workspace .timeline-room-rail-header {
-  background: rgba(8, 15, 38, 0.38);
-  border-right-color: rgba(160, 174, 220, 0.16);
+  background: var(--timeline-room-rail), var(--timeline-surface);
+  border-right: 0;
 }
 
 .timeline-desktop-workspace .timeline-room-label .room-name-nobreak {
@@ -119,6 +131,18 @@
   box-shadow: inset 0 -1px 0 rgba(160, 174, 220, 0.12);
 }
 
+/* Draw above the label and track, which cover the row's inset shadow.
+   Keep the divider out of layout so every phase retains its current geometry. */
+.timeline-desktop-workspace .timeline-room-row::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  z-index: 40;
+  background: rgba(174, 195, 232, .16);
+  pointer-events: none;
+}
+
 .timeline-desktop-workspace .timeline-room-row:is(:hover, :focus-within) {
   background: rgba(255, 255, 255, 0.025) !important;
   box-shadow: inset 0 -1px 0 rgba(160, 174, 220, 0.18) !important;
@@ -134,15 +158,6 @@
 
 .timeline-desktop-workspace .timeline-phase-segment:hover {
   box-shadow: inset 0 0 0 999px rgba(255, 255, 255, 0.07);
-}
-
-.timeline-desktop-workspace .timeline-room-availability-summary[data-room-availability="ready"] {
-  background: rgba(255, 255, 255, 0.025) !important;
-  border-color: rgba(160, 174, 220, 0.14) !important;
-}
-
-.timeline-desktop-workspace .timeline-unused-caption {
-  background: rgba(8, 15, 38, 0.3) !important;
 }
 
 /* The status pair moves together, never across the centred clock or tools. */

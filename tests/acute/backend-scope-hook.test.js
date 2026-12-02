@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -40,7 +41,7 @@ function harness(transport, { snapshot = emptySnapshot, error = null, onMutate }
   const source = readFileSync(new URL('../../hooks/useAcuteRequests.ts', import.meta.url), 'utf8');
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
   const exports = {};
-  new Function('require', 'exports', 'fetch', compiled)(name => imports[name], exports, async (url, options) => {
+  new LocalizedFunction('require', 'exports', 'fetch', compiled)(name => imports[name], exports, async (url, options) => {
     calls.push({ url, options }); return transport(url, options);
   });
   return {

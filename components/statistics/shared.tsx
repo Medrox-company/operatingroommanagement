@@ -1,3 +1,5 @@
+'use client';
+import { formatFixed } from '../../lib/i18n/language';
 /**
  * Sdílené primitivy pro modul Statistik.
  * Tento soubor obsahuje:
@@ -12,7 +14,11 @@
  * sémantické barevné akcenty a sparkline mini-grafy.
  */
 
-'use client';
+// i18n-presentation-enabled
+import { t, tr } from '../../lib/i18n/translate';
+import { getAppLocale, getAppLanguage } from '../../lib/i18n/language';
+import { useAppLanguage } from '../../contexts/LanguageContext';
+
 
 import React, { memo, useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
@@ -86,13 +92,13 @@ export function formatPercent(v: number, digits = 0): string {
 export function formatTime(iso?: string | null): string {
   if (!iso) return '—';
   try {
-    return new Date(iso).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
+    return new Date(iso).toLocaleTimeString(getAppLocale(), { hour: '2-digit', minute: '2-digit' });
   } catch { return '—'; }
 }
 
 export function formatNumber(n: number, digits = 0): string {
   if (!Number.isFinite(n)) return '—';
-  return new Intl.NumberFormat('cs-CZ', {
+  return new Intl.NumberFormat(getAppLocale(), {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   }).format(n);
@@ -170,6 +176,7 @@ export interface CardProps {
 export const Card: React.FC<CardProps> = memo(({
   title, subtitle, action, accent, className, children, elevated, noPadding, icon: Icon, headingLevel = 3,
 }) => {
+  useAppLanguage();
   const HeadingTag = `h${headingLevel}` as 'h2' | 'h3' | 'h4';
   return (
     <div
@@ -179,10 +186,10 @@ export const Card: React.FC<CardProps> = memo(({
         border: `1px solid ${C.border}`,
         minWidth: 0,
       }}>
-      {(title || action) && (
+      {tr((title || action) && (
         <div className={`stats-card-header flex items-start justify-between gap-3 ${noPadding ? 'p-4 pb-3' : 'mb-3'}`}>
           <div className="stats-card-heading-group flex items-center gap-2 min-w-0">
-            {Icon && (
+            {tr(Icon && (
               <div className="stats-card-heading-icon w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
                 style={{ 
                   background: C.surface2,
@@ -190,22 +197,22 @@ export const Card: React.FC<CardProps> = memo(({
                 }}>
                 <Icon size={14} color={accent ?? C.accent} strokeWidth={2.2} />
               </div>
-            )}
+            ))}
             <div className="stats-card-heading-copy min-w-0">
-              {title && (
+              {tr(title && (
                 <HeadingTag className="stats-card-title text-lg font-semibold leading-snug tracking-tight" style={{ color: C.textHi }}>
-                  {title}
+                  {tr(title)}
                 </HeadingTag>
-              )}
-              {subtitle && (
-                <p className="text-[11px] mt-1 leading-relaxed" style={{ color: C.muted }}>{subtitle}</p>
-              )}
+              ))}
+              {tr(subtitle && (
+                <p className="text-[11px] mt-1 leading-relaxed" style={{ color: C.muted }}>{tr(subtitle)}</p>
+              ))}
             </div>
           </div>
-          {action && <div className="shrink-0">{action}</div>}
+          {tr(action && <div className="shrink-0">{tr(action)}</div>)}
         </div>
-      )}
-      {children}
+      ))}
+      {tr(children)}
     </div>
   );
 });
@@ -221,23 +228,23 @@ export const DistributionHeader: React.FC<{
   badge?: string;
   action?: React.ReactNode;
   accent?: string;
-}> = ({ eyebrow, title, subtitle, badge, action }) => (
+}> = ({ eyebrow, title, subtitle, badge, action }) => { useAppLanguage(); return (
   <div className="stats-card-header flex flex-wrap items-start justify-between gap-3">
     <div className="stats-card-heading-copy min-w-0">
-      <p className="text-[8px] font-semibold uppercase tracking-[0.18em]" style={{ color: C.muted }}>{eyebrow}</p>
-      <h2 className="stats-card-title mt-1.5 text-lg font-semibold leading-snug tracking-tight" style={{ color: C.textHi }}>{title}</h2>
-      <p className="mt-1 text-[11px] leading-relaxed" style={{ color: C.muted }}>{subtitle}</p>
+      <p className="text-[8px] font-semibold uppercase tracking-[0.18em]" style={{ color: C.muted }}>{tr(eyebrow)}</p>
+      <h2 className="stats-card-title mt-1.5 text-lg font-semibold leading-snug tracking-tight" style={{ color: C.textHi }}>{tr(title)}</h2>
+      <p className="mt-1 text-[11px] leading-relaxed" style={{ color: C.muted }}>{tr(subtitle)}</p>
     </div>
-    {action ?? (badge ? (
+    {tr(action ?? (badge ? (
       <span
         className="rounded-lg px-2.5 py-1 text-[8px] font-semibold uppercase tracking-[0.1em]"
         style={{ color: C.muted, background: C.surface2, border: `1px solid ${C.border}` }}
       >
-        {badge}
+        {tr(badge)}
       </span>
-    ) : null)}
+    ) : null))}
   </div>
-);
+); };
 
 export const DistributionRing: React.FC<{
   segments: Array<{ name: string; cost: number; color: string }>;
@@ -246,6 +253,7 @@ export const DistributionRing: React.FC<{
   size?: number;
   totalValue?: number;
 }> = ({ segments, centerValue, centerUnit, size = 132, totalValue }) => {
+  useAppLanguage();
   const segmentTotal = segments.reduce((sum, segment) => sum + segment.cost, 0);
   const total = Math.max(totalValue ?? segmentTotal, segmentTotal);
   const radius = 46;
@@ -256,7 +264,7 @@ export const DistributionRing: React.FC<{
     <div className="relative shrink-0" style={{ width: size, height: size }}>
       <svg viewBox="0 0 108 108" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden="true">
         <circle cx="54" cy="54" r={radius} fill="none" stroke="var(--stats-ghost)" strokeWidth="11" />
-        {total > 0 && segments.map(segment => {
+        {tr(total > 0 && segments.map(segment => {
           const fraction = segment.cost / total;
           const dash = fraction * circumference;
           const ring = (
@@ -274,18 +282,18 @@ export const DistributionRing: React.FC<{
           );
           offset += dash;
           return ring;
-        })}
+        }))}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <span
           className="font-semibold leading-none tabular-nums"
           style={{ color: C.textHi, fontSize: size >= 180 ? 21 : 15 }}
         >
-          {centerValue}
+          {tr(centerValue)}
         </span>
-        {centerUnit && (
-          <span className="mt-1 font-medium" style={{ color: C.muted, fontSize: size >= 180 ? 12 : 10 }}>{centerUnit}</span>
-        )}
+        {tr(centerUnit && (
+          <span className="mt-1 font-medium" style={{ color: C.muted, fontSize: size >= 180 ? 12 : 10 }}>{tr(centerUnit)}</span>
+        ))}
       </div>
     </div>
   );
@@ -302,8 +310,9 @@ interface AnimatedCounterProps {
   style?: React.CSSProperties;
 }
 export const AnimatedCounter: React.FC<AnimatedCounterProps> = memo(({ value, format, className, style }) => {
+  useAppLanguage();
   const display = format ? format(value) : Math.round(value).toString();
-  return <span className={className} style={style}>{display}</span>;
+  return <span className={className} style={style}>{tr(display)}</span>;
 });
 AnimatedCounter.displayName = 'AnimatedCounter';
 
@@ -320,6 +329,7 @@ interface DeltaBadgeProps {
   hideZero?: boolean;
 }
 export const DeltaBadge: React.FC<DeltaBadgeProps> = memo(({ delta, inverted, size = 'xs', className, hideZero }) => {
+  useAppLanguage();
   if (!Number.isFinite(delta)) return null;
   const isZero = Math.abs(delta) < 0.5;
   if (isZero && hideZero) return null;
@@ -335,7 +345,7 @@ export const DeltaBadge: React.FC<DeltaBadgeProps> = memo(({ delta, inverted, si
     <span className={`inline-flex items-center gap-0.5 ${px} ${fs} font-bold rounded ${className ?? ''}`}
       style={{ background: `${color}15`, color }}>
       <Icon size={size === 'xs' ? 9 : 10} strokeWidth={2.5} />
-      {sign}{delta.toFixed(1)}%
+      {tr(sign)}{tr(formatFixed(delta, 1))}%
     </span>
   );
 });
@@ -365,6 +375,7 @@ export const ProgressRing: React.FC<ProgressRingProps> = memo(({
   value, max = 100, size = 88, strokeWidth = 8, color,
   trackColor, backgroundColor, label, sublabel, centerLabel, gradient,
 }) => {
+  useAppLanguage();
   const pct = Math.max(0, Math.min(100, (value / Math.max(1, max)) * 100));
   const r = (size - strokeWidth) / 2;
   const circ = 2 * Math.PI * r;
@@ -388,22 +399,22 @@ export const ProgressRing: React.FC<ProgressRingProps> = memo(({
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        {centerLabel ? (
+        {tr(centerLabel ? (
           centerLabel
         ) : (
           <>
-            {label && (
+            {tr(label && (
               <span className="text-lg font-bold leading-none" style={{ color: ringColor }}>
-                {label}
+                {tr(label)}
               </span>
-            )}
-            {sublabel && (
+            ))}
+            {tr(sublabel && (
               <span className="text-[8px] uppercase tracking-wider mt-1" style={{ color: C.muted }}>
-                {sublabel}
+                {tr(sublabel)}
               </span>
-            )}
+            ))}
           </>
-        )}
+        ))}
       </div>
     </div>
   );
@@ -424,6 +435,7 @@ interface SparklineProps {
   baseline?: number;
 }
 export const Sparkline: React.FC<SparklineProps> = memo(({ data, width = 96, height = 28, color = C.accent, fillOpacity = 0.18, showDots = false, baseline }) => {
+  useAppLanguage();
   if (!data || data.length < 2) {
     return <div style={{ width, height }} className="opacity-30" />;
   }
@@ -451,15 +463,15 @@ export const Sparkline: React.FC<SparklineProps> = memo(({ data, width = 96, hei
           <stop offset="100%" stopColor={color} stopOpacity="0" />
         </linearGradient>
       </defs>
-      {baselineY !== null && (
+      {tr(baselineY !== null && (
         <line x1="0" y1={baselineY} x2={width} y2={baselineY}
           stroke={C.faint} strokeWidth="1" strokeDasharray="2 3" />
-      )}
+      ))}
       <path d={areaPath} fill={`url(#spark-${color.replace('#','')})`} />
       <path d={linePath} fill="none" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-      {showDots && points.map(([x, y], i) => (
+      {tr(showDots && points.map(([x, y], i) => (
         <circle key={i} cx={x} cy={y} r="1.5" fill={color} />
-      ))}
+      )))}
       {/* Highlight last dot pro zdůraznění aktuálního stavu */}
       <circle cx={points[points.length-1][0]} cy={points[points.length-1][1]} r="2.5" fill={color} />
       <circle cx={points[points.length-1][0]} cy={points[points.length-1][1]} r="5"
@@ -482,6 +494,7 @@ interface MiniBarSeriesProps {
   colors?: string[];
 }
 export const MiniBarSeries: React.FC<MiniBarSeriesProps> = memo(({ data, labels, width = 200, height = 60, color = C.accent, colors }) => {
+  useAppLanguage();
   if (!data || data.length === 0) return null;
   const max = Math.max(...data, 1);
   const gap = 2;
@@ -489,7 +502,7 @@ export const MiniBarSeries: React.FC<MiniBarSeriesProps> = memo(({ data, labels,
   return (
     <div className="flex flex-col gap-1">
       <svg width={width} height={height} className="block">
-        {data.map((v, i) => {
+        {tr(data.map((v, i) => {
           const h = (v / max) * height;
           const x = i * (barW + gap);
           const y = height - h;
@@ -503,13 +516,13 @@ export const MiniBarSeries: React.FC<MiniBarSeriesProps> = memo(({ data, labels,
               transition={{ duration: 0.5, delay: i * 0.02, ease: [0.16, 1, 0.3, 1] }}
             />
           );
-        })}
+        }))}
       </svg>
-      {labels && (
+      {tr(labels && (
         <div className="flex justify-between text-[8px]" style={{ color: C.ghost }}>
-          {labels.map((l, i) => <span key={i}>{l}</span>)}
+          {tr(labels.map((l, i) => <span key={i}>{tr(l)}</span>))}
         </div>
-      )}
+      ))}
     </div>
   );
 });
@@ -549,6 +562,7 @@ export const KPIBlock: React.FC<KPIBlockProps> = memo(({
   label, value, format, unit, delta, deltaInverted, accent, color, icon: Icon, trend,
   target, targetValue, progressValue, sublabel,
 }) => {
+  useAppLanguage();
   const accentColor = color ?? accent ?? C.accent;
   const effectiveTarget = target ?? targetValue;
   const numericValue = typeof value === 'number' ? value : parseFloat(String(value));
@@ -564,7 +578,7 @@ export const KPIBlock: React.FC<KPIBlockProps> = memo(({
       }}>
       <div className="flex items-start justify-between mb-2 relative">
         <div className="flex items-center gap-2 min-w-0">
-          {Icon && (
+          {tr(Icon && (
             <div
               className="w-6 h-6 rounded-lg flex items-center justify-center shrink-0"
               style={{ 
@@ -573,42 +587,42 @@ export const KPIBlock: React.FC<KPIBlockProps> = memo(({
               }}>
               <Icon size={13} color={accentColor} strokeWidth={2.4} />
             </div>
-          )}
+          ))}
           <span className="text-[8px] font-semibold uppercase tracking-[0.1em] truncate" style={{ color: C.muted }}>
-            {label}
+            {tr(label)}
           </span>
         </div>
-        {delta !== undefined && (
+        {tr(delta !== undefined && (
           <DeltaBadge delta={delta} inverted={deltaInverted} hideZero />
-        )}
+        ))}
       </div>
       <div className="flex items-baseline gap-1.5 relative mb-2">
-        {typeof value === 'number'
+        {tr(typeof value === 'number'
           ? <AnimatedCounter value={value} format={format}
               className="text-2xl font-semibold leading-none tabular-nums"
               style={{ color: C.textHi }} />
           : <span className="text-2xl font-semibold leading-none tabular-nums" style={{ color: C.textHi }}>
-              {value}
-            </span>
+              {tr(value)}
+            </span>)
         }
-        {unit && <span className="text-[11px] font-medium" style={{ color: C.muted }}>{unit}</span>}
+        {tr(unit && <span className="text-[11px] font-medium" style={{ color: C.muted }}>{tr(unit)}</span>)}
       </div>
-      {sublabel && (
-        <p className="text-[10px] mb-2" style={{ color: C.faint }}>{sublabel}</p>
-      )}
+      {tr(sublabel && (
+        <p className="text-[10px] mb-2" style={{ color: C.faint }}>{tr(sublabel)}</p>
+      ))}
       {/* Sparkline if trend data exists */}
-      {trend && trend.length >= 2 && (
+      {tr(trend && trend.length >= 2 && (
         <div className="mb-3">
           <Sparkline data={trend} width={Math.max(80, trend.length * 6)} height={24} color={accentColor} fillOpacity={0.12} />
         </div>
-      )}
+      ))}
       {/* Progress bar if target is set */}
-      {showProgress && (
+      {tr(showProgress && (
         <div>
           <div className="flex items-baseline justify-between text-[8px] mb-1.5" style={{ color: C.muted }}>
-            <span>Cíl: {effectiveTarget!.toLocaleString('cs-CZ')}{unit ?? ''}</span>
+            <span>{tr("Cíl: ")}{tr(effectiveTarget!.toLocaleString(getAppLocale()))}{tr(unit ?? '')}</span>
             <span style={{ color: accentColor }}>
-              {progressPct.toFixed(0)}%
+              {tr(formatFixed(progressPct, 0))}%
             </span>
           </div>
           <div className="h-2 rounded-full overflow-hidden" style={{ background: C.border }}>
@@ -617,7 +631,7 @@ export const KPIBlock: React.FC<KPIBlockProps> = memo(({
             />
           </div>
         </div>
-      )}
+      ))}
     </div>
   );
 });
@@ -633,6 +647,7 @@ export const IconBubble: React.FC<{
   size?: number;
   pulsing?: boolean;
 }> = memo(({ icon: Icon, color = C.accent, size = 36 }) => {
+  useAppLanguage();
   return (
     <div className="relative shrink-0">
       <div className="relative rounded-lg flex items-center justify-center"
@@ -657,19 +672,20 @@ export const SectionHeader: React.FC<{
   accent?: string;
   action?: React.ReactNode;
 }> = memo(({ title, subtitle, action }) => {
+  useAppLanguage();
   return (
     <div className="flex items-end justify-between gap-3 mb-3">
       <div className="flex items-center gap-2.5 min-w-0">
         <div className="min-w-0">
           <h2 className="text-lg font-semibold leading-snug tracking-tight" style={{ color: C.textHi }}>
-            {title}
+            {tr(title)}
           </h2>
-          {subtitle && (
-            <p className="text-[11px] mt-1 leading-relaxed" style={{ color: C.muted }}>{subtitle}</p>
-          )}
+          {tr(subtitle && (
+            <p className="text-[11px] mt-1 leading-relaxed" style={{ color: C.muted }}>{tr(subtitle)}</p>
+          ))}
         </div>
       </div>
-      {action && <div className="shrink-0">{action}</div>}
+      {tr(action && <div className="shrink-0">{tr(action)}</div>)}
     </div>
   );
 });
@@ -683,6 +699,7 @@ export const GradeBadge: React.FC<{
   size?: number;
   showLabel?: boolean;
 }> = memo(({ score, size = 76, showLabel = true }) => {
+  useAppLanguage();
   const grade = gradeFromScore(score);
   return (
     <div className="flex flex-col items-center gap-1">
@@ -700,18 +717,18 @@ export const GradeBadge: React.FC<{
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
           <span className="font-bold leading-none" style={{ color: grade.color, fontSize: size * 0.42 }}>
-            {grade.letter}
+            {tr(grade.letter)}
           </span>
           <span className="text-[8px] tabular-nums leading-none mt-1" style={{ color: C.muted }}>
-            {Math.round(score)}/100
+            {tr(Math.round(score))}/100
           </span>
         </div>
       </div>
-      {showLabel && (
+      {tr(showLabel && (
         <span className="text-[9px] font-bold uppercase tracking-wider" style={{ color: grade.color }}>
-          {grade.label}
+          {tr(grade.label)}
         </span>
-      )}
+      ))}
     </div>
   );
 });
@@ -721,6 +738,7 @@ GradeBadge.displayName = 'GradeBadge';
 // LiveDot — pulzující červený "LIVE" indikátor
 // ─────────────────────────────────────────────────────────────────────────────
 export const LiveDot: React.FC<{ color?: string; size?: number }> = memo(({ color = C.red, size = 6 }) => {
+  useAppLanguage();
   return (
     <span className="relative inline-flex" style={{ width: size, height: size }}>
       <motion.span
@@ -786,11 +804,12 @@ export const StackedBar: React.FC<StackedBarProps> = memo(({
   segments, height = 10, showLabels = false, showLegend = true,
   formatValue = (v) => `${v}`,
 }) => {
+  useAppLanguage();
   const total = segments.reduce((s, x) => s + x.value, 0) || 1;
   return (
     <div className="w-full">
       <div className="flex w-full overflow-hidden rounded-full" style={{ height, background: C.surface }}>
-        {segments.map((seg, i) => {
+        {tr(segments.map((seg, i) => {
           const pct = (seg.value / total) * 100;
           if (pct < 0.1) return null;
           return (
@@ -804,37 +823,37 @@ export const StackedBar: React.FC<StackedBarProps> = memo(({
                 height: '100%',
                 borderRight: i < segments.length - 1 ? `1px solid rgba(0,0,0,0.25)` : 'none',
               }}
-              title={`${seg.label}: ${formatValue(seg.value)} (${pct.toFixed(1)}%)`}
+              title={t("{0}: {1} ({2}%)", tr(seg.label), tr(formatValue(seg.value)), tr(formatFixed(pct, 1)))}
             />
           );
-        })}
+        }))}
       </div>
-      {showLabels && (
+      {tr(showLabels && (
         <div className="flex w-full mt-1 text-[9px]" style={{ color: C.muted }}>
-          {segments.map((seg, i) => {
+          {tr(segments.map((seg, i) => {
             const pct = (seg.value / total) * 100;
             if (pct < 5) return null;
             return (
               <div key={i} style={{ width: `${pct}%` }} className="text-center">
-                {pct.toFixed(0)}%
+                {tr(formatFixed(pct, 0))}%
               </div>
             );
-          })}
+          }))}
         </div>
-      )}
-      {showLegend && (
+      ))}
+      {tr(showLegend && (
         <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2">
-          {segments.map((seg, i) => (
+          {tr(segments.map((seg, i) => (
             <div key={i} className="flex items-center gap-1.5 text-[10px]">
               <div className="w-2 h-2 rounded-sm shrink-0" style={{ background: seg.color }} />
-              <span style={{ color: C.text }}>{seg.label}</span>
+              <span style={{ color: C.text }}>{tr(seg.label)}</span>
               <span style={{ color: C.muted }} className="font-mono tabular-nums">
-                {formatValue(seg.value)}
+                {tr(formatValue(seg.value))}
               </span>
             </div>
-          ))}
+          )))}
         </div>
-      )}
+      ))}
     </div>
   );
 });
@@ -850,11 +869,12 @@ export interface FunnelStage {
   sublabel?: string;
 }
 export const FunnelChart: React.FC<{ stages: FunnelStage[]; maxWidth?: number }> = memo(({ stages, maxWidth = 100 }) => {
+  useAppLanguage();
   if (!stages.length) return null;
   const max = Math.max(...stages.map(s => s.value)) || 1;
   return (
     <div className="flex flex-col gap-1.5">
-      {stages.map((stage, i) => {
+      {tr(stages.map((stage, i) => {
         const pct = (stage.value / max) * maxWidth;
         const color = stage.color ?? C.accent;
         const dropoff = i > 0 ? ((stages[i - 1].value - stage.value) / stages[i - 1].value) * 100 : 0;
@@ -874,26 +894,26 @@ export const FunnelChart: React.FC<{ stages: FunnelStage[]; maxWidth?: number }>
                 />
                 <div className="absolute inset-0 flex items-center justify-between px-2">
                   <span className="text-[10px] font-bold" style={{ color: C.textHi }}>
-                    {stage.label}
+                    {tr(stage.label)}
                   </span>
                   <span className="text-[10px] font-mono tabular-nums" style={{ color: C.textHi }}>
-                    {formatNumber(stage.value)}
+                    {tr(formatNumber(stage.value))}
                   </span>
                 </div>
               </div>
-              {i > 0 && dropoff > 0 && (
+              {tr(i > 0 && dropoff > 0 && (
                 <div className="text-[9px] font-mono tabular-nums w-14 text-right" style={{ color: C.muted }}>
-                  −{dropoff.toFixed(0)}%
+                  −{tr(formatFixed(dropoff, 0))}%
                 </div>
-              )}
-              {i === 0 && <div className="w-14" />}
+              ))}
+              {tr(i === 0 && <div className="w-14" />)}
             </div>
-            {stage.sublabel && (
-              <div className="text-[9px] mt-0.5 ml-1" style={{ color: C.muted }}>{stage.sublabel}</div>
-            )}
+            {tr(stage.sublabel && (
+              <div className="text-[9px] mt-0.5 ml-1" style={{ color: C.muted }}>{tr(stage.sublabel)}</div>
+            ))}
           </div>
         );
-      })}
+      }))}
     </div>
   );
 });
@@ -910,6 +930,7 @@ export interface ComplianceMeterProps {
   size?: 'sm' | 'md';
 }
 export const ComplianceMeter: React.FC<ComplianceMeterProps> = memo(({ value, target, label, inverted, size = 'md' }) => {
+  useAppLanguage();
   const v = Math.max(0, Math.min(100, value));
   const ok = inverted ? v <= target : v >= target;
   const warn = inverted
@@ -920,13 +941,13 @@ export const ComplianceMeter: React.FC<ComplianceMeterProps> = memo(({ value, ta
   return (
     <div className="w-full">
       <div className="flex items-baseline justify-between mb-1.5">
-        <span className="text-[10px] uppercase tracking-wider font-medium" style={{ color: C.muted }}>{label}</span>
+        <span className="text-[10px] uppercase tracking-wider font-medium" style={{ color: C.muted }}>{tr(label)}</span>
         <div className="flex items-baseline gap-1">
           <span className={`font-mono tabular-nums font-bold ${size === 'sm' ? 'text-sm' : 'text-base'}`}
             style={{ color }}>
-            {v.toFixed(1)}%
+            {tr(formatFixed(v, 1))}%
           </span>
-          <span className="text-[9px]" style={{ color: C.muted }}>/ {target}%</span>
+          <span className="text-[9px]" style={{ color: C.muted }}>/ {tr(target)}%</span>
         </div>
       </div>
       <div className="relative w-full rounded-full overflow-hidden" style={{ height: h, background: C.surface }}>
@@ -964,6 +985,7 @@ export interface MetricTileProps {
 export const MetricTile: React.FC<MetricTileProps> = memo(({
   label, value, sublabel, color = C.text, icon: Icon, delta, invertedDelta, trend, className,
 }) => {
+  useAppLanguage();
   return (
     <div
       className={`relative rounded-lg p-3 overflow-hidden ${className ?? ''}`}
@@ -971,30 +993,30 @@ export const MetricTile: React.FC<MetricTileProps> = memo(({
     >
       <div className="flex items-start justify-between gap-2 mb-1">
         <div className="flex items-center gap-1.5 min-w-0">
-          {Icon && (
+          {tr(Icon && (
             <div className="rounded-md p-1 shrink-0" style={{ background: `${color}1a` }}>
               <Icon size={11} color={color} strokeWidth={2.4} />
             </div>
-          )}
+          ))}
           <span className="text-[9px] uppercase tracking-wider font-medium truncate" style={{ color: C.muted }}>
-            {label}
+            {tr(label)}
           </span>
         </div>
-        {typeof delta === 'number' && (
+        {tr(typeof delta === 'number' && (
           <DeltaBadge delta={delta} inverted={invertedDelta} hideZero size="xs" />
-        )}
+        ))}
       </div>
       <div className="text-lg font-bold leading-none font-mono tabular-nums" style={{ color }}>
-        {typeof value === 'number' ? <AnimatedCounter value={value} /> : value}
+        {tr(typeof value === 'number' ? <AnimatedCounter value={value} /> : value)}
       </div>
-      {sublabel && (
-        <div className="text-[9px] mt-1" style={{ color: C.muted }}>{sublabel}</div>
-      )}
-      {trend && trend.length > 1 && (
+      {tr(sublabel && (
+        <div className="text-[9px] mt-1" style={{ color: C.muted }}>{tr(sublabel)}</div>
+      ))}
+      {tr(trend && trend.length > 1 && (
         <div className="absolute bottom-0 right-0 left-0 opacity-50 pointer-events-none">
           <Sparkline data={trend} width={120} height={20} color={color} fillOpacity={0.12} />
         </div>
-      )}
+      ))}
     </div>
   );
 });
@@ -1009,11 +1031,12 @@ export const HeatmapStrip: React.FC<{
   color?: string;
   cellHeight?: number;
 }> = memo(({ values, labels, color = C.accent, cellHeight = 18 }) => {
+  useAppLanguage();
   const max = Math.max(...values, 0.001);
   return (
     <div className="w-full">
       <div className="flex w-full gap-px">
-        {values.map((v, i) => {
+        {tr(values.map((v, i) => {
           const intensity = max > 0 ? v / max : 0;
           return (
             <div
@@ -1026,20 +1049,20 @@ export const HeatmapStrip: React.FC<{
                   : C.surface,
                 border: `1px solid ${C.border}`,
               }}
-              title={labels?.[i] ? `${labels[i]}: ${v.toFixed(1)}` : `${v.toFixed(1)}`}
+              title={tr(labels?.[i] ? `${labels[i]}: ${formatFixed(v, 1)}` : `${formatFixed(v, 1)}`)}
             />
           );
-        })}
+        }))}
       </div>
-      {labels && (
+      {tr(labels && (
         <div className="flex w-full gap-px mt-1">
-          {labels.map((l, i) => (
+          {tr(labels.map((l, i) => (
             <div key={i} className="flex-1 text-center text-[8px]" style={{ color: C.muted }}>
-              {i % 2 === 0 ? l : ''}
+              {tr(i % 2 === 0 ? l : '')}
             </div>
-          ))}
+          )))}
         </div>
-      )}
+      ))}
     </div>
   );
 });
@@ -1057,6 +1080,7 @@ export interface EventFeedItem {
   source?: string;
 }
 export const EventFeed: React.FC<{ items: EventFeedItem[]; maxItems?: number }> = memo(({ items, maxItems = 6 }) => {
+  useAppLanguage();
   const list = items.slice(0, maxItems);
   const sevColor = (s?: EventFeedItem['severity']) => {
     switch (s) {
@@ -1067,11 +1091,11 @@ export const EventFeed: React.FC<{ items: EventFeedItem[]; maxItems?: number }> 
     }
   };
   if (!list.length) {
-    return <div className="text-xs text-center py-4" style={{ color: C.muted }}>Žádné události</div>;
+    return <div className="text-xs text-center py-4" style={{ color: C.muted }}>{tr("Žádné události")}</div>;
   }
   return (
     <div className="flex flex-col">
-      {list.map((it, i) => {
+      {tr(list.map((it, i) => {
         const c = sevColor(it.severity);
         return (
           <motion.div
@@ -1083,31 +1107,31 @@ export const EventFeed: React.FC<{ items: EventFeedItem[]; maxItems?: number }> 
           >
             <div className="relative shrink-0 mt-1">
               <div className="w-1.5 h-1.5 rounded-full" style={{ background: c }} />
-              {i < list.length - 1 && (
+              {tr(i < list.length - 1 && (
                 <div className="absolute left-1/2 top-2 bottom-[-12px] w-px -translate-x-1/2"
                   style={{ background: C.border }} />
-              )}
+              ))}
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-baseline justify-between gap-2">
-                <span className="text-[11px] font-medium truncate" style={{ color: C.text }}>{it.title}</span>
+                <span className="text-[11px] font-medium truncate" style={{ color: C.text }}>{tr(it.title)}</span>
                 <span className="text-[9px] font-mono shrink-0" style={{ color: C.muted }}>
-                  {formatTime(it.timestamp)}
+                  {tr(formatTime(it.timestamp))}
                 </span>
               </div>
-              {it.description && (
-                <div className="text-[10px] mt-0.5" style={{ color: C.muted }}>{it.description}</div>
-              )}
-              {it.source && (
+              {tr(it.description && (
+                <div className="text-[10px] mt-0.5" style={{ color: C.muted }}>{tr(it.description)}</div>
+              ))}
+              {tr(it.source && (
                 <div className="text-[9px] mt-0.5 inline-block px-1.5 py-px rounded"
                   style={{ background: `${c}15`, color: c }}>
-                  {it.source}
+                  {tr(it.source)}
                 </div>
-              )}
+              ))}
             </div>
           </motion.div>
         );
-      })}
+      }))}
     </div>
   );
 });
@@ -1126,19 +1150,20 @@ export const CategoryBarList: React.FC<{
   items: CategoryBarItem[];
   formatValue?: (v: number) => string;
 }> = memo(({ items, formatValue = (v) => `${v}` }) => {
+  useAppLanguage();
   const max = Math.max(...items.map(i => i.value), 1);
   return (
     <div className="flex flex-col gap-1.5">
-      {items.map((it, i) => {
+      {tr(items.map((it, i) => {
         const pct = (it.value / max) * 100;
         const color = it.color ?? C.accent;
         return (
           <div key={i} className="flex items-center gap-2">
-            <div className="w-32 shrink-0 truncate text-[11px]" style={{ color: C.text }} title={it.label}>
-              {it.label}
-              {it.sublabel && (
-                <span className="ml-1 text-[9px]" style={{ color: C.muted }}>{it.sublabel}</span>
-              )}
+            <div className="w-32 shrink-0 truncate text-[11px]" style={{ color: C.text }} title={tr(it.label)}>
+              {tr(it.label)}
+              {tr(it.sublabel && (
+                <span className="ml-1 text-[9px]" style={{ color: C.muted }}>{tr(it.sublabel)}</span>
+              ))}
             </div>
             <div className="flex-1 relative h-4 rounded-md overflow-hidden" style={{ background: C.surface }}>
               <div style={{
@@ -1148,11 +1173,11 @@ export const CategoryBarList: React.FC<{
               }} />
             </div>
             <div className="w-14 shrink-0 text-right text-[11px] font-mono tabular-nums font-bold" style={{ color }}>
-              {formatValue(it.value)}
+              {tr(formatValue(it.value))}
             </div>
           </div>
         );
-      })}
+      }))}
     </div>
   );
 });

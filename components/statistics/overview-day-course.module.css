@@ -1,0 +1,101 @@
+/* Průběh dne je jen v novém vzhledu Přehledu na obrazovce počítače; mobil a tisk ho neukazují. */
+.course { display: none; }
+
+@media screen {
+  :global([data-stats-design='astra']) .course { --head: 220px; --pitch: 48px; --foot: 24px; --metric: 74px; --metrics: calc(3 * var(--metric)); display: block; min-width: 0; margin: 0; padding: 16px 18px 14px; border-radius: 6px; box-shadow: var(--astra-edge); background: var(--astra-card); }
+  .course figcaption { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 24px; padding-bottom: 14px; border-bottom: 1px solid var(--stats-border); }
+  .course h3 { display: grid; gap: 3px; margin: 0; color: var(--stats-text-strong); font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+  .course h3 small { color: var(--stats-muted); font-size: 12px; font-weight: 400; letter-spacing: 0; }
+  .legend { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px 14px; margin: 0; padding: 0; list-style: none; color: var(--stats-text); font-size: 11.5px; }
+  .legend li { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .legend i { width: 16px; height: 9px; border-radius: 3px; background: var(--c); }
+  .legend i[data-look='clean'] { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--c) 78%, #fff) 0 3px, color-mix(in srgb, var(--c) 38%, #fff) 3px 6px); }
+  .legend i[data-look='pause'] { background: repeating-linear-gradient(90deg, var(--c) 0 3px, color-mix(in srgb, var(--c) 45%, #fff) 3px 6px); }
+
+  /* Osa hodin nad řádky, svislé linky pod nimi. */
+  .scroll { overflow-x: auto; }
+  .scroll:focus-visible { outline: 2px solid var(--astra-accent, var(--astra-brand)); outline-offset: 2px; }
+  .graph { min-width: calc(var(--head) + var(--metrics) + 350px); }
+  .axisRow, .row { display: grid; grid-template-columns: var(--head) minmax(0, 1fr) repeat(3, var(--metric)); }
+  .axisRow { margin-top: 10px; }
+  .axis { grid-column: 2; align-self: end; position: relative; height: 24px; color: var(--stats-muted); font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .axis span { position: absolute; top: 2px; transform: translateX(-50%); }
+  .axis span:first-child { transform: none; }
+  .axis span:last-child { transform: translateX(-100%); }
+  .body { position: relative; padding-bottom: var(--foot); }
+  .plot, .overlay { position: absolute; top: 0; right: var(--metrics); bottom: var(--foot); left: var(--head); pointer-events: none; }
+  .hour { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px dashed rgb(var(--astra-ink, 21 52 79) / 12%); }
+  /* Řádky odlišuje jemný pruh místo linek; najetý řádek se zvýrazní celý. */
+  .row { position: relative; align-items: center; height: var(--pitch); border-radius: 6px; transition: background-color .2s; }
+  .metricHeading, .metric { border-inline-start: 1px solid var(--stats-border); text-align: center; }
+  .metricHeading { padding: 2px 3px 5px; color: var(--stats-text); font-size: 11px; font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; }
+  .metricHeading small { display: block; margin-top: 1px; color: var(--stats-muted); font-size: 10px; }
+  .metric { display: grid; align-self: stretch; place-items: center; color: var(--stats-text-strong); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .metric[data-missing] { color: var(--stats-muted); font-weight: 400; }
+  .row[data-alt] { background: rgb(var(--astra-ink, 21 52 79) / 3%); }
+  .row[data-active] { background: rgb(var(--astra-ink, 21 52 79) / 7%); }
+  .head { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 12px 0 10px; }
+  .head > span:nth-child(2) { display: grid; flex: 1; min-width: 0; }
+  .head b { color: var(--stats-text-strong); font-size: 12px; font-weight: 600; line-height: 1.2; text-wrap: balance; }
+  .head small { color: var(--stats-muted); font-size: 11px; line-height: 1.35; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .head em { flex: none; min-width: 22px; padding: 1px 6px; border-radius: 6px; background: rgb(var(--astra-ink, 21 52 79) / 8%); color: var(--stats-text-strong); font-size: 11px; font-style: normal; font-weight: 600; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; }
+  .mark { flex: none; width: 8px; height: 8px; border-radius: 50%; background: rgb(var(--astra-ink, 21 52 79) / 20%); }
+  .mark[data-live] { background: var(--astra-accent, var(--astra-brand)); animation: course-live 1.6s ease-out infinite; }
+
+  .track { position: relative; height: 40px; }
+  /* Otevřený sál bez výkonu: šrafovaný řádek přes celou osu. */
+  .off { position: absolute; inset: 8px 0; display: flex; align-items: center; padding-left: 12px; border-radius: 6px; background: repeating-linear-gradient(135deg, rgb(var(--astra-ink, 21 52 79) / 5%) 0 8px, rgb(var(--astra-ink, 21 52 79) / 10%) 8px 16px); color: var(--stats-text); font-size: 11.5px; }
+
+  .trip { position: absolute; top: 2px; bottom: 2px; min-width: 4px; padding: 0; border: 0; border-radius: 6px; background: transparent; font: inherit; text-align: start; cursor: pointer; transform-origin: left center; animation: course-grow .7s cubic-bezier(.2, .8, .2, 1) var(--d, 0ms) backwards; }
+  .trip::before { content: ''; position: absolute; inset: 10px -3px 2px; border-radius: 8px; box-shadow: 0 0 0 2px var(--c); opacity: 0; transition: opacity .2s; }
+  .trip:hover::before { opacity: .4; }
+  .trip[aria-pressed='true']::before { box-shadow: 0 0 0 2px var(--astra-accent, var(--astra-brand)); opacity: 1; }
+  .title { position: absolute; top: 0; left: 2px; color: var(--stats-text); font-size: 11px; font-weight: 500; line-height: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .segments { position: absolute; right: 0; bottom: 4px; left: 0; height: 20px; overflow: hidden; border-radius: 6px; background: rgb(var(--astra-ink, 21 52 79) / 14%); transition: box-shadow .2s; }
+  .trip:hover .segments { box-shadow: 0 6px 14px -8px rgb(15 34 51 / 55%); }
+  .segments > i { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; min-width: 1px; overflow: hidden; border-right: 1px solid var(--astra-gap, rgb(255 255 255 / 70%)); background: var(--c); font-style: normal; }
+  .segments > i:last-child { border-right: 0; }
+  .segments em { font-size: 10px; font-style: normal; font-weight: 500; white-space: nowrap; }
+  .segments > i[data-look] { color: #0f2233; }
+  .segments > i[data-look='clean'] { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--c) 62%, #fff) 0 5px, color-mix(in srgb, var(--c) 34%, #fff) 5px 10px); }
+  .segments > i[data-look='pause'] { background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--c) 80%, #fff) 0 3px, color-mix(in srgb, var(--c) 45%, #fff) 3px 6px); }
+  /* Neukončený záznam je čárkovaný, probíhající výkon má na konci bílou hranu a přejíždějící světlo. */
+  .trip[data-open] .segments { opacity: .6; outline: 1.5px dashed var(--astra-danger); outline-offset: 1px; }
+  .trip[data-running] .segments { border-radius: 6px 0 0 6px; }
+  .trip[data-running] .segments::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 30%, rgb(255 255 255 / 26%) 50%, transparent 70%) no-repeat 0 0 / 300% 100%; box-shadow: inset -2px 0 0 #fff; animation: course-flow 2.8s linear infinite; }
+
+  .now { position: absolute; top: -4px; bottom: -2px; width: 2px; margin-left: -1px; background: var(--astra-accent, var(--astra-brand)); box-shadow: 0 0 10px rgb(63 81 181 / 45%); transition: left .6s linear; animation: course-now .8s cubic-bezier(.2, .8, .2, 1) backwards; transform-origin: top; }
+  .now b { position: absolute; top: 100%; left: 50%; transform: translate(-50%, 3px); padding: 1px 6px; border-radius: 6px; background: var(--astra-brand); color: #fff; font-size: 10px; font-weight: 600; line-height: 15px; white-space: nowrap; }
+  .pointer { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px dashed rgb(var(--astra-ink, 21 52 79) / 45%); }
+  .pointer b { position: absolute; top: -19px; left: 0; display: flex; gap: 8px; padding: 1px 7px; border-radius: 5px; background: var(--stats-text-strong); color: var(--astra-inverse, #fff); font-size: 10px; font-weight: 600; line-height: 15px; white-space: nowrap; }
+  .pointer small { font-size: 10px; font-weight: 400; }
+
+  .card { position: absolute; z-index: 5; top: calc((var(--row) + 1) * var(--pitch) + 2px); display: grid; gap: 2px; width: max-content; min-width: 190px; padding: 11px 13px; border-radius: 8px; background: var(--astra-popover, #fff); box-shadow: var(--astra-popover-edge, 0 0 0 1px rgb(21 52 79 / 10%), 0 18px 44px -14px rgb(15 34 51 / 45%)); color: var(--stats-text); font-size: 12px; animation: course-card .18s cubic-bezier(.2, .8, .2, 1); }
+  .card[data-above] { top: auto; bottom: calc(100% - var(--row) * var(--pitch) + 2px); }
+  .card strong { color: var(--stats-text-strong); font-size: 13px; font-weight: 600; }
+  .card > span { color: var(--stats-muted); }
+  .card ul { display: grid; gap: 4px; margin: 7px 0 0; padding: 8px 0 0; border-top: 1px solid var(--stats-border); list-style: none; }
+  .card li { display: flex; align-items: center; gap: 7px; }
+  .card li i { flex: none; width: 8px; height: 8px; border-radius: 2px; }
+  .card li b { margin-inline-start: auto; padding-inline-start: 18px; color: var(--stats-text-strong); font-weight: 600; }
+  .idle { margin: 8px 0 0; color: var(--stats-muted); font-size: 12px; }
+
+  @media (max-width: 1399px) {
+    :global([data-stats-design='astra']) .course { --head: 172px; --pitch: 50px; --metric: 67px; }
+    .head { gap: 7px; padding-right: 8px; }
+    .head em { display: none; }
+    .head b { font-size: 11px; }
+  }
+  @media (max-width: 1120px) {
+    :global([data-stats-design='astra']) .course { --head: 138px; --metric: 62px; padding-inline: 14px; }
+    .mark { display: none; }
+  }
+  @keyframes course-grow { from { opacity: 0; transform: scaleX(.04); } 60% { opacity: 1; } }
+  @keyframes course-live { from { box-shadow: 0 0 0 0 rgb(63 81 181 / 35%); } 70%, to { box-shadow: 0 0 0 7px transparent; } }
+  @keyframes course-flow { from { background-position: 100% 0; } to { background-position: 0 0; } }
+  @keyframes course-now { from { opacity: 0; transform: scaleY(0); } }
+  @keyframes course-card { from { opacity: 0; } }
+}
+
+/* Styl Přehledu: průběh dne jako karta se zaoblením 14 px. */
+@media screen { :global([data-stats-design='astra']) .course { border-radius: 14px; } }

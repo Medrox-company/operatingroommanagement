@@ -1,8 +1,15 @@
 'use client';
+// i18n-presentation-enabled
+import { tr } from '../lib/i18n/translate';
+import { getAppLocale, getAppLanguage } from '../lib/i18n/language';
+import { useAppLanguage } from '../contexts/LanguageContext';
+
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import ModulePageHeading from './ModulePageHeading';
+import { useMediaQuery } from '../hooks/useMediaQuery';
+import { DevicesDashboard } from './settings/desktop/DevicesDashboard';
 import { 
   Smartphone, 
   Monitor, 
@@ -68,7 +75,7 @@ function formatLastSeen(dateStr: string): string {
   if (diffMins < 60) return `Před ${diffMins} min`;
   if (diffHours < 24) return `Před ${diffHours} hod`;
   if (diffDays < 7) return `Před ${diffDays} dny`;
-  return date.toLocaleDateString('cs-CZ');
+  return date.toLocaleDateString(getAppLocale());
 }
 
 function getDeviceTypeIcon(deviceType: string) {
@@ -77,7 +84,14 @@ function getDeviceTypeIcon(deviceType: string) {
   return Monitor;
 }
 
-const DevicesManager: React.FC<DevicesManagerProps> = ({ onBack }) => {
+/** Počítač má Správu zařízení ve vzhledu Statistik, telefon původní karty. */
+const DevicesManager: React.FC<DevicesManagerProps> = (props) => {
+  const isMobileViewport = useMediaQuery('(max-width: 767px)');
+  return isMobileViewport ? <MobileDevicesManager {...props} /> : <DevicesDashboard />;
+};
+
+const MobileDevicesManager: React.FC<DevicesManagerProps> = ({ onBack }) => {
+  useAppLanguage();
   const confirm = useConfirm();
   const [devices, setDevices] = useState<DeviceInfo[]>([]);
   const [loading, setLoading] = useState(true);
@@ -97,7 +111,7 @@ const DevicesManager: React.FC<DevicesManagerProps> = ({ onBack }) => {
       const id = payload.old.id;
       setDevices((prev) => prev.filter((item) => item.id !== id));
     }
-  });
+  }, () => { void fetchDevices(); });
 
   const fetchDevices = useCallback(async () => {
     try {
@@ -150,12 +164,12 @@ const DevicesManager: React.FC<DevicesManagerProps> = ({ onBack }) => {
   };
 
   const handleDelete = async (id: string) => {
-    if (!(await confirm({
+    if (!(await confirm(tr({
       title: 'Smazat zařízení?',
       description: 'Tato akce je nevratná.',
       confirmLabel: 'Smazat',
       danger: true,
-    }))) return;
+    })))) return;
     try {
       const response = await fetch(`/api/devices?id=${id}`, { method: 'DELETE' });
       if (!response.ok) throw new Error('Failed to delete device');
@@ -176,13 +190,13 @@ const DevicesManager: React.FC<DevicesManagerProps> = ({ onBack }) => {
   return (
     <div className="statistics-module min-h-full w-full pb-10 font-sans">
       <header className="mb-7">
-        <ModulePageHeading icon={Smartphone} kicker="SPRÁVA ZAŘÍZENÍ" title="REGISTROVANÁ" mutedTitle="ZAŘÍZENÍ" />
+        <ModulePageHeading icon={Smartphone} kicker={tr("SPRÁVA ZAŘÍZENÍ")} title={tr("REGISTROVANÁ")} mutedTitle={tr("ZAŘÍZENÍ")} />
       </header>
 
       {/* Stejná lišta jako v Rozpisu sálů a Operačních oborech. */}
       <section className="admin-toolbar hide-scrollbar mb-4 overflow-x-auto rounded-xl border border-white/[0.06] bg-white/[0.025] p-3">
         <div className="flex min-w-max items-center gap-2.5">
-          {([
+          {tr(([
             { label: 'Celkem', value: stats.total, suffix: 'zařízení', icon: Smartphone, color: '#38BDF8' },
             { label: 'Aktivní', value: stats.active, suffix: 'zařízení', icon: Shield, color: '#34D399' },
             { label: 'Online', value: stats.online, suffix: 'zařízení', icon: Activity, color: '#22D3EE' },
@@ -191,22 +205,22 @@ const DevicesManager: React.FC<DevicesManagerProps> = ({ onBack }) => {
             <div key={label} className="relative flex h-[68px] w-[112px] shrink-0 items-center overflow-hidden rounded-lg border border-white/[0.05] bg-black/10 px-3 py-2.5 2xl:w-[128px]">
               <div className="flex w-full items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="truncate text-[8px] font-semibold uppercase tracking-[0.08em] text-white/38" title={label}>{label}</p>
+                  <p className="truncate text-[8px] font-semibold uppercase tracking-[0.08em] text-white/38" title={tr(label)}>{tr(label)}</p>
                   <div className="mt-1.5 flex items-baseline gap-1">
-                    <span className="text-[22px] font-light leading-none tabular-nums text-white/95">{value}</span>
-                    <span className="text-[8px] font-medium text-white/28">{suffix}</span>
+                    <span className="text-[22px] font-light leading-none tabular-nums text-white/95">{tr(value)}</span>
+                    <span className="text-[8px] font-medium text-white/28">{tr(suffix)}</span>
                   </div>
                 </div>
                 <Icon className="h-4 w-4 shrink-0" style={{ color }} strokeWidth={1.5} />
               </div>
             </div>
-          ))}
+          )))}
 
           <div className="ml-1 h-10 w-px shrink-0 bg-white/[0.07]" aria-hidden="true" />
 
           <div className="w-[104px] shrink-0">
-            <h2 className="text-[11px] font-semibold leading-tight text-white/92">Registrovaná zařízení</h2>
-            <p className="mt-1 text-[8px] leading-tight text-white/38">Přístupy do aplikace</p>
+            <h2 className="text-[11px] font-semibold leading-tight text-white/92">{tr("Registrovaná zařízení")}</h2>
+            <p className="mt-1 text-[8px] leading-tight text-white/38">{tr("Přístupy do aplikace")}</p>
           </div>
 
           <button
@@ -214,7 +228,7 @@ const DevicesManager: React.FC<DevicesManagerProps> = ({ onBack }) => {
             onClick={fetchDevices}
             disabled={loading}
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/[0.06] bg-white/[0.025] text-white/42 hover:text-white disabled:opacity-40"
-            aria-label="Obnovit seznam zařízení"
+            aria-label={tr("Obnovit seznam zařízení")}
           >
             <RotateCcw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
@@ -225,39 +239,36 @@ const DevicesManager: React.FC<DevicesManagerProps> = ({ onBack }) => {
       <div className="mb-4 flex gap-3 rounded-xl border border-white/[0.06] bg-white/[0.025] p-3.5">
         <Info className="w-5 h-5 text-blue-400 shrink-0 mt-0.5" />
         <div className="text-sm text-white/70 leading-relaxed">
-          <strong className="text-white">Jak to funguje:</strong> Každé zařízení se automaticky zaregistruje při prvním přístupu do aplikace. 
-          Zařízení s <span className="text-purple-400">nainstalovanou PWA</span> jsou označena fialovou ikonou.
-          <span className="text-cyan-400"> Online</span> zařízení byla aktivní v posledních 5 minutách.
-        </div>
+          <strong className="text-white">{tr("Jak to funguje:")}</strong>{tr(" Každé zařízení se automaticky zaregistruje při prvním přístupu do aplikace. Zařízení s ")}<span className="text-purple-400">{tr("nainstalovanou PWA")}</span>{tr(" jsou označena fialovou ikonou.")}<span className="text-cyan-400">{tr(" Online")}</span>{tr(" zařízení byla aktivní v posledních 5 minutách.")}</div>
       </div>
 
       {/* Error */}
-      {error && (
+      {tr(error && (
         <div className="mb-4 flex items-center gap-3 rounded-xl border border-amber-300/15 bg-amber-300/[0.045] p-3.5 text-xs text-amber-100/85">
           <AlertTriangle className="w-5 h-5" />
-          <span>{error}</span>
+          <span>{tr(error)}</span>
         </div>
-      )}
+      ))}
 
       {/* Loading */}
-      {loading && (
+      {tr(loading && (
         <div className="flex items-center justify-center py-12">
           <Loader2 className="w-8 h-8 animate-spin text-blue-400" />
         </div>
-      )}
+      ))}
 
       {/* Empty state */}
-      {!loading && devices.length === 0 && (
+      {tr(!loading && devices.length === 0 && (
         <div className="text-center py-12">
           <Smartphone className="w-12 h-12 text-white/20 mx-auto mb-4" />
-          <p className="text-white/50">Zatím nebyla registrována žádná zařízení</p>
+          <p className="text-white/50">{tr("Zatím nebyla registrována žádná zařízení")}</p>
         </div>
-      )}
+      ))}
 
       {/* Devices list */}
-      {!loading && devices.length > 0 && (
+      {tr(!loading && devices.length > 0 && (
         <div className="space-y-3">
-          {devices.map((device) => {
+          {tr(devices.map((device) => {
             const isCurrentDevice = device.device_id === currentDeviceId;
             const online = isDeviceOnline(device.last_seen_at);
             const DeviceIcon = getDeviceTypeIcon(device.device_type);
@@ -276,11 +287,10 @@ const DevicesManager: React.FC<DevicesManagerProps> = ({ onBack }) => {
                 }`}
               >
                 {/* Current Device Badge */}
-                {isCurrentDevice && (
+                {tr(isCurrentDevice && (
                   <div className="absolute -top-2 -right-2 px-2 py-0.5 rounded-full bg-blue-500 text-[10px] font-bold uppercase tracking-wider text-white">
-                    Toto zařízení
-                  </div>
-                )}
+                    {tr("Toto zařízení")}</div>
+                ))}
 
                 <div className="flex items-start gap-4">
                   {/* Icon */}
@@ -294,7 +304,7 @@ const DevicesManager: React.FC<DevicesManagerProps> = ({ onBack }) => {
 
                   {/* Info */}
                   <div className="flex-1 min-w-0">
-                    {editingId === device.id ? (
+                    {tr(editingId === device.id ? (
                       <div className="flex items-center gap-2">
                         <input
                           type="text"
@@ -323,38 +333,38 @@ const DevicesManager: React.FC<DevicesManagerProps> = ({ onBack }) => {
                     ) : (
                       <div className="flex items-center gap-2">
                         <h3 className="font-bold text-white truncate text-lg">
-                          {device.device_name || 'Neznámé zařízení'}
+                          {tr(device.device_name || 'Neznámé zařízení')}
                         </h3>
-                        {online && (
-                          <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" title="Online" />
-                        )}
-                        {device.is_pwa_installed && (
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase bg-purple-500/20 text-purple-300">PWA</span>
-                        )}
+                        {tr(online && (
+                          <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" title={tr("Online")} />
+                        ))}
+                        {tr(device.is_pwa_installed && (
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase bg-purple-500/20 text-purple-300">{tr("PWA")}</span>
+                        ))}
                       </div>
-                    )}
+                    ))}
 
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-white/40">
-                      <span>{device.platform}</span>
+                      <span>{tr(device.platform)}</span>
                       <span>•</span>
-                      <span>{device.browser}</span>
+                      <span>{tr(device.browser)}</span>
                       <span>•</span>
-                      <span>{formatLastSeen(device.last_seen_at)}</span>
+                      <span>{tr(formatLastSeen(device.last_seen_at))}</span>
                     </div>
                     
                     {/* Detailed info */}
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 pt-2 border-t border-white/5 text-xs text-white/30">
-                      {device.ip_address && (
+                      {tr(device.ip_address && (
                         <div className="flex items-center gap-1">
                           <Globe className="w-3 h-3" />
-                          <span>{device.ip_address}</span>
+                          <span>{tr(device.ip_address)}</span>
                         </div>
-                      )}
+                      ))}
                       <div className="flex items-center gap-1">
-                        <span>ID: {device.device_id.slice(0, 12)}...</span>
+                        <span>{tr("ID: ")}{tr(device.device_id.slice(0, 12))}...</span>
                       </div>
                       <div className="flex items-center gap-1">
-                        <span>Registrace: {new Date(device.created_at).toLocaleDateString('cs-CZ')}</span>
+                        <span>{tr("Registrace: ")}{tr(new Date(device.created_at).toLocaleDateString(getAppLocale()))}</span>
                       </div>
                     </div>
                   </div>
@@ -364,7 +374,7 @@ const DevicesManager: React.FC<DevicesManagerProps> = ({ onBack }) => {
                     <button
                       onClick={() => { setEditingId(device.id); setEditName(device.device_name || ''); }}
                       className="p-2 rounded-lg bg-white/5 text-white/40 hover:bg-white/10 hover:text-white transition-colors"
-                      title="Přejmenovat"
+                      title={tr("Přejmenovat")}
                     >
                       <Edit3 className="w-4 h-4" />
                     </button>
@@ -375,26 +385,26 @@ const DevicesManager: React.FC<DevicesManagerProps> = ({ onBack }) => {
                           ? 'bg-amber-500/10 text-amber-400 hover:bg-amber-500/20'
                           : 'bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20'
                       }`}
-                      title={device.is_active ? 'Deaktivovat' : 'Aktivovat'}
+                      title={tr(device.is_active ? 'Deaktivovat' : 'Aktivovat')}
                     >
-                      {device.is_active ? <ShieldOff className="w-4 h-4" /> : <Shield className="w-4 h-4" />}
+                      {tr(device.is_active ? <ShieldOff className="w-4 h-4" /> : <Shield className="w-4 h-4" />)}
                     </button>
-                    {!isCurrentDevice && (
+                    {tr(!isCurrentDevice && (
                       <button
                         onClick={() => handleDelete(device.id)}
                         className="p-2 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20 transition-colors"
-                        title="Smazat"
+                        title={tr("Smazat")}
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
-                    )}
+                    ))}
                   </div>
                 </div>
               </motion.div>
             );
-          })}
+          }))}
         </div>
-      )}
+      ))}
     </div>
   );
 };

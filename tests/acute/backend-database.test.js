@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync, spawn } from 'node:child_process';
 import test from 'node:test';
+import { localPostgresTestDatabase } from '../helpers/local-postgres-server.js';
 
 const PG_BIN = process.env.ACUTE_TEST_PG_BIN || '/opt/homebrew/bin';
 const available = ['initdb', 'pg_ctl', 'psql'].every(name => existsSync(join(PG_BIN, name)));
@@ -14,19 +15,23 @@ test('acute migration and RPC work on isolated PostgreSQL: atomic reorder, versi
   // Brand-new synthetic local cluster, no .env, no network listener or production credentials.
   const directory = mkdtempSync(join(tmpdir(), 'orm-acute-postgres-'));
   const cluster = join(directory, 'cluster');
-  const run = (name, args, options = {}) => spawnSync(join(PG_BIN, name), args, { encoding: 'utf8', ...options });
-  const connection = ['-h', directory, '-p', '55585', '-U', 'acute_test_owner', '-d', 'postgres', '-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1'];
+  // Bez platného LC_ALL se PostgreSQL na macOS nespustí (postmaster became multithreaded).
+  const run = (name, args, options = {}) => spawnSync(join(PG_BIN, name), args, { encoding: 'utf8', env: { ...process.env, LC_ALL: 'C' }, ...options });
+  const localDatabase = localPostgresTestDatabase(PG_BIN, 'acute');
+  const connection = localDatabase?.connection ?? ['-h', directory, '-p', '55585', '-U', 'acute_test_owner', '-d', 'postgres', '-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1'];
   const query = (sql, expectSuccess = true) => {
-    const result = run('psql', connection, { input: sql });
+    const result = run('psql', connection, { input: localDatabase ? localDatabase.sql(sql) : sql });
     if (expectSuccess) assert.equal(result.status, 0, result.stderr);
     return result;
   };
   let started = false;
   try {
+    if (!localDatabase) {
     const init = run('initdb', ['-D', cluster, '-A', 'trust', '-U', 'acute_test_owner', '--no-locale']);
     assert.equal(init.status, 0, init.stderr);
     const start = run('pg_ctl', ['-D', cluster, '-l', join(directory, 'server.log'), '-o', `-k ${directory} -p 55585 -c listen_addresses=''`, '-w', 'start']);
     assert.equal(start.status, 0, start.stderr); started = true;
+    }
     query(`
       CREATE ROLE anon NOLOGIN;
       CREATE ROLE authenticated NOLOGIN;
@@ -94,7 +99,7 @@ test('acute migration and RPC work on isolated PostgreSQL: atomic reorder, versi
       const child = spawn(join(PG_BIN, 'psql'), connection, { stdio: ['pipe', 'pipe', 'pipe'] });
       let stdout = '', stderr = '';
       child.stdout.on('data', chunk => { stdout += chunk; }); child.stderr.on('data', chunk => { stderr += chunk; });
-      child.on('exit', status => resolve({ status, stdout, stderr })); child.stdin.end(rpcSQL(command, 'b'));
+      child.on('exit', status => resolve({ status, stdout, stderr })); child.stdin.end(localDatabase ? localDatabase.sql(rpcSQL(command, 'b')) : rpcSQL(command, 'b'));
     });
     const raced = await Promise.all([concurrent({ action: 'create', expectedRevision: 0, input: baseInput }), concurrent({ action: 'create', expectedRevision: 0, input: baseInput })]);
     assert.equal(raced.filter(result => result.status === 0).length, 1);
@@ -116,6 +121,7 @@ test('acute migration and RPC work on isolated PostgreSQL: atomic reorder, versi
   } finally {
     if (started) run('pg_ctl', ['-D', cluster, '-m', 'fast', '-w', 'stop']);
     // Exact newly-created temporary directory, never a workspace or user path.
+    localDatabase?.close();
     rmSync(directory, { recursive: true, force: true });
   }
 });

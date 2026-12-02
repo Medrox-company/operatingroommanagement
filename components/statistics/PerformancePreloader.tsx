@@ -1,5 +1,11 @@
+
+// i18n-presentation-enabled
+import { tr } from '../../lib/i18n/translate';
+import { getAppLocale, getAppLanguage } from '../../lib/i18n/language';
+import { useAppLanguage } from '../../contexts/LanguageContext';
 import React from 'react';
 import type { StatusHistoryProgress } from '../../lib/db';
+import { loaderDial } from './loader-dial';
 
 export interface PerformancePreloaderProps {
   progress?: StatusHistoryProgress;
@@ -7,10 +13,11 @@ export interface PerformancePreloaderProps {
   compact?: boolean;
 }
 
-const recordsFormatter = new Intl.NumberFormat('cs-CZ');
+const recordsFormatter = new Intl.NumberFormat(getAppLocale());
 
 /** Observes the paginated history load; never advances by an elapsed-time estimate. */
 export function PerformancePreloader({ progress, workflowLoading = false, compact = false }: PerformancePreloaderProps) {
+  useAppLanguage();
   const loaded = progress && Number.isFinite(progress.loaded) ? Math.max(0, Math.floor(progress.loaded)) : 0;
   const total = progress?.total != null && Number.isFinite(progress.total) && progress.total >= 0
     ? Math.floor(progress.total) : null;
@@ -29,32 +36,17 @@ export function PerformancePreloader({ progress, workflowLoading = false, compac
     <div
       className={`stats-performance-loader${compact ? ' stats-performance-loader--compact' : ''}`}
       role="progressbar"
-      aria-label="Načítání historie výkonů"
+      aria-label={tr("Načítání historie výkonů")}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={percent ?? undefined}
-      aria-valuetext={[percent !== null ? `${percent} %` : null, phase, recordLabel].filter(Boolean).join(' · ')}
+      aria-valuetext={tr([percent !== null ? `${percent} %` : null, phase, recordLabel].filter(Boolean).join(' · '))}
     >
-      <div className="stats-performance-loader-ring">
-        <span className={`stats-performance-loader-orbit${percent === null ? ' stats-performance-loader-orbit--indeterminate' : ''}`} aria-hidden="true">
-          <svg viewBox="0 0 128 128" focusable="false">
-            <circle className="stats-performance-loader-track" cx="64" cy="64" r="56" fill="none" strokeWidth="3" />
-            <circle
-              className="stats-performance-loader-arc"
-              cx="64" cy="64" r="56" fill="none" strokeWidth="3.5" strokeLinecap="round"
-              pathLength="100" strokeDasharray="100" strokeDashoffset={100 - (percent ?? 24)}
-              transform="rotate(-90 64 64)"
-            />
-          </svg>
-        </span>
-        <span className="stats-performance-loader-value" aria-hidden="true">
-          {percent !== null ? <>{percent}<span className="stats-performance-loader-percent">%</span></> : '…'}
-        </span>
-      </div>
+      {loaderDial(percent)}
       <div className="stats-performance-loader-copy">
-        <p className="stats-performance-loader-phase">{phase}</p>
-        {recordLabel ? <p className="stats-performance-loader-records">{recordLabel}</p> : null}
-        {!compact ? <p className="stats-performance-loader-hint">Historie událostí · posledních 12 kalendářních měsíců</p> : null}
+        <p className="stats-performance-loader-phase">{tr(phase)}</p>
+        {tr(recordLabel ? <p className="stats-performance-loader-records">{tr(recordLabel)}</p> : null)}
+        {tr(!compact ? <p className="stats-performance-loader-hint">{tr("Historie událostí · posledních 12 kalendářních měsíců")}</p> : null)}
       </div>
     </div>
   );

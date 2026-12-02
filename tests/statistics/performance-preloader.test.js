@@ -1,3 +1,5 @@
+import { loaderDialModule } from '../helpers/loader-dial.js';
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -13,7 +15,8 @@ const code = ts.transpileModule(source, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React, esModuleInterop: true },
 }).outputText;
 const module = { exports: {} };
-new Function('require', 'exports', 'module', code)(name => {
+new LocalizedFunction('require', 'exports', 'module', code)(name => {
+  if (name === './loader-dial') return loaderDialModule;
   assert.equal(name, 'react', `The preloader should not need a runtime dependency on ${name}`);
   return React;
 }, module.exports, module);
@@ -122,6 +125,38 @@ test('circular progress keeps SVG geometry finite and decorative', () => {
     assert.ok(cx - radius >= left && cx + radius <= left + width);
     assert.ok(cy - radius >= top && cy + radius <= top + height);
   }
+});
+
+test('dial ticks light up only by the fetched share and never without a known total', () => {
+  const lit = progress => elements(render(progress).tree, node => node.type === 'line' && node.props['data-on']).length;
+  const ticks = elements(render(undefined).tree, node => node.type === 'line').length;
+  assert.equal(lit(undefined), 0);
+  assert.equal(lit({ loaded: 1000, total: null, complete: false }), 0);
+  assert.equal(lit({ loaded: 1000, total: 2500, complete: false }), Math.round(ticks * .4));
+  assert.equal(lit({ loaded: 2500, total: 2500, complete: true }), ticks);
+});
+
+test('every endless animation of the preloader stops with reduced motion', () => {
+  const endless = new Set();
+  const stopped = new Set();
+  css.walkDecls('animation', declaration => {
+    const reduced = declaration.parent.parent?.type === 'atrule' && declaration.parent.parent.params.includes('prefers-reduced-motion');
+    for (const selector of declaration.parent.selectors ?? []) {
+      if (reduced && declaration.value === 'none') stopped.add(selector.replace(/\[data-state[^\]]*\] /, ''));
+      else if (/infinite/.test(declaration.value)) endless.add(selector.replace(/\[data-state[^\]]*\] /, ''));
+    }
+  });
+  assert.ok(endless.size >= 4);
+  assert.deepEqual([...endless].filter(selector => !stopped.has(selector)), []);
+});
+
+test('numbers and texts never animate and keep their elements while records arrive', () => {
+  css.walkDecls(/^(animation|transition)$/, declaration => {
+    if (declaration.value === 'none') return;
+    for (const selector of declaration.parent.selectors ?? []) assert.doesNotMatch(selector, /-(value|number|percent|copy|phase|records|hint)$/);
+  });
+  const keys = loaded => elements(render({ loaded, total: 2500, complete: false }).tree, node => /-(number|phase|records)$/.test(node.props.className ?? '')).map(node => node.key);
+  assert.deepEqual(keys(1000), keys(2000));
 });
 
 test('preloader respects reduced motion and its compact layout can wrap', () => {

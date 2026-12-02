@@ -20,6 +20,10 @@ Before continuing timeline or large-screen design work, read `docs/design/timeli
 
 The user asks to transfer the Editor aplikace Operatingroom design into Operatingroom Management. Mobile defaults to a quiet light blue-grey mist theme while explicit saved dark/light preferences persist. Room cards use gentle whole-surface gradients from the hospital's actual workflow colors, complete names, a named phase, and two compact side-by-side time metrics. Offer persisted two-column and horizontal-card layouts. Keep clinical callbacks, permissions, phase logic, long-press quick actions, emergency priority and desktop layout. The isolated `scripts/cliniq-preview` uses synthetic data and aliases only within its own Vite config; it must never import production credentials or send clinical changes. Its circular detail is a design demonstration, separate from the production clinical detail.
 
+## Decision — Classic mobile design removed, 2026-12-01
+
+The user asked to remove the default Classic mobile appearance entirely. Cliniq is now the only mobile design: `app/layout.tsx` renders `<html data-app-design="cliniq">` and drops the old `or-app-design` key, `hooks/useAppDesign.ts` is gone, and MobileRoomOverview, MobileNav and TimelineModule have no Classic branch. The `html[data-app-design="cliniq"]` CSS selectors stay as they are (the attribute is now constant). This supersedes the two 2026-10-07 notes below where they call Cliniq optional or Classic the default.
+
 ## Correction — additional design, 2026-10-07
 
 Cliniq is an OPTIONAL appearance of the existing functional mobile app, never a replacement app or fixture. Original design and original theme defaults remain the default. Persist `or-app-design` independently of light/dark. Both designs use the same authenticated App, providers, room data, permissions, navigation, handlers and clinical detail. Apply Cliniq via `html[data-app-design="cliniq"]` only. A synthetic design study is QA material, not the app to present as the result.

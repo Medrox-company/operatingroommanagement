@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -13,7 +14,7 @@ function load(path, dependencies = {}) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React, esModuleInterop: true },
   });
   const module = { exports: {} };
-  new Function('require', 'module', 'exports', outputText)(name => {
+  new LocalizedFunction('require', 'module', 'exports', outputText)(name => {
     assert.ok(Object.hasOwn(dependencies, name), `Unexpected dependency: ${name}`);
     return dependencies[name];
   }, module, module.exports);
@@ -121,25 +122,23 @@ test('desktop and phone dashboards share the projection without per-card data fe
   assert.match(dashboardSource, /acuteByRoom\?: ReadonlyMap<string, AcuteDashboardRoomSummary>/);
   assert.match(dashboardSource, /acuteSummary=\{acuteByRoom\?\.get\(room\.id\)\}/);
   assert.match(dashboardSource, /<MobileRoomOverview[^>]+acuteByRoom=\{acuteByRoom\}/);
-  assert.match(dashboardSource, /useDashboardGridLayout\([^\n]+acuteByRoom\?\.size \? 360 : 280\)/);
+  assert.match(dashboardSource, /useDashboardGridLayout\([\s\S]*?acuteByRoom\?\.size \? 360 : desktopCards \? 200 : 280,\s*desktopCards \? 'ios' : 'default'/);
   assert.match(card, /prev\.acuteSummary === next\.acuteSummary/);
   assert.match(mobile, /<AcuteDashboardBadge summary=\{acuteSummary\} mobile/);
   assert.match(mobile, /acuteDashboardDescription\(acuteSummary\)/);
   for (const source of [card, mobile]) assert.doesNotMatch(source, /useAcuteRequests|useAcuteCycleLinks|fetch\(/);
 });
 
-test('acute evidence yields space without changing the corner controls, ring fill or phone design', () => {
+test('acute evidence badge stays compact without changing card controls or the phone design', () => {
   const css = postcss.parse(read('components/room/acute-dashboard-badge.module.css'));
   const declarations = selector => {
     const result = {};
     css.walkRules(rule => { if (rule.selector === selector) rule.walkDecls(decl => { result[decl.prop] = decl.value; }); });
     return result;
   };
-  assert.equal(declarations('.cardWithAcute')['min-height'], undefined, 'Minimum height is uniform for the whole grid, never per card');
   assert.equal(declarations('.badge')['min-width'], '0');
   assert.equal(declarations('.procedure')['text-overflow'], 'ellipsis');
   assert.equal(declarations('.mobile .procedure')['white-space'], 'normal');
-  assert.match(declarations('.cardWithAcute :global(.dashboard-workspace-cycle-indicator)').width, /100cqh - 24px/);
-  assert.match(declarations('.cardWithAcute :global(.dashboard-workspace-cycle-indicator)').width, /max\(84px,/);
+  assert.doesNotMatch(css.toString(), /cardWithAcute|dashboard-workspace/, 'The retired workspace card styles must not return');
   assert.doesNotMatch(css.toString(), /corner-control|corner-action|transform:|animation:|backdrop-filter:/);
 });

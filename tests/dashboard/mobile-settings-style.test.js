@@ -1,10 +1,12 @@
+import { readCzechPresentationFile } from '../helpers/presentation-source.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import postcss from 'postcss';
 
-const source = readFileSync(new URL('../../components/SettingsPage.tsx', import.meta.url), 'utf8');
-const css = postcss.parse(readFileSync(new URL('../../components/mobile/mobile-settings.css', import.meta.url), 'utf8'));
+const source = readCzechPresentationFile(new URL('../../components/SettingsPage.tsx', import.meta.url), 'utf8');
+const carousel = readCzechPresentationFile(new URL('../../components/settings/desktop/SettingsCarousel.tsx', import.meta.url), 'utf8');
+const css = postcss.parse(readCzechPresentationFile(new URL('../../components/mobile/mobile-settings.css', import.meta.url), 'utf8'));
 
 function declarationsFor(selector) {
   const declarations = {};
@@ -29,7 +31,7 @@ test('Settings presentation rules are phone-only and do not override carousel tr
 test('mobile uses grid header and selected administration modules are excluded', () => {
   assert.match(source, /title="Nastavení" description="Správa provozu, personálu a systému" showDesignSelector=\{false\}/);
   assert.match(source, /data-settings-landing=\{selectedModule \? undefined : effectiveLandingView\}/);
-  assert.match(source, /<header className="mb-7 hidden md:block">/);
+  assert.match(source, /effectiveLandingView === 'grid' && isDesktop \? \(\s*<ModuleWrapper>\s*<SettingsDashboard/, 'počítač má vlastní rozcestník');
   const wrapper = declarationsFor('.settings-page-root[data-settings-landing="grid"] > .settings-module-wrapper');
   assert.equal(wrapper.padding, 'calc(18px + env(safe-area-inset-top, 0px)) 20px calc(20px + env(safe-area-inset-bottom, 0px))');
 });
@@ -55,9 +57,10 @@ test('module access, grid filtering, view switching and carousel input handlers 
   assert.match(source, /return permissionId \? hasSubmoduleAccess\(permissionId\) : false/);
   assert.match(source, /onClick=\{\(\) => setLandingView\(value\)\}/);
   assert.match(source, /if \(group !== 'all' && item.group !== group\) return false/);
-  assert.match(source, /onClick=\{\(\) => isActive \? setSelectedModule\(setting.id\) : goToModule\(index\)\}/);
-  assert.match(source, /onKeyDown=\{/);
-  assert.match(source, /onWheel=\{/);
-  assert.match(source, /onPointerUp=\{/);
-  assert.match(source, /transform: `translate3d\(/);
+  assert.match(carousel, /onClick=\{\(\) => isActive \? onOpen\(id\) : goTo\(index\)\}/);
+  assert.match(carousel, /onKeyDown=\{/);
+  assert.match(carousel, /onWheel=\{/);
+  assert.match(carousel, /onPointerUp=\{/);
+  assert.match(carousel, /carouselPlacement\(index, activeIndex, count\)/);
+  assert.match(readFileSync(new URL('../../lib/carousel-layout.ts', import.meta.url), 'utf8'), /transform: `translate3d\(/);
 });

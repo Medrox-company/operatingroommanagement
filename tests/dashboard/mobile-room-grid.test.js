@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -25,7 +26,7 @@ function compile(sourceText, filename, dependencies = {}, globals = {}) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React, esModuleInterop: true },
   });
   const mod = { exports: {} };
-  new Function('require', 'exports', 'module', ...Object.keys(globals), outputText)(name => {
+  new LocalizedFunction('require', 'exports', 'module', ...Object.keys(globals), outputText)(name => {
     assert.ok(Object.hasOwn(dependencies, name), `Unexpected runtime dependency: ${name}`);
     return dependencies[name];
   }, mod.exports, mod, ...Object.values(globals));
@@ -48,7 +49,7 @@ function MobileRoomOrbit() { return null; }
 // Execute the actual component against deterministic hook/context adapters and
 // real React elements. This is a render-tree/wiring test, not a substitute for
 // browser layout or focus-trap verification. No backend is imported.
-function renderOverview(rooms, { loaded = true, filter = 'all', layout = 'grid', design = 'classic', acuteByRoom, canMessage = false } = {}) {
+function renderOverview(rooms, { loaded = true, filter = 'all', layout = 'grid', acuteByRoom, canMessage = false } = {}) {
   let stateIndex = 0;
   const state = [layout, filter, null];
   const mutations = [];
@@ -83,7 +84,6 @@ function renderOverview(rooms, { loaded = true, filter = 'all', layout = 'grid',
     // Světlý i tmavý mobilní motiv vybírá barvu písma v barevném pruhu karty.
     // V testu držíme světlý motiv, na který jsou očekávané hodnoty psané.
     '../../hooks/useIsMobileDark': { useIsMobileDark: () => false },
-    '../../hooks/useAppDesign': { useAppDesign: () => ({ design }) },
     './MobileRoomQuickActions': { __esModule: true, default: QuickActions },
     '../../lib/mobile-room-display': display,
     '../../lib/mobile-room-phase-visual': phaseVisual,
@@ -154,10 +154,10 @@ test('room cards form two equal columns only below the desktop breakpoint', () =
   assert.equal(list.padding, '0');
   const columns = rules.flatMap(rule => rule.nodes.filter(node => node.prop === 'grid-template-columns').map(node => node.value));
   assert.deepEqual(columns, ['repeat(2, minmax(0, 1fr))'], 'Small screens must retain both columns');
-  assert.match(source, /className=\{`mobile-room-overview md:hidden\$\{cliniq \? ' mobile-room-overview-orbit' : ''\}`\}/, 'The new overview is an optional Cliniq marker, not a replacement for the classic phone shell');
+  assert.match(source, /className="mobile-room-overview mobile-room-overview-orbit md:hidden"/, 'Cliniq is the only phone overview; the Classic shell was removed');
 });
 
-test('iOS cards retain common geometry and vertically stack identity and timing band', () => {
+test('iOS cards retain common geometry and put identity before the orbit footer', () => {
   const card = declarationsFor(css, '.mro-room');
   assert.equal(card.display, 'flex');
   assert.equal(card['flex-direction'], 'column');
@@ -176,20 +176,18 @@ test('iOS cards retain common geometry and vertically stack identity and timing 
   const [renderedCard] = byClass(tree, 'mro-room');
   assert.ok(hasClass(renderedCard, 'm-unified-card'));
   assert.deepEqual(children(renderedCard).map(node => node.props.className), ['mro-room-open']);
-  assert.deepEqual(children(children(renderedCard)[0]).map(node => node.props.className), ['mro-room-identity', 'mro-room-time']);
-  const metrics = byClass(renderedCard, 'mro-room-metric');
-  assert.deepEqual(metrics.map(metric => text(children(metric)[0])), ['Uplynulo', 'Odhad konce']);
+  assert.equal(children(children(renderedCard)[0])[0].props.className, 'mro-room-identity');
+  assert.equal(byClass(renderedCard, 'mro-room-time').length, 0, 'The Classic timing band was removed');
+  assert.equal(byClass(renderedCard, 'mro-room-metric').length, 0);
+  assert.match(text(byClass(renderedCard, 'mro-orbit-end')[0]), /Odhad konce.*Uplynulo/);
 });
 
-test('classic stays a two-column grid, while optional Cliniq exposes persisted layout controls', () => {
+test('the overview exposes persisted grid/rows layout controls', () => {
   const longName = 'GYNEKOLOGIE HLAVNÍ – OPERAČNÍ SÁL';
-  const classic = renderOverview([room('one', { name: longName })], { layout: 'rows' });
-  assert.equal(byClass(classic.tree, 'mro-room-list')[0].props['data-layout'], 'grid');
-  assert.equal(byClass(classic.tree, 'mro-layout-toggle').length, 0);
-  const cliniq = renderOverview([room('one', { name: longName })], { design: 'cliniq', layout: 'rows' });
+  const cliniq = renderOverview([room('one', { name: longName })], { layout: 'rows' });
   assert.equal(byClass(cliniq.tree, 'mro-room-list')[0].props['data-layout'], 'rows');
   assert.equal(text(byClass(cliniq.tree, 'm-unified-card-title')[0]), longName);
-  assert.equal(byClass(cliniq.tree, 'mro-room-metric').length, 0, 'Only optional Cliniq uses the new orbit footer instead of the classic timing band');
+  assert.equal(byClass(cliniq.tree, 'mro-room-metric').length, 0, 'The orbit footer replaces the removed Classic timing band');
   assert.match(text(byClass(cliniq.tree, 'mro-orbit-end')[0]), /Odhad konce.*Uplynulo/);
   assert.equal(findAll(cliniq.tree, node => node.type === MobileRoomOrbit).length, 1);
   const toggle = byClass(cliniq.tree, 'mro-layout-toggle')[0];
@@ -307,12 +305,10 @@ test('semantic phase colors and real elapsed/end times survive the layout change
   ]);
   const { tree, render, QuickActions } = overview;
   const cards = byClass(tree, 'mro-room');
-  assert.deepEqual(cards.map(card => byClass(card, 'mro-status-dot')[0].props.style.background), ['#00D6C4', '#B51A68', '#20ACD5', '#B88512', '#E5484D']);
-  const values = card => byClass(card, 'mro-room-metric').map(metric => text(children(metric)[1]));
-  assert.deepEqual(values(cards[0]), ['—', '—']);
-  assert.deepEqual(values(cards[1]), ['01:24', '12:30']);
-  assert.equal(text(byClass(cards[2], 'mro-phase-name')[0]), 'Pauza');
-  assert.equal(declarationsFor(css, '.mro-phase-label').color, 'var(--m-text)');
+  const footer = card => text(byClass(card, 'mro-orbit-end')[0]);
+  assert.match(footer(cards[0]), /Odhad konce—/);
+  assert.match(footer(cards[1]), /12:30.*Uplynulo 01:24/);
+  assert.equal(findAll(tree, node => node.type === MobileRoomOrbit).length, 5);
   assert.equal(cards[4].props['data-emergency'], true);
   for (const [index, labels] of [[3, ['Stav nouze', 'Odemknout sál']], [4, ['Zrušit stav nouze', 'Uzamknout sál']]]) {
     byClass(cards[index], 'mro-room-open')[0].props.onKeyDown({ key: 'ContextMenu', preventDefault() {} });

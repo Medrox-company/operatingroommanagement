@@ -1,3 +1,8 @@
+
+// i18n-presentation-enabled
+import { t, tr } from '../lib/i18n/translate';
+import { getAppLocale, getAppLanguage } from '../lib/i18n/language';
+import { useAppLanguage } from '../contexts/LanguageContext';
 import React, { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -10,6 +15,8 @@ import type { SkillLevel } from '../types';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { useHospital } from '../contexts/HospitalContext';
 import ModulePageHeading from './ModulePageHeading';
+import { useMediaQuery } from '../hooks/useMediaQuery';
+import { StaffDashboard } from './settings/desktop/StaffDashboard';
 
 // Types from database
 interface StaffMember {
@@ -64,6 +71,7 @@ const StaffRow: React.FC<{
   onEdit: () => void;
   onToggleActive: () => void;
 }> = ({ member, onEdit, onToggleActive }) => {
+  useAppLanguage();
   const isDoctor = member.role === 'DOCTOR';
   const accent = isDoctor ? COLORS.cyan : COLORS.amber;
   const RoleIcon = isDoctor ? Stethoscope : Heart;
@@ -80,12 +88,12 @@ const StaffRow: React.FC<{
           className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border text-[10px] font-bold tracking-[0.06em]"
           style={{ color: accent, background: `${accent}0d`, borderColor: `${accent}26` }}
         >
-          {staffInitials(member.name)}
+          {tr(staffInitials(member.name))}
         </span>
         <div className="min-w-0">
-          <p className="truncate text-[12px] font-semibold text-white/88">{member.name}</p>
+          <p className="truncate text-[12px] font-semibold text-white/88">{tr(member.name)}</p>
           <p className="mt-0.5 truncate text-[8px] font-semibold uppercase tracking-[0.15em] text-white/28">
-            {isDoctor ? 'Anesteziologie' : 'Sálová péče'}
+            {tr(isDoctor ? 'Anesteziologie' : 'Sálová péče')}
           </p>
         </div>
       </div>
@@ -93,14 +101,14 @@ const StaffRow: React.FC<{
       <div className="flex min-w-0 items-center gap-2.5 pr-4">
         <RoleIcon className="h-3.5 w-3.5 shrink-0" style={{ color: accent }} />
         <span className="truncate text-[10px] font-medium text-white/60">
-          {isDoctor ? 'Anesteziologický lékař' : 'Sálová sestra'}
+          {tr(isDoctor ? 'Anesteziologický lékař' : 'Sálová sestra')}
         </span>
       </div>
 
       <div className="pr-5">
         <div className="flex items-center justify-between gap-2 text-[10px] font-semibold tabular-nums text-white/70">
-          <span>{availability}%</span>
-          <span className="text-[8px] font-medium text-white/25">kapacita</span>
+          <span>{tr(availability)}%</span>
+          <span className="text-[8px] font-medium text-white/25">{tr("kapacita")}</span>
         </div>
         <div className="mt-1.5 h-px overflow-hidden bg-white/[0.08]">
           <div className="h-full" style={{ width: `${availability}%`, background: availabilityColor }} />
@@ -108,14 +116,14 @@ const StaffRow: React.FC<{
       </div>
 
       <p className={`truncate pr-4 text-[10px] font-medium ${absenceDays > 0 ? 'text-amber-200/70' : 'text-white/34'}`}>
-        {absenceDays > 0 ? `PN ${member.sick_leave_days ?? 0} · Dovolená ${member.vacation_days ?? 0}` : 'Bez absence'}
+        {tr(absenceDays > 0 ? `PN ${member.sick_leave_days ?? 0} · Dovolená ${member.vacation_days ?? 0}` : 'Bez absence')}
       </p>
 
       <div className="flex min-w-0 items-center gap-1.5 pr-3">
-        {skillMeta && <span className={`rounded-md border px-2 py-1 text-[8px] font-bold ${skillMeta.bgColor} ${skillMeta.color}`}>{skillMeta.label}</span>}
-        {member.is_recommended && <span title="Doporučený"><Star className="h-3 w-3 text-amber-300/75" /></span>}
-        {member.is_external && <span title="Externí pracovník"><MapPin className="h-3 w-3 text-orange-300/75" /></span>}
-        {!skillMeta && !member.is_recommended && !member.is_external && <span className="text-[9px] text-white/24">Standardní</span>}
+        {tr(skillMeta && <span className={`rounded-md border px-2 py-1 text-[8px] font-bold ${skillMeta.bgColor} ${skillMeta.color}`}>{tr(skillMeta.label)}</span>)}
+        {tr(member.is_recommended && <span title={tr("Doporučený")}><Star className="h-3 w-3 text-amber-300/75" /></span>)}
+        {tr(member.is_external && <span title={tr("Externí pracovník")}><MapPin className="h-3 w-3 text-orange-300/75" /></span>)}
+        {tr(!skillMeta && !member.is_recommended && !member.is_external && <span className="text-[9px] text-white/24">{tr("Standardní")}</span>)}
       </div>
 
       <button
@@ -123,8 +131,8 @@ const StaffRow: React.FC<{
         onClick={onToggleActive}
         className={`inline-flex h-8 w-[92px] items-center justify-center gap-1.5 rounded-md border text-[8px] font-bold uppercase tracking-[0.08em] transition-colors ${member.is_active ? 'border-emerald-300/15 bg-emerald-300/[0.045] text-emerald-200/70 hover:bg-emerald-300/[0.08]' : 'border-white/[0.07] bg-white/[0.025] text-white/35 hover:bg-white/[0.05]'}`}
       >
-        {member.is_active ? <UserRoundCheck className="h-3 w-3" /> : <UserRoundX className="h-3 w-3" />}
-        {member.is_active ? 'Aktivní' : 'Zapnout'}
+        {tr(member.is_active ? <UserRoundCheck className="h-3 w-3" /> : <UserRoundX className="h-3 w-3" />)}
+        {tr(member.is_active ? 'Aktivní' : 'Zapnout')}
       </button>
 
       <button
@@ -133,8 +141,7 @@ const StaffRow: React.FC<{
         className="inline-flex h-8 w-[96px] items-center justify-center gap-1.5 rounded-md border border-white/[0.08] bg-white/[0.025] text-[8px] font-bold uppercase tracking-[0.09em] text-white/48 transition-colors hover:border-cyan-300/22 hover:bg-white/[0.045] hover:text-cyan-100"
       >
         <SlidersHorizontal className="h-3 w-3" />
-        Upravit
-      </button>
+        {tr("Upravit")}</button>
     </article>
   );
 };
@@ -145,6 +152,7 @@ const StaffCard: React.FC<{
   onEdit: () => void;
   onToggleActive: () => void;
 }> = ({ member, onEdit, onToggleActive }) => {
+  useAppLanguage();
   const isDoctor = member.role === 'DOCTOR';
   const accent = isDoctor ? COLORS.cyan : COLORS.amber;
   const availability = Math.max(0, Math.min(100, member.availability ?? 100));
@@ -164,37 +172,36 @@ const StaffCard: React.FC<{
           className="flex h-11 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border px-1 text-[12px] font-black leading-none tracking-[0.02em]"
           style={{ borderColor: `${accent}58`, backgroundColor: `${accent}1f`, color: accent }}
         >
-          <span className="truncate">{staffInitials(member.name)}</span>
+          <span className="truncate">{tr(staffInitials(member.name))}</span>
         </span>
 
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-[15px] font-bold leading-tight text-white/90">{member.name}</h3>
+          <h3 className="truncate text-[15px] font-bold leading-tight text-white/90">{tr(member.name)}</h3>
           <p className="mt-1 flex items-center gap-1.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-white/30">
             <span
               className="inline-block h-1.5 w-1.5 rounded-full"
               style={{ backgroundColor: member.is_active ? COLORS.green : 'rgba(255,255,255,0.22)' }}
             />
-            {isDoctor ? 'Anesteziolog' : 'Sálová sestra'}
+            {tr(isDoctor ? 'Anesteziolog' : 'Sálová sestra')}
             <span className="text-white/16">·</span>
-            <span className="tabular-nums text-white/44">{availability} %</span> kapacita
-          </p>
+            <span className="tabular-nums text-white/44">{tr(availability)} %</span>{tr(" kapacita")}</p>
         </div>
 
         <div className="flex shrink-0 gap-1.5">
           <button
             type="button"
             onClick={onToggleActive}
-            aria-label={member.is_active ? `Deaktivovat ${member.name}` : `Aktivovat ${member.name}`}
-            title={member.is_active ? 'Deaktivovat pracovníka' : 'Aktivovat pracovníka'}
+            aria-label={tr(member.is_active ? `Deaktivovat ${member.name}` : `Aktivovat ${member.name}`)}
+            title={tr(member.is_active ? 'Deaktivovat pracovníka' : 'Aktivovat pracovníka')}
             className={`grid h-8 w-8 place-items-center rounded-lg border transition-colors ${member.is_active ? 'border-emerald-200/[0.14] text-emerald-200/70 hover:bg-emerald-300/[0.08] hover:text-emerald-200' : 'border-white/[0.065] text-white/34 hover:bg-white/[0.06] hover:text-white/75'}`}
           >
-            {member.is_active ? <UserRoundCheck className="h-3.5 w-3.5" /> : <UserRoundX className="h-3.5 w-3.5" />}
+            {tr(member.is_active ? <UserRoundCheck className="h-3.5 w-3.5" /> : <UserRoundX className="h-3.5 w-3.5" />)}
           </button>
           <button
             type="button"
             onClick={onEdit}
-            aria-label={`Upravit ${member.name}`}
-            title="Upravit pracovníka"
+            aria-label={t("Upravit {0}", tr(member.name))}
+            title={tr("Upravit pracovníka")}
             className="grid h-8 w-8 place-items-center rounded-lg border border-white/[0.065] text-white/42 transition-colors hover:bg-white/[0.06] hover:text-white/80"
           >
             <Pencil className="h-3.5 w-3.5" />
@@ -203,11 +210,11 @@ const StaffCard: React.FC<{
       </div>
 
       <div className="mt-auto flex min-h-[30px] items-center gap-2 pt-3">
-        {skillMeta && <span className={`rounded-md border px-2 py-1 text-[8px] font-bold ${skillMeta.bgColor} ${skillMeta.color}`}>{skillMeta.label}</span>}
-        {member.is_recommended && <span title="Doporučený"><Star className="h-3 w-3 text-amber-300/75" /></span>}
-        {member.is_external && <span title="Externí pracovník"><MapPin className="h-3 w-3 text-orange-300/75" /></span>}
+        {tr(skillMeta && <span className={`rounded-md border px-2 py-1 text-[8px] font-bold ${skillMeta.bgColor} ${skillMeta.color}`}>{tr(skillMeta.label)}</span>)}
+        {tr(member.is_recommended && <span title={tr("Doporučený")}><Star className="h-3 w-3 text-amber-300/75" /></span>)}
+        {tr(member.is_external && <span title={tr("Externí pracovník")}><MapPin className="h-3 w-3 text-orange-300/75" /></span>)}
         <span className={`text-[10px] ${absenceDays > 0 ? 'text-amber-200/70' : 'text-white/32'}`}>
-          {absenceDays > 0 ? `PN ${member.sick_leave_days ?? 0} · Dovolená ${member.vacation_days ?? 0}` : 'Bez absence'}
+          {tr(absenceDays > 0 ? `PN ${member.sick_leave_days ?? 0} · Dovolená ${member.vacation_days ?? 0}` : 'Bez absence')}
         </span>
 
         <span className="ml-auto flex w-[92px] shrink-0 items-center gap-2">
@@ -234,6 +241,7 @@ function DetailEditModal({
   onDelete: () => void;
   saving: boolean;
 }) {
+  useAppLanguage();
   const [formData, setFormData] = React.useState<StaffMember>({ ...staff });
 
   const handleSave = () => {
@@ -251,11 +259,11 @@ function DetailEditModal({
       <div className="flex items-center justify-between border-b border-white/[0.07] pb-4">
         <div className="flex items-center gap-3">
           <div className={`flex h-10 w-10 items-center justify-center rounded-lg border ${formData.role === 'DOCTOR' ? 'border-cyan-300/20 bg-cyan-300/[0.08]' : 'border-amber-300/20 bg-amber-300/[0.08]'}`}>
-            {formData.role === 'DOCTOR' ? <Stethoscope className="w-5 h-5 text-violet-400" /> : <Heart className="w-5 h-5 text-emerald-400" />}
+            {tr(formData.role === 'DOCTOR' ? <Stethoscope className="w-5 h-5 text-violet-400" /> : <Heart className="w-5 h-5 text-emerald-400" />)}
           </div>
           <div>
-            <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-cyan-300/70">Detail pracovníka</p>
-            <h3 id="staff-detail-title" className="mt-1 text-lg font-bold text-white">{formData.name || 'Upravit personál'}</h3>
+            <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-cyan-300/70">{tr("Detail pracovníka")}</p>
+            <h3 id="staff-detail-title" className="mt-1 text-lg font-bold text-white">{formData.name || tr('Upravit personál')}</h3>
           </div>
         </div>
         <button
@@ -268,21 +276,21 @@ function DetailEditModal({
 
       {/* Name Field */}
       <div>
-        <label className="text-xs text-white/40 font-bold uppercase tracking-wider">Jméno</label>
+        <label className="text-xs text-white/40 font-bold uppercase tracking-wider">{tr("Jméno")}</label>
         <input
           type="text"
           value={formData.name}
           onChange={(e) => setFormData({ ...formData, name: e.target.value })}
           className="mt-2 h-10 w-full rounded-lg border border-white/[0.08] bg-black/10 px-3 text-sm text-white transition-colors focus:outline-none focus:border-cyan-300/30 focus-visible:ring-2 focus-visible:ring-cyan-300/25"
-          placeholder="Zadejte jméno..."
+          placeholder={tr("Zadejte jméno...")}
         />
       </div>
 
       {/* Role Selection */}
       <div>
-        <label className="text-xs text-white/40 font-bold uppercase tracking-wider">Role</label>
+        <label className="text-xs text-white/40 font-bold uppercase tracking-wider">{tr("Role")}</label>
         <div className="grid grid-cols-2 gap-2 mt-2">
-          {(['DOCTOR', 'NURSE'] as const).map((role) => (
+          {tr((['DOCTOR', 'NURSE'] as const).map((role) => (
             <button
               key={role}
               onClick={() => setFormData({ ...formData, role })}
@@ -294,18 +302,18 @@ function DetailEditModal({
                   : 'bg-white/[0.03] border-white/10 text-white/60 hover:bg-white/[0.05]'
               }`}
             >
-              {role === 'DOCTOR' ? <Stethoscope className="w-4 h-4" /> : <Heart className="w-4 h-4" />}
-              {role === 'DOCTOR' ? 'Anesteziologický lékař' : 'Sálová sestra'}
+              {tr(role === 'DOCTOR' ? <Stethoscope className="w-4 h-4" /> : <Heart className="w-4 h-4" />)}
+              {tr(role === 'DOCTOR' ? 'Anesteziologický lékař' : 'Sálová sestra')}
             </button>
-          ))}
+          )))}
         </div>
       </div>
 
       {/* Skill Level */}
       <div>
-        <label className="text-xs text-white/40 font-bold uppercase tracking-wider">Úroveň dovedností</label>
+        <label className="text-xs text-white/40 font-bold uppercase tracking-wider">{tr("Úroveň dovedností")}</label>
         <div className="flex flex-wrap gap-2 mt-2">
-          {SKILL_LEVEL_OPTIONS.map((level) => {
+          {tr(SKILL_LEVEL_OPTIONS.map((level) => {
             const meta = SKILL_LEVELS[level];
             return (
               <button
@@ -317,23 +325,23 @@ function DetailEditModal({
                     : 'bg-white/[0.03] border-white/10 text-white/40 hover:bg-white/[0.05]'
                 }`}
               >
-                {meta.label}
+                {tr(meta.label)}
               </button>
             );
-          })}
+          }))}
         </div>
       </div>
 
       {/* Availability Slider */}
       <div>
         <label className="text-xs text-white/40 font-bold uppercase tracking-wider flex items-center justify-between">
-          <span>Dostupnost</span>
+          <span>{tr("Dostupnost")}</span>
           <span className={`text-sm font-bold ${
             (formData.availability ?? 100) === 100 ? 'text-emerald-400' :
             (formData.availability ?? 100) >= 50 ? 'text-yellow-400' :
             'text-red-400'
           }`}>
-            {formData.availability ?? 100}%
+            {tr(formData.availability ?? 100)}%
           </span>
         </label>
         <input
@@ -366,10 +374,9 @@ function DetailEditModal({
           <div className="flex items-center gap-2">
             <MapPin className={`w-4 h-4 ${formData.is_external ? 'text-orange-400' : 'text-white/40'}`} />
             <span className={`text-sm font-semibold ${formData.is_external ? 'text-orange-300' : 'text-white/60'}`}>
-              Externí
-            </span>
+              {tr("Externí")}</span>
           </div>
-          <p className="text-[10px] text-white/30 mt-1">Zaměstnanec mimo organizaci</p>
+          <p className="text-[10px] text-white/30 mt-1">{tr("Zaměstnanec mimo organizaci")}</p>
         </button>
 
         {/* Recommended Toggle */}
@@ -384,10 +391,9 @@ function DetailEditModal({
           <div className="flex items-center gap-2">
             <Star className={`w-4 h-4 ${formData.is_recommended ? 'text-yellow-400' : 'text-white/40'}`} />
             <span className={`text-sm font-semibold ${formData.is_recommended ? 'text-yellow-300' : 'text-white/60'}`}>
-              Doporučený
-            </span>
+              {tr("Doporučený")}</span>
           </div>
-          <p className="text-[10px] text-white/30 mt-1">Prioritně zobrazit při výběru</p>
+          <p className="text-[10px] text-white/30 mt-1">{tr("Prioritně zobrazit při výběru")}</p>
         </button>
       </div>
 
@@ -395,41 +401,41 @@ function DetailEditModal({
       <div className="grid grid-cols-2 gap-3">
         {/* PN - Sick Leave Days */}
         <div>
-          <label className="text-xs text-white/40 font-bold uppercase tracking-wider">PN (Dny)</label>
+          <label className="text-xs text-white/40 font-bold uppercase tracking-wider">{tr("PN (Dny)")}</label>
           <input
             type="number"
             min="0"
             value={formData.sick_leave_days ?? 0}
             onChange={(e) => setFormData({ ...formData, sick_leave_days: parseInt(e.target.value) || 0 })}
             className="mt-2 h-10 w-full rounded-lg border border-white/[0.08] bg-black/10 px-3 text-center font-semibold text-white transition-colors focus:outline-none focus:border-red-500/40 focus-visible:ring-2 focus-visible:ring-red-300/25"
-            placeholder="0"
+            placeholder={tr("0")}
           />
-          <p className="text-[10px] text-white/30 mt-1">Pracovní neschopnost</p>
+          <p className="text-[10px] text-white/30 mt-1">{tr("Pracovní neschopnost")}</p>
         </div>
 
         {/* D - Vacation Days */}
         <div>
-          <label className="text-xs text-white/40 font-bold uppercase tracking-wider">D (Dny)</label>
+          <label className="text-xs text-white/40 font-bold uppercase tracking-wider">{tr("D (Dny)")}</label>
           <input
             type="number"
             min="0"
             value={formData.vacation_days ?? 0}
             onChange={(e) => setFormData({ ...formData, vacation_days: parseInt(e.target.value) || 0 })}
             className="mt-2 h-10 w-full rounded-lg border border-white/[0.08] bg-black/10 px-3 text-center font-semibold text-white transition-colors focus:outline-none focus:border-blue-500/40 focus-visible:ring-2 focus-visible:ring-blue-300/25"
-            placeholder="0"
+            placeholder={tr("0")}
           />
-          <p className="text-[10px] text-white/30 mt-1">Dovolená</p>
+          <p className="text-[10px] text-white/30 mt-1">{tr("Dovolená")}</p>
         </div>
       </div>
 
       {/* Notes */}
       <div>
-        <label className="text-xs text-white/40 font-bold uppercase tracking-wider">Poznámky</label>
+        <label className="text-xs text-white/40 font-bold uppercase tracking-wider">{tr("Poznámky")}</label>
         <textarea
           value={formData.notes ?? ''}
           onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
           className="mt-2 w-full resize-none rounded-lg border border-white/[0.08] bg-black/10 px-3 py-2.5 text-white transition-colors focus:outline-none focus:border-cyan-300/30 focus-visible:ring-2 focus-visible:ring-cyan-300/25"
-          placeholder="Zadejte dodatečné poznámky..."
+          placeholder={tr("Zadejte dodatečné poznámky...")}
           rows={3}
         />
       </div>
@@ -446,10 +452,10 @@ function DetailEditModal({
         <div className="flex items-center gap-3">
           <div className={`w-3 h-3 rounded-full ${formData.is_active ? 'bg-emerald-400' : 'bg-red-400'}`} />
           <span className={`font-semibold ${formData.is_active ? 'text-emerald-300' : 'text-red-300'}`}>
-            {formData.is_active ? 'Aktivní' : 'Neaktivní'}
+            {tr(formData.is_active ? 'Aktivní' : 'Neaktivní')}
           </span>
         </div>
-        <span className="text-xs text-white/30">Kliknutím změníte</span>
+        <span className="text-xs text-white/30">{tr("Kliknutím změníte")}</span>
       </button>
 
       {/* Action Buttons */}
@@ -459,22 +465,21 @@ function DetailEditModal({
           className="flex h-10 items-center justify-center gap-2 rounded-md border border-red-500/15 px-4 text-[9px] font-semibold uppercase tracking-[0.1em] text-red-300/65 transition-colors hover:bg-red-500/[0.07]"
         >
           <Trash2 className="w-4 h-4" />
-          Smazat
-        </button>
+          {tr("Smazat")}</button>
         <button
           onClick={handleSave}
           disabled={saving || !formData.name.trim()}
           className="flex h-10 flex-1 items-center justify-center gap-2 rounded-md bg-cyan-300 px-5 text-[9px] font-bold uppercase tracking-[0.08em] text-[#061724] transition-colors hover:bg-cyan-200 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-          Uložit změny
-        </button>
+          {tr(saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />)}
+          {tr("Uložit změny")}</button>
       </div>
     </div>
   );
 }
 
 export default function StaffManager() {
+  useAppLanguage();
   const { activeHospitalId } = useHospital();
   const confirm = useConfirm();
   const [staff, setStaff] = useState<StaffMember[]>([]);
@@ -486,6 +491,7 @@ export default function StaffManager() {
   const [isAddingNew, setIsAddingNew] = useState(false);
   const [newStaffName, setNewStaffName] = useState('');
   const [saving, setSaving] = useState(false);
+  const isMobileViewport = useMediaQuery('(max-width: 767px)');
 
   // Fetch staff from database
   useEffect(() => {
@@ -523,20 +529,20 @@ export default function StaffManager() {
       return staff.filter(s => s.role === 'DOCTOR');
     }
     return staff.filter(s => s.role === 'NURSE');
-  }, [staff, activeCategory]);
+  }, [staff, activeCategory, getAppLanguage()]);
 
   // Filter by search
   const filteredStaff = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
     if (!q) return staffByCategory;
     return staffByCategory.filter(s => s.name.toLowerCase().includes(q));
-  }, [staffByCategory, searchQuery]);
+  }, [staffByCategory, searchQuery, getAppLanguage()]);
 
   // Counts for tabs
   const counts = useMemo(() => ({
     doctors: staff.filter(s => s.role === 'DOCTOR').length,
     nurses: staff.filter(s => s.role === 'NURSE').length,
-  }), [staff]);
+  }), [staff, getAppLanguage()]);
 
   const stats = useMemo(() => ({
     total: staff.length,
@@ -544,11 +550,11 @@ export default function StaffManager() {
     doctors: counts.doctors,
     nurses: counts.nurses,
     available: staff.filter(member => member.is_active && (member.availability ?? 100) > 0).length,
-  }), [counts, staff]);
+  }), [counts, staff, getAppLanguage()]);
 
   const staffViewToggle = (
-    <div className="flex items-center gap-1">
-      {([
+    <div className="module-header-tools flex items-center gap-1">
+      {tr(([
         ['cards', 'Karty', LayoutGrid],
         ['table', 'Tabulku', List],
       ] as const).map(([value, label, Icon]) => (
@@ -557,17 +563,14 @@ export default function StaffManager() {
           type="button"
           onClick={() => setStaffView(value)}
           aria-pressed={staffView === value}
-          title={`Zobrazit jako ${label.toLocaleLowerCase('cs')}`}
-          aria-label={`Zobrazit jako ${label.toLocaleLowerCase('cs')}`}
-          className={`grid h-[clamp(2.5rem,7vh,4rem)] w-[clamp(2.5rem,7vh,4rem)] place-items-center rounded-[clamp(0.75rem,1.8vh,1rem)] transition-colors duration-200 ${staffView === value ? 'bg-white/[0.15] text-white' : 'text-white/40 hover:bg-white/5 hover:text-white'}`}
+          title={t("Zobrazit jako {0}", tr(label.toLocaleLowerCase(getAppLocale())))}
+          aria-label={t("Zobrazit jako {0}", tr(label.toLocaleLowerCase(getAppLocale())))}
+          className="module-header-tool"
         >
-          {/* Stejná velikost jako ikony v levém postranním menu. */}
-          <Icon
-            className="h-[clamp(1.1rem,2.7vh,1.5rem)] w-[clamp(1.1rem,2.7vh,1.5rem)] transition-colors duration-200"
-            strokeWidth={staffView === value ? 2.5 : 2}
-          />
+          <Icon strokeWidth={1.65} aria-hidden="true" />
+          <span className="module-header-label">{tr(label === 'Tabulku' ? 'Tabulka' : label)}</span>
         </button>
-      ))}
+      )))}
     </div>
   );
 
@@ -610,12 +613,12 @@ export default function StaffManager() {
   // Delete staff
   const handleDeleteStaff = async (id: string) => {
     if (!supabase) return;
-    if (!(await confirm({
+    if (!(await confirm(tr({
       title: 'Smazat zaměstnance?',
       description: 'Tato akce je nevratná.',
       confirmLabel: 'Smazat',
       danger: true,
-    }))) return;
+    })))) return;
 
     try {
       const response = await fetch(`/api/admin/staff?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
@@ -680,15 +683,23 @@ export default function StaffManager() {
     }
   };
 
+  // Počítač má personál ve vzhledu Statistik; telefon dál karty a tabulku níže.
+  if (!isMobileViewport) return (
+    <StaffDashboard staff={staff} visible={filteredStaff} category={activeCategory} onCategory={setActiveCategory} query={searchQuery} onQuery={setSearchQuery}
+      loading={loading} saving={saving} selected={selectedStaff ?? null} onSelect={setSelectedStaffId} onToggle={member => void handleToggleActive(member as StaffMember)}
+      onSave={member => void handleSaveStaffDetail(member as StaffMember)} onDelete={id => void handleDeleteStaff(id)}
+      adding={isAddingNew} onAdding={setIsAddingNew} newName={newStaffName} onNewName={setNewStaffName} onAdd={() => void handleAddStaff()} />
+  );
+
   return (
     <>
       <div className="statistics-module min-h-full w-full pb-10 font-sans">
         <header className="mb-7">
           <ModulePageHeading
             icon={Shield}
-            kicker="STAFF MANAGEMENT"
-            title="PERSONÁLNÍ"
-            mutedTitle="MANAGEMENT"
+            kicker={tr("STAFF MANAGEMENT")}
+            title={tr("PERSONÁLNÍ")}
+            mutedTitle={tr("MANAGEMENT")}
             actions={staffViewToggle}
           />
         </header>
@@ -696,7 +707,7 @@ export default function StaffManager() {
         {/* Lišta i menu ve stejné skladbě a velikostech jako v modulu Nastavení. */}
       <section className="admin-toolbar hide-scrollbar mb-4 overflow-x-auto rounded-xl border border-white/[0.06] bg-white/[0.025] p-3">
           <div className="flex min-w-max items-center gap-2.5">
-            {([
+            {tr(([
               { label: 'Celkem', value: stats.total, suffix: 'osob', icon: Users, color: COLORS.cyan },
               { label: 'Aktivní', value: stats.active, suffix: 'osob', icon: UserRoundCheck, color: COLORS.green },
               { label: 'Lékaři', value: stats.doctors, suffix: 'osob', icon: Stethoscope, color: COLORS.blue },
@@ -706,26 +717,26 @@ export default function StaffManager() {
               <div key={label} className="relative flex h-[68px] w-[112px] shrink-0 items-center overflow-hidden rounded-lg border border-white/[0.05] bg-black/10 px-3 py-2.5 2xl:w-[128px]">
                 <div className="flex w-full items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="truncate text-[8px] font-semibold uppercase tracking-[0.08em] text-white/38" title={label}>{label}</p>
+                    <p className="truncate text-[8px] font-semibold uppercase tracking-[0.08em] text-white/38" title={tr(label)}>{tr(label)}</p>
                     <div className="mt-1.5 flex items-baseline gap-1">
-                      <span className="text-[22px] font-light leading-none tabular-nums text-white/95">{value}</span>
-                      <span className="text-[8px] font-medium text-white/28">{suffix}</span>
+                      <span className="text-[22px] font-light leading-none tabular-nums text-white/95">{tr(value)}</span>
+                      <span className="text-[8px] font-medium text-white/28">{tr(suffix)}</span>
                     </div>
                   </div>
                   <Icon className="h-4 w-4 shrink-0" style={{ color }} strokeWidth={1.5} />
                 </div>
               </div>
-            ))}
+            )))}
 
             <div className="ml-1 h-10 w-px shrink-0 bg-white/[0.07]" aria-hidden="true" />
 
             <div className="w-[104px] shrink-0">
-              <h2 className="text-[11px] font-semibold leading-tight text-white/92">Personální adresář</h2>
-              <p className="mt-1 text-[8px] leading-tight text-white/38">Lékaři a sestry</p>
+              <h2 className="text-[11px] font-semibold leading-tight text-white/92">{tr("Personální adresář")}</h2>
+              <p className="mt-1 text-[8px] leading-tight text-white/38">{tr("Lékaři a sestry")}</p>
             </div>
 
             <div className="grid shrink-0 grid-cols-2 rounded-lg border border-white/[0.055] bg-white/[0.025] p-0.5">
-              {categories.map(cat => (
+              {tr(categories.map(cat => (
                 <button
                   key={cat.id}
                   type="button"
@@ -733,9 +744,9 @@ export default function StaffManager() {
                   aria-pressed={activeCategory === cat.id}
                   className={`h-8 rounded-md px-3 text-[8px] font-semibold uppercase tracking-[0.08em] ${activeCategory === cat.id ? 'bg-white/[0.09] text-cyan-200' : 'text-white/38 hover:text-white/70'}`}
                 >
-                  {cat.label}
+                  {tr(cat.label)}
                 </button>
-              ))}
+              )))}
             </div>
 
             <label className="flex h-10 w-[190px] shrink-0 items-center gap-2 rounded-lg border border-white/[0.055] bg-black/10 px-3">
@@ -744,8 +755,8 @@ export default function StaffManager() {
                 type="search"
                 value={searchQuery}
                 onChange={event => setSearchQuery(event.target.value)}
-                placeholder="Hledat pracovníka"
-                aria-label="Hledat v personálu"
+                placeholder={tr("Hledat pracovníka")}
+                aria-label={tr("Hledat v personálu")}
                 className="min-w-0 flex-1 bg-transparent text-[11px] font-semibold text-white/88 outline-none placeholder:font-normal placeholder:text-white/28"
               />
             </label>
@@ -756,59 +767,58 @@ export default function StaffManager() {
               className="flex h-10 shrink-0 items-center gap-2 rounded-lg border border-cyan-200/[0.20] bg-cyan-300/[0.10] px-4 text-[9px] font-semibold uppercase tracking-[0.08em] text-cyan-100 hover:bg-cyan-300/[0.16]"
             >
               <Plus className="h-4 w-4" />
-              Přidat pracovníka
-            </button>
+              {tr("Přidat pracovníka")}</button>
           </div>
         </section>
 
-        {loading ? (
+        {tr(loading ? (
           <section className="flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-xl border border-white/[0.06] bg-white/[0.025]">
             <Loader2 className="h-6 w-6 animate-spin text-cyan-300/70" />
-            <p className="text-[10px] text-white/32">Načítám personální adresář…</p>
+            <p className="text-[10px] text-white/32">{tr("Načítám personální adresář…")}</p>
           </section>
         ) : filteredStaff.length === 0 ? (
           <section className="flex min-h-[320px] flex-col items-center justify-center rounded-xl border border-white/[0.06] bg-white/[0.025] px-6 text-center">
             <Users className="mb-3 h-9 w-9 text-white/20" strokeWidth={1.4} />
-            <p className="text-sm font-semibold text-white/65">{searchQuery ? `Hledání „${searchQuery}“ nemá žádný výsledek` : 'V této kategorii zatím není žádný personál'}</p>
-            <p className="mt-1 text-xs text-white/35">Upravte hledání nebo přidejte nového pracovníka.</p>
+            <p className="text-sm font-semibold text-white/65">{tr(searchQuery ? `Hledání „${searchQuery}“ nemá žádný výsledek` : 'V této kategorii zatím není žádný personál')}</p>
+            <p className="mt-1 text-xs text-white/35">{tr("Upravte hledání nebo přidejte nového pracovníka.")}</p>
           </section>
         ) : staffView === 'cards' ? (
           <section className="grid gap-2.5 xl:grid-cols-2">
-            {filteredStaff.map(member => (
+            {tr(filteredStaff.map(member => (
               <StaffCard
                 key={member.id}
                 member={member}
                 onEdit={() => setSelectedStaffId(member.id)}
                 onToggleActive={() => void handleToggleActive(member)}
               />
-            ))}
+            )))}
           </section>
         ) : (
           <section className="overflow-hidden rounded-xl border border-white/[0.06] bg-white/[0.025]">
             <div className="hide-scrollbar overflow-x-auto">
               <div className="admin-staff-table min-w-[1080px]">
                 <div className="grid h-9 grid-cols-[minmax(230px,1.5fr)_minmax(185px,1.15fr)_minmax(130px,.8fr)_minmax(170px,1fr)_minmax(140px,.85fr)_112px_112px] items-center border-b border-white/[0.06] bg-black/10 px-4 text-[7px] font-semibold uppercase tracking-[0.16em] text-white/27">
-                  <span>Pracovník</span>
-                  <span>Role</span>
-                  <span>Dostupnost</span>
-                  <span>Absence</span>
-                  <span>Zařazení</span>
-                  <span>Stav</span>
-                  <span>Akce</span>
+                  <span>{tr("Pracovník")}</span>
+                  <span>{tr("Role")}</span>
+                  <span>{tr("Dostupnost")}</span>
+                  <span>{tr("Absence")}</span>
+                  <span>{tr("Zařazení")}</span>
+                  <span>{tr("Stav")}</span>
+                  <span>{tr("Akce")}</span>
                 </div>
-                {filteredStaff.map(member => (
+                {tr(filteredStaff.map(member => (
                   <StaffRow key={member.id} member={member} onEdit={() => setSelectedStaffId(member.id)} onToggleActive={() => void handleToggleActive(member)} />
-                ))}
+                )))}
               </div>
             </div>
           </section>
-        )}
+        ))}
       </div>
       {/* ========== SHARED MODALS (desktop + mobile Upravit flow) ========== */}
 
       {/* Detail Modal */}
       <AnimatePresence>
-        {selectedStaff && (
+        {tr(selectedStaff && (
           <>
             <motion.div
               initial={{ opacity: 0 }}
@@ -832,12 +842,12 @@ export default function StaffManager() {
               />
             </motion.div>
           </>
-        )}
+        ))}
       </AnimatePresence>
 
       {/* Add New Modal */}
       <AnimatePresence>
-        {isAddingNew && (
+        {tr(isAddingNew && (
           <>
             <motion.div
               initial={{ opacity: 0 }}
@@ -864,9 +874,9 @@ export default function StaffManager() {
                       <UserPlus className="w-5 h-5" />
                     </span>
                     <div>
-                      <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-cyan-300/70">Nový pracovník</p>
+                      <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-cyan-300/70">{tr("Nový pracovník")}</p>
                       <h3 id="add-staff-title" className="mt-1 text-lg font-bold text-white">
-                        Přidat {activeCategory === 'doctors' ? 'anesteziologického lékaře' : 'sálovou sestru'}
+                        {tr("Přidat ")}{tr(activeCategory === 'doctors' ? 'anesteziologického lékaře' : 'sálovou sestru')}
                       </h3>
                     </div>
                   </div>
@@ -879,12 +889,12 @@ export default function StaffManager() {
                 </div>
 
                 <div>
-                  <label className="text-xs text-white/40 font-bold uppercase tracking-wider">Jméno</label>
+                  <label className="text-xs text-white/40 font-bold uppercase tracking-wider">{tr("Jméno")}</label>
                   <input
                     type="text"
                     value={newStaffName}
                     onChange={(e) => setNewStaffName(e.target.value)}
-                    placeholder={activeCategory === 'doctors' ? 'MUDr. Jan Novák' : activeCategory === 'nurses' ? 'Bc. Marie Nováková' : 'MUDr. Pavel Marek'}
+                    placeholder={tr(activeCategory === 'doctors' ? 'MUDr. Jan Novák' : activeCategory === 'nurses' ? 'Bc. Marie Nováková' : 'MUDr. Pavel Marek')}
                     className="mt-2 h-10 w-full rounded-lg border border-white/[0.08] bg-black/10 px-3 text-white placeholder-white/20 focus:outline-none focus:border-cyan-300/30 focus-visible:ring-2 focus-visible:ring-cyan-300/25"
                   />
                 </div>
@@ -894,21 +904,19 @@ export default function StaffManager() {
                     onClick={() => { setIsAddingNew(false); setNewStaffName(''); }}
                     className="h-10 flex-1 rounded-md px-4 text-[9px] font-semibold uppercase tracking-[0.1em] text-white/45 transition-colors hover:bg-white/5 hover:text-white/75"
                   >
-                    Zrušit
-                  </button>
+                    {tr("Zrušit")}</button>
                   <button
                     onClick={handleAddStaff}
                     disabled={saving || !newStaffName.trim()}
                     className="flex h-10 flex-1 items-center justify-center gap-2 rounded-md bg-cyan-300 px-5 text-[9px] font-bold uppercase tracking-[0.08em] text-[#061724] transition-colors hover:bg-cyan-200 disabled:opacity-50"
                   >
-                    {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-                    Přidat
-                  </button>
+                    {tr(saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />)}
+                    {tr("Přidat")}</button>
                 </div>
               </div>
             </motion.div>
           </>
-        )}
+        ))}
       </AnimatePresence>
     </>
   );

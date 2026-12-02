@@ -94,3 +94,7 @@ tmp/
 # Instalátory a sestavené aplikace nepatří do gitu
 *.dmg
 *.ipa
+
+# APNs credentials are server secrets
+*.p8
+.local-secrets/

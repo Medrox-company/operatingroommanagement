@@ -1,0 +1,75 @@
+/* Size dialogs within the workspace, leaving the 96px navigation rail clear.
+   Keep the backdrop over the viewport; only its content gets the safe gutter. */
+.timeline-module-root .timeline-popup-overlay.fixed.inset-0.justify-center {
+  --timeline-popup-gutter: 16px;
+  --timeline-popup-nav: 0px;
+  padding: calc(var(--timeline-popup-gutter) + var(--safe-top, 0px))
+    calc(var(--timeline-popup-gutter) + var(--safe-right, 0px))
+    calc(var(--timeline-popup-gutter) + var(--safe-bottom, 0px))
+    calc(var(--timeline-popup-nav) + var(--timeline-popup-gutter) + var(--safe-left, 0px));
+}
+.timeline-module-root .timeline-popup-overlay > .timeline-popup-panel {
+  min-width: 0;
+  max-width: 100%;
+  max-height: calc(100dvh - 2 * var(--timeline-popup-gutter) - var(--safe-top, 0px) - var(--safe-bottom, 0px)) !important;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+@media (min-width: 768px) {
+  .timeline-module-root .timeline-popup-overlay.fixed.inset-0.justify-center {
+    --timeline-popup-nav: 96px;
+  }
+}
+.timeline-module-root:is(:fullscreen, .timeline-tv-mode) .timeline-popup-overlay.fixed.inset-0.justify-center {
+  --timeline-popup-nav: 0px;
+}
+
+.timeline-module-root .timeline-popup-panel.timeline-optimizer-panel {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  container-type: inline-size;
+  container-name: phase-optimizer;
+}
+.timeline-optimizer-panel .timeline-popup-header {
+  flex: none;
+  gap: 16px;
+}
+.timeline-optimizer-panel .timeline-popup-header > div { min-width: 0; }
+.timeline-optimizer-panel .timeline-popup-close { flex-shrink: 0; }
+.timeline-optimizer-title { flex-wrap: wrap; }
+.timeline-optimizer-title > div { flex-shrink: 0; }
+.timeline-optimizer-title > span { white-space: nowrap; }
+.timeline-optimizer-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.timeline-optimizer-legend { flex-wrap: wrap; row-gap: 6px; }
+.timeline-optimizer-rows { flex: none; }
+.timeline-optimizer-row .timeline-optimizer-bar { min-width: 0; }
+
+/* Reflow using the actual dialog width, including zoom and the sidebar gutter. */
+@container phase-optimizer (max-width: 860px) {
+  .timeline-optimizer-panel .timeline-popup-header { padding: 16px; }
+  .timeline-optimizer-panel .timeline-popup-header h2 { font-size: 21px; }
+  .timeline-optimizer-panel .timeline-popup-header p { font-size: 11px; letter-spacing: .06em; }
+  .timeline-optimizer-body { padding: 0 16px 16px; }
+  .timeline-optimizer-legend > span:last-child { margin-left: 0; flex-basis: 100%; }
+  .timeline-optimizer-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 10px;
+    height: auto;
+    padding: 12px;
+  }
+  .timeline-optimizer-row .timeline-optimizer-room { width: auto; }
+  .timeline-optimizer-row .timeline-optimizer-bar { grid-column: 1 / -1; grid-row: 2; }
+  .timeline-optimizer-row > span { max-width: 180px; }
+}
+@container phase-optimizer (max-width: 520px) {
+  .timeline-optimizer-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .timeline-optimizer-row .timeline-optimizer-room { grid-column: 1 / -1; }
+  .timeline-optimizer-row .timeline-optimizer-bar { grid-row: 3; }
+}

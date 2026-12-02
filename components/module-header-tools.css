@@ -1,0 +1,65 @@
+/* Shared desktop header controls; forms and mobile navigation keep their own layout. */
+:root {
+  --module-tool-width: 88px;
+  --module-tool-height: 60px;
+  --module-tool-icon: 25px;
+  --module-tool-font: 12px;
+  --module-tool-gap: 18px;
+  --module-tool-label-bottom: 7px;
+  --module-tool-padding: 22px;
+}
+.module-header-tools { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--module-tool-gap); }
+.module-header-tools .module-header-tool {
+  position: relative; display: flex; flex: none; align-items: center; justify-content: center;
+  width: var(--module-tool-width); min-width: 0; height: var(--module-tool-height);
+  padding: 0 2px var(--module-tool-padding); border: 0; border-radius: 12px;
+  background: transparent; box-shadow: none; color: var(--module-tool-muted, #96a2c2); cursor: pointer;
+}
+.module-header-tool > svg { width: var(--module-tool-icon); height: var(--module-tool-icon); stroke-width: 1.65; }
+.module-header-tool > .module-header-label {
+  position: absolute; bottom: var(--module-tool-label-bottom); left: 0; width: 100%;
+  font-size: var(--module-tool-font); font-weight: 500; line-height: 16px; text-align: center; white-space: nowrap;
+}
+.module-header-tools .module-header-tool:hover { color: var(--module-tool-active, #f2f5fe); background: transparent; }
+.module-header-tools .module-header-tool:is([aria-pressed='true'], [aria-selected='true']) { color: #fff; background: transparent; }
+.module-header-tools .module-header-tool:disabled { opacity: .4; cursor: default; }
+.module-header-tools .module-header-tool:focus-visible { outline: 2px solid #b8dcff; outline-offset: 2px; }
+@media (min-width: 768px) {
+  /* Keep the dashboard's title/help row as the common vertical reference.
+     Shorter titles must not pull their neighbouring tools upward. */
+  .module-page-heading {
+    --module-header-title-min: 36px;
+    --module-header-height: max(var(--module-tool-height), calc(24px + max(var(--module-header-title-min), var(--module-heading-size) * .96)));
+    min-height: var(--module-header-height);
+  }
+  .module-live-clock { flex-shrink: 0; align-self: start; }
+  .module-live-clock > .app-module-kicker { line-height: 16px; }
+  .module-page-heading--with-clock { display: grid; width: 100%; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: clamp(8px, 2vw, 32px); padding-right: 8px; }
+  .module-page-heading--with-clock > div:first-child { min-width: 0; align-self: start; }
+  .module-page-heading--with-clock .app-module-kicker-row .app-module-kicker { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .module-header-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: end; gap: 12px; padding-right: 8px; }
+  .module-header-row .app-module-kicker { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .calendar-header-month-label { min-width: 0; white-space: nowrap; }
+  .calendar-header-month-label span { font-size: clamp(12px, 1.3vw, 18px); font-weight: 500; }
+  .module-page-heading--with-actions > div:first-child { flex-wrap: nowrap; align-items: start; min-height: var(--module-header-height); }
+  .module-page-heading--with-actions > div:first-child > :last-child { padding-bottom: 0; }
+  .module-page-heading--with-actions .app-module-kicker { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media (min-width: 768px) and (max-width: 1279px) {
+  :root {
+    --module-tool-width: clamp(48px, 5vw, 64px);
+    --module-tool-height: clamp(44px, 4vw, 50px);
+    --module-tool-icon: clamp(18px, 1.95vw, 25px);
+    --module-tool-font: clamp(8px, .8vw, 10px);
+    --module-tool-gap: clamp(4px, .65vw, 8px);
+    --module-tool-label-bottom: 2px;
+    --module-tool-padding: 16px;
+  }
+  .module-page-heading--with-actions > div:first-child { gap: 8px; }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .module-page-heading { --module-header-title-min: 28px; }
+  .calendar-header-month { --module-tool-width: 32px; --module-tool-gap: 3px; }
+  .calendar-header-month-label span { font-size: 11px; }
+}
+@media print { .module-live-clock { display: none !important; } }

@@ -1,4 +1,9 @@
 'use client';
+// i18n-presentation-enabled
+import { t, tr } from '../../lib/i18n/translate';
+import { getAppLocale, getAppLanguage } from '../../lib/i18n/language';
+import { useAppLanguage } from '../../contexts/LanguageContext';
+
 
 import React, { useId, useMemo, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
@@ -44,7 +49,7 @@ const fmt = (iso?: string | null): string | null => {
   const d = new Date(iso);
   return Number.isNaN(d.getTime())
     ? null
-    : d.toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
+    : d.toLocaleTimeString(getAppLocale(), { hour: '2-digit', minute: '2-digit' });
 };
 
 /** Sestaví tok výhradně ze skutečných workflow fází zvoleného zařízení. */
@@ -88,6 +93,7 @@ const STEP_CHIP: Record<StepState, { label: string; bg: string }> = {
 };
 
 const MobileFlowView: React.FC<Props> = ({ rooms, statuses, statusesLoading = false }) => {
+  useAppLanguage();
   const [filter, setFilter] = useState<string>('all');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const panelId = useId();
@@ -97,7 +103,7 @@ const MobileFlowView: React.FC<Props> = ({ rooms, statuses, statusesLoading = fa
     () => [...statuses]
       .filter(status => status.is_active && !status.is_special)
       .sort((a, b) => a.order_index - b.order_index),
-    [statuses],
+    [statuses, getAppLanguage()],
   );
 
   // Sály s aktivitou pacienta první, pak ostatní aktivní
@@ -106,7 +112,7 @@ const MobileFlowView: React.FC<Props> = ({ rooms, statuses, statusesLoading = fa
       r => r.patientCalledAt || r.patientArrivedAt || r.currentStepIndex > 0 || (r.statusHistory?.length ?? 0) > 0,
     );
     return withFlow.length > 0 ? withFlow : rooms;
-  }, [rooms]);
+  }, [rooms, getAppLanguage()]);
 
   const visible = filter === 'all' ? flowRooms : flowRooms.filter(r => r.id === filter);
   const expanded = expandedId ?? visible[0]?.id ?? null;
@@ -127,7 +133,7 @@ const MobileFlowView: React.FC<Props> = ({ rooms, statuses, statusesLoading = fa
           className="flex flex-col gap-3 px-5"
           style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 18px)' }}
         >
-          <MobileModuleHeader kicker="Živý operační program" title="Tok pacienta">
+          <MobileModuleHeader kicker={tr("Živý operační program")} title={tr("Tok pacienta")}>
             <MobileHeaderMetrics
               items={[
                 {
@@ -149,8 +155,8 @@ const MobileFlowView: React.FC<Props> = ({ rooms, statuses, statusesLoading = fa
           </MobileModuleHeader>
 
           {/* Filtr pilulky — horizontální scroll */}
-          <div className="flex gap-2 overflow-x-auto hide-scrollbar -mx-5 px-5 pb-1" role="group" aria-label="Filtrovat tok podle sálu">
-            {[{ id: 'all', label: 'Všechny' }, ...flowRooms.map(r => ({ id: r.id, label: r.name }))].map(p => {
+          <div className="flex gap-2 overflow-x-auto hide-scrollbar -mx-5 px-5 pb-1" role="group" aria-label={tr("Filtrovat tok podle sálu")}>
+            {tr([{ id: 'all', label: 'Všechny' }, ...flowRooms.map(r => ({ id: r.id, label: r.name }))].map(p => {
               const active = filter === p.id;
               return (
                 <button
@@ -163,30 +169,28 @@ const MobileFlowView: React.FC<Props> = ({ rooms, statuses, statusesLoading = fa
                     ? { background: 'var(--m-accent)', color: 'var(--m-on-accent)' }
                     : { background: 'var(--m-card)', color: NAVY, border: '1px solid var(--m-border)' }}
                 >
-                  {p.label}
+                  {tr(p.label)}
                 </button>
               );
-            })}
+            }))}
           </div>
 
           {/* Karty pacientů/sálů */}
           <div className="flex flex-col gap-3">
-            {!statusesLoading && realStatuses.length === 0 && (
+            {tr(!statusesLoading && realStatuses.length === 0 && (
               <div
                 className="m-unified-card p-4 text-center"
                 style={{ color: MUTED }}
               >
-                Pro toto zdravotnické zařízení nejsou nastavené žádné aktivní fáze toku.
-              </div>
-            )}
-            {statusesLoading && realStatuses.length === 0 && (
+                {tr("Pro toto zdravotnické zařízení nejsou nastavené žádné aktivní fáze toku.")}</div>
+            ))}
+            {tr(statusesLoading && realStatuses.length === 0 && (
               <div
                 className="m-unified-card p-4 text-center"
                 style={{ color: MUTED }}
               >
-                Načítám skutečné fáze toku…
-              </div>
-            )}
+                {tr("Načítám skutečné fáze toku…")}</div>
+            ))}
             {visible.map((room, idx) => {
               const { steps, currentIdx } = buildFlow(room, realStatuses);
               const isOpen = expanded === room.id;
@@ -208,11 +212,11 @@ const MobileFlowView: React.FC<Props> = ({ rooms, statuses, statusesLoading = fa
                     aria-expanded={isOpen}
                     aria-controls={isOpen ? `${panelId}-${room.id}-panel` : undefined}
                     id={`${panelId}-${room.id}-button`}
-                    aria-label={`${room.currentProcedure?.name || `Pacient ${String(idx + 1).padStart(2, '0')}`}, ${room.name}, nyní ${chip}, krok ${Math.max(1, currentIdx + 1)} z ${Math.max(1, steps.length)}. ${isOpen ? 'Sbalit' : 'Rozbalit'} podrobnosti.`}
+                    aria-label={t("{0}, {1}, nyní {2}, krok {3} z {4}. {5} podrobnosti.", room.currentProcedure?.name || `Pacient ${String(idx + 1).padStart(2, '0')}`, room.name, tr(chip), tr(Math.max(1, currentIdx + 1)), tr(Math.max(1, steps.length)), tr(isOpen ? 'Sbalit' : 'Rozbalit'))}
                   >
                     <span className="flex-1 min-w-0">
                       <span className="m-unified-card-title room-name-nobreak block">
-                        {room.currentProcedure?.name || `Pacient ${String(idx + 1).padStart(2, '0')}`}
+                        {tr(room.currentProcedure?.name || `Pacient ${String(idx + 1).padStart(2, '0')}`)}
                       </span>
                       <span className="block text-[13px] mt-1 break-words" style={{ color: MUTED }}>
                         {room.name}
@@ -222,11 +226,11 @@ const MobileFlowView: React.FC<Props> = ({ rooms, statuses, statusesLoading = fa
                         style={{ background: `${currentColor}20`, color: NAVY }}
                       >
                         <span className="mr-1.5 h-1.5 w-1.5 rounded-full shrink-0" style={{ background: currentColor }} aria-hidden="true" />
-                        {chip}
+                        {tr(chip)}
                       </span>
                       {/* Skutečné workflow fáze zařízení */}
                       <span className="mt-2 flex gap-1.5" aria-hidden="true">
-                        {steps.map((s, i) => (
+                        {tr(steps.map((s, i) => (
                           <span
                             key={s.id}
                             className="h-[5px] flex-1 rounded-full"
@@ -234,7 +238,7 @@ const MobileFlowView: React.FC<Props> = ({ rooms, statuses, statusesLoading = fa
                               background: s.state === 'waiting' ? TRACK : s.color,
                             }}
                           />
-                        ))}
+                        )))}
                       </span>
                     </span>
                     <span className="flex flex-col items-end gap-1.5 shrink-0">
@@ -242,17 +246,17 @@ const MobileFlowView: React.FC<Props> = ({ rooms, statuses, statusesLoading = fa
                         className="w-8 h-8 rounded-full flex items-center justify-center text-[13px] font-semibold tabular-nums"
                         style={{ background: 'var(--m-accent-soft)', color: NAVY }}
                       >
-                        {String(idx + 1).padStart(2, '0')}
+                        {tr(String(idx + 1).padStart(2, '0'))}
                       </span>
                       <span className="text-[11px] font-medium tabular-nums" style={{ color: FAINT }}>
-                        krok {Math.max(1, currentIdx + 1)} / {Math.max(1, steps.length)}
+                        {tr("krok ")}{tr(Math.max(1, currentIdx + 1))} / {tr(Math.max(1, steps.length))}
                       </span>
                     </span>
                   </button>
 
                   {/* Rozbalený detail kroků */}
                   <AnimatePresence initial={false}>
-                    {isOpen && (
+                    {tr(isOpen && (
                       <motion.div
                         id={`${panelId}-${room.id}-panel`}
                         role="region"
@@ -264,7 +268,7 @@ const MobileFlowView: React.FC<Props> = ({ rooms, statuses, statusesLoading = fa
                         className="overflow-hidden"
                       >
                         <div className="px-4 pb-4">
-                          {steps.map((s, i) => {
+                          {tr(steps.map((s, i) => {
                             const meta = STEP_CHIP[s.state];
                             return (
                               <div
@@ -279,13 +283,13 @@ const MobileFlowView: React.FC<Props> = ({ rooms, statuses, statusesLoading = fa
                                     color: s.state === 'waiting' ? MUTED : NAVY,
                                   }}
                                 >
-                                  {i + 1}
+                                  {tr(i + 1)}
                                 </span>
                                 <span className="flex-1 text-[14px] font-bold" style={{ color: NAVY }}>
-                                  {s.label}
+                                  {tr(s.label)}
                                 </span>
                                 <span className="text-[13px] font-semibold tabular-nums" style={{ color: s.time ? NAVY : FAINT }}>
-                                  {s.time || '--:--'}
+                                  {tr(s.time || '--:--')}
                                 </span>
                                 <span
                                   className="px-2 min-h-6 rounded-full inline-flex items-center text-[11px] font-bold uppercase tracking-wide shrink-0"
@@ -293,48 +297,45 @@ const MobileFlowView: React.FC<Props> = ({ rooms, statuses, statusesLoading = fa
                                     ? { background: `${s.color}20`, color: NAVY }
                                     : { background: meta.bg, color: NAVY }}
                                 >
-                                  {meta.label}
+                                  {tr(meta.label)}
                                 </span>
                               </div>
                             );
-                          })}
+                          }))}
 
                           {/* Patička — poloha + odhad propuštění */}
                           <div className="mobile-flow-footer flex items-end justify-between pt-3" style={{ borderTop: '1px solid var(--m-track)' }}>
                             <div>
                               <p className="text-[11px] font-bold uppercase tracking-[0.12em]" style={{ color: FAINT }}>
-                                Aktuální poloha
-                              </p>
+                                {tr("Aktuální poloha")}</p>
                               <p className="text-[15px] font-extrabold mt-1 leading-none" style={{ color: NAVY }}>
-                                {posLabel}
+                                {tr(posLabel)}
                               </p>
                             </div>
                             <div className="text-right">
                               <p className="text-[11px] font-bold uppercase tracking-[0.12em]" style={{ color: FAINT }}>
-                                Odhad propuštění
-                              </p>
+                                {tr("Odhad propuštění")}</p>
                               <p className="text-[17px] font-extrabold mt-1 leading-none tabular-nums" style={{ color: NAVY }}>
-                                {eta || '--:--'}
+                                {tr(eta || '--:--')}
                               </p>
                             </div>
                           </div>
                         </div>
                       </motion.div>
-                    )}
+                    ))}
                   </AnimatePresence>
                 </div>
               );
             })}
 
-            {visible.length === 0 && (
+            {tr(visible.length === 0 && (
               <div
                 className="m-unified-card p-4 text-center"
               >
                 <p className="text-sm font-medium" style={{ color: MUTED }}>
-                  Žádný aktivní tok pacienta.
-                </p>
+                  {tr("Žádný aktivní tok pacienta.")}</p>
               </div>
-            )}
+            ))}
           </div>
         </div>
       </div>

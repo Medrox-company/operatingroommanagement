@@ -1,0 +1,72 @@
+/* A shared fixed rail keeps the ruler, room tracks and proposed lanes aligned. */
+.timeline-desktop-workspace { --tl-util-w: 152px; }
+.timeline-desktop-workspace .timeline-utilization-rail {
+  width: var(--tl-util-w);
+  min-width: var(--tl-util-w);
+  flex: 0 0 var(--tl-util-w);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  position: sticky;
+  right: 0;
+  z-index: 40;
+  background: var(--timeline-surface);
+}
+.timeline-desktop-workspace .timeline-utilization-heading,
+.timeline-desktop-workspace .timeline-utilization-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  border: 0;
+  border-left: 1px solid rgba(160, 174, 220, 0.13);
+  border-radius: 0;
+  background: var(--timeline-surface);
+  color: rgba(255, 255, 255, 0.95);
+  padding: 0;
+  box-shadow: none;
+}
+.timeline-desktop-workspace .timeline-utilization-heading {
+  flex-direction: column;
+  gap: 3px;
+  font-size: 10px;
+  line-height: 1.15;
+  letter-spacing: 0.04em;
+  color: rgba(190, 202, 232, 0.68);
+}
+.timeline-desktop-workspace .timeline-utilization-unit { font-size: 9px; color: rgba(190, 202, 232, 0.5); }
+.timeline-desktop-workspace .timeline-utilization-cell { cursor: pointer; }
+.timeline-desktop-workspace .timeline-utilization-cell:disabled { cursor: default; }
+.timeline-desktop-workspace .timeline-utilization-cell:enabled:hover { background-color: rgba(85, 111, 172, 0.16); }
+.timeline-desktop-workspace .timeline-utilization-cell[data-efficiency-band='high'] { --tl-efficiency-tint: rgba(52, 211, 153, 0.09); }
+.timeline-desktop-workspace .timeline-utilization-cell[data-efficiency-band='medium'] { --tl-efficiency-tint: rgba(251, 146, 60, 0.09); }
+.timeline-desktop-workspace .timeline-utilization-cell[data-efficiency-band='low'] { --tl-efficiency-tint: rgba(244, 63, 94, 0.09); }
+.timeline-desktop-workspace .timeline-utilization-cell[data-efficiency-band] {
+  background-image: linear-gradient(var(--tl-efficiency-tint), var(--tl-efficiency-tint));
+}
+.timeline-desktop-workspace .timeline-utilization-cell:focus-visible { outline: 2px solid #a6bbed; outline-offset: -3px; }
+.timeline-desktop-workspace .timeline-utilization-value {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  line-height: 1.2;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+/* Sticky cells must use the canvas scroll container, not the individual row. */
+.timeline-desktop-workspace .timeline-room-row { overflow: clip; }
+.timeline-desktop-workspace .timeline-rows { z-index: auto; }
+.timeline-desktop-workspace .timeline-room-track { overflow: hidden; }
+.timeline-desktop-workspace .acute-proposal-lane {
+  grid-template-columns: var(--acute-label-width) minmax(0, 1fr) var(--tl-util-w);
+}
+.timeline-desktop-workspace .acute-proposal-lane::after {
+  content: '';
+  border-left: 1px solid rgba(160, 174, 220, 0.13);
+  background: var(--timeline-surface);
+}
+@media (max-width: 1100px) {
+  .timeline-desktop-workspace { --tl-util-w: 116px; }
+  .timeline-desktop-workspace .timeline-utilization-value { font-size: 14px; }
+  .timeline-desktop-workspace .timeline-utilization-heading { font-size: 9px; }
+}

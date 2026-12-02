@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -11,7 +12,7 @@ const { outputText } = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 });
 const loaded = { exports: {} };
-new Function('require', 'exports', 'module', outputText)(name => {
+new LocalizedFunction('require', 'exports', 'module', outputText)(name => {
   if (name === '../types') return { DEFAULT_DAILY_BREAK_MINUTES: 30 };
   throw new Error(`Unused minutes must not load ${name}`);
 }, loaded.exports, loaded);

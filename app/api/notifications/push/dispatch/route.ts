@@ -1,0 +1,42 @@
+import { timingSafeEqual } from 'node:crypto';
+import { NextRequest, NextResponse } from 'next/server';
+import { getSupabaseAdmin } from '@/lib/supabase-server';
+import { apnsConfigured, sendApns } from '@/lib/apns';
+import { matchesPushPreference, validatePushPreferences, type PushEvent } from '@/lib/push-preferences';
+
+export const runtime = 'nodejs';
+export const maxDuration = 60;
+/** Server scheduler only. A browser can never submit notification content or recipient tokens. */
+export async function GET(request: NextRequest) {
+  const expected = process.env.PUSH_DISPATCH_SECRET;
+  const actual = request.headers.get('authorization')?.replace(/^Bearer /, '') || '';
+  if (!expected || expected.length < 32 || Buffer.byteLength(actual) !== Buffer.byteLength(expected) || !timingSafeEqual(Buffer.from(expected), Buffer.from(actual))) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!apnsConfigured()) return NextResponse.json({ ready: false, reason: 'apns_not_configured' }, { status: 503 });
+  const db = getSupabaseAdmin();
+  try {
+    const timed = await db.rpc('enqueue_timed_ios_push'); if (timed.error) throw timed.error;
+    const batch = await db.rpc('claim_ios_push_batch'); if (batch.error) throw batch.error;
+    const jobs = batch.data as Array<{ deliveryId: string; leaseId: string; deviceId: string; token: string; preferences: unknown; event: PushEvent }>;
+    let accepted = 0;
+    // Bounded batches/concurrency and short event TTL avoid late or duplicate alert storms.
+    for (let offset = 0; offset < jobs.length; offset += 5) await Promise.all(jobs.slice(offset, offset + 5).map(async job => {
+      const { data: current, error } = await db.from('push_devices').select('enabled,token,preferences').eq('id', job.deviceId).maybeSingle();
+      if (error) throw error;
+      let preferences;
+      try { preferences = validatePushPreferences(current?.preferences); } catch { /* Cancel corrupted or revoked preferences. */ }
+      if (!current?.enabled || current.token !== job.token || !preferences || !matchesPushPreference(preferences, job.event)) {
+        const cancelled = await db.from('push_deliveries').update({ state: 'cancelled' }).eq('id', job.deliveryId).eq('lease_id', job.leaseId);
+        if (cancelled.error) throw cancelled.error; return;
+      }
+      const result = await sendApns(job.token, job.event, preferences.sound, preferences.tone);
+      if (result.accepted) accepted++;
+      const recorded = await db.from('push_deliveries').update({ state: result.accepted ? 'accepted' : result.retry ? 'pending' : 'failed', available_at: new Date(Date.now() + 60_000).toISOString() }).eq('id', job.deliveryId).eq('lease_id', job.leaseId);
+      if (recorded.error) throw recorded.error;
+      if (result.invalidToken) {
+        const disabled = await db.from('push_devices').update({ enabled: false, token: null }).eq('id', job.deviceId).eq('token', job.token);
+        if (disabled.error) throw disabled.error;
+      }
+    }));
+    return NextResponse.json({ ready: true, processed: jobs.length, accepted }, { headers: { 'Cache-Control': 'no-store' } });
+  } catch { return NextResponse.json({ error: 'Push dispatch failed' }, { status: 503 }); }
+}

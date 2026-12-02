@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -20,7 +21,7 @@ const dependencies = {
   '../../hooks/useAppDesign': { useAppDesign: () => ({ design: 'classic', chooseDesign: () => {} }) },
 };
 const mod = { exports: {} };
-new Function('require', 'exports', 'module', outputText)(name => {
+new LocalizedFunction('require', 'exports', 'module', outputText)(name => {
   assert.ok(Object.hasOwn(dependencies, name), `Unexpected dependency: ${name}`);
   return dependencies[name];
 }, mod.exports, mod);
@@ -29,12 +30,12 @@ const children = node => React.Children.toArray(node?.props?.children);
 const text = node => typeof node === 'string' || typeof node === 'number' ? String(node) : children(node).map(text).join('');
 const byClass = (node, name) => children(node).find(child => child.props?.className?.split(/\s+/).includes(name));
 
-test('appearance control offers design selection without a light/dark toggle', () => {
-  const controls = MobileDesignSelector({});
-  assert.deepEqual(children(controls).map(child => child.type), ['select']);
-  assert.equal(children(controls)[0].props['aria-label'], 'Design aplikace');
-  assert.doesNotMatch(source, /useMobileTheme|Přepnout na světlý|Přepnout na tmavý/);
-  assert.doesNotMatch(read('components/LoginPage.tsx'), /toggleMobileTheme|Přepnout do světlého|Přepnout do tmavého/);
+test('appearance selector is absent from mobile controls', () => {
+  assert.equal(MobileDesignSelector({}), null);
+  assert.doesNotMatch(source, /<select|Design aplikace|<option/);
+  for (const file of ['components/mobile/MobileRoomOverview.tsx', 'components/timeline/RoomDetailPopup.tsx']) {
+    assert.doesNotMatch(read(file), /MobileDesignSelector/);
+  }
 });
 
 test('mobile heading puts the actual page title first, in the same top row as actions', () => {
@@ -47,7 +48,7 @@ test('mobile heading puts the actual page title first, in the same top row as ac
     assert.equal(text(heading), title);
     assert.equal(actions.props.className, 'mobile-heading-actions');
     assert.equal(children(actions)[0].props['aria-label'], 'Upozornění');
-    assert.equal(children(actions)[1].type, MobileDesignSelector);
+    assert.equal(children(actions).length, 1);
     assert.equal(text(header), title, 'Legacy kicker must not remain visible or duplicated');
     assert.equal(children(header).length, 1, 'No empty second heading row');
   }
@@ -62,7 +63,7 @@ test('hospital context and the date stay below the title without introducing ano
 });
 
 test('the title-only variant creates neither an empty utility row nor an empty metadata row', () => {
-  const header = MobileHeader({ title: 'Rozpis', showDesignSelector: false });
+  const header = MobileHeader({ title: 'Rozpis' });
   assert.equal(children(header).length, 1);
   const toolbar = byClass(header, 'mobile-heading-toolbar');
   assert.equal(children(toolbar).length, 1);

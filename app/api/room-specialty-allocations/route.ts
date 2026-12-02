@@ -62,8 +62,18 @@ export async function GET(request: NextRequest) {
 
   const requestedDate = request.nextUrl.searchParams.get('date');
   const parsedRequestedDate = requestedDate ? parseDate(requestedDate) : null;
-  const year = Number(request.nextUrl.searchParams.get('year'));
-  if (!parsedRequestedDate && (!Number.isInteger(year) || year < 2020 || year > 2100)) {
+  const from = request.nextUrl.searchParams.get('from');
+  const to = request.nextUrl.searchParams.get('to');
+  const rangeStart = from ? parseDate(from) : null;
+  const rangeEnd = to ? parseDate(to) : null;
+  const hasRange = from !== null || to !== null;
+  const requestedYear = request.nextUrl.searchParams.get('year');
+  const year = Number(requestedYear);
+  if (hasRange && (requestedDate !== null || requestedYear !== null || !rangeStart || !rangeEnd
+    || rangeStart > rangeEnd || rangeEnd.getTime() - rangeStart.getTime() > 366 * 86_400_000)) {
+    return NextResponse.json({ error: 'Neplatné období rozpisu.' }, { status: 400 });
+  }
+  if (!hasRange && (requestedDate !== null ? !parsedRequestedDate : !Number.isInteger(year) || year < 2020 || year > 2100)) {
     return NextResponse.json({ error: 'Neplatné datum nebo rok.' }, { status: 400 });
   }
   const requestedOffset = request.nextUrl.searchParams.get('offset') ?? '0';
@@ -74,9 +84,8 @@ export async function GET(request: NextRequest) {
   const pageSize = 1000;
 
   const admin = getSupabaseAdmin();
-  const resolvedYear = parsedRequestedDate?.getUTCFullYear() ?? year;
-  const start = parsedRequestedDate ? formatDate(parsedRequestedDate) : `${resolvedYear}-01-01`;
-  const end = parsedRequestedDate ? start : `${resolvedYear}-12-31`;
+  const start = from ?? (parsedRequestedDate ? formatDate(parsedRequestedDate) : `${year}-01-01`);
+  const end = to ?? (parsedRequestedDate ? start : `${year}-12-31`);
   const [
     { data: allocations, error: allocationError },
     { data: departments, error: departmentError },

@@ -50,17 +50,29 @@ export interface DayPhaseShare {
   percent: number;
 }
 
+/** Skutečné pauzy sálů (dvojice pause → resume), pod jakým názvem a barvou se vykazují. */
+export interface DayPhasePauses {
+  byRoom: ReadonlyMap<string, ReadonlyArray<{ startMs: number; endMs: number }>>;
+  label: string;
+  color: string;
+}
+
+type DayPhaseStep = { title: string; color: string; name?: string };
+type DayPhaseOptions = { now?: Date; pauses?: DayPhasePauses };
+
 /**
  * Distribution of recorded, completed phases, not a capacity/utilization KPI.
  * Durations belong to the previous phase and may end outside the selected day.
  * Keep factual historical activity when its working hours are not determined;
  * today's disabled schedule is not evidence that a historical operation did not occur.
  * Planned breakMinutes cannot locate an actual break, so do not prorate phases.
+ * Recorded pauses run inside a phase's wall-clock duration. They are moved out of
+ * the phase into their own share, so no time is counted twice and the total holds.
  */
 export function statisticsDayPhaseSummary(
   history: StatusHistoryRow[], rooms: OperatingRoom[],
-  steps: Array<{ title: string; color: string; name?: string }>, window: StatisticsWindow,
-  options: { now?: Date } = {},
+  steps: DayPhaseStep[], window: StatisticsWindow,
+  options: DayPhaseOptions = {},
 ): { phases: DayPhaseShare[]; totalMilliseconds: number; withoutWorkingHours: boolean } {
   const now = (options.now ?? new Date()).getTime();
   const windowStart = window.start.getTime();
@@ -103,18 +115,28 @@ export function statisticsDayPhaseSummary(
     else signatures.add(signature);
 
     let overlap = 0;
+    let paused = 0;
+    const pauses = options.pauses?.byRoom.get(event.operating_room_id) ?? [];
     for (const work of roomBounds.get(event.operating_room_id) ?? []) {
-      const part = Math.max(0, Math.min(end, windowEnd, work.end.getTime())
-        - Math.max(start, windowStart, work.start.getTime()));
+      const partStart = Math.max(start, windowStart, work.start.getTime());
+      const partEnd = Math.min(end, windowEnd, work.end.getTime());
+      const part = Math.max(0, partEnd - partStart);
       overlap += part;
+      for (const pause of pauses) {
+        paused += Math.max(0, Math.min(pause.endMs, partEnd) - Math.max(pause.startMs, partStart));
+      }
       if (part > 0 && !work.known) withoutWorkingHours = true;
     }
     if (overlap <= 0) continue;
-    const label = step?.title ?? historicalName;
-    const key = normalize(label);
-    const total = totals.get(key) ?? { label, color: step?.color || '#94a3b8', milliseconds: 0 };
-    total.milliseconds += overlap;
-    totals.set(key, total);
+    const add = (label: string, color: string, milliseconds: number) => {
+      if (milliseconds <= 0) return;
+      const key = normalize(label);
+      const total = totals.get(key) ?? { label, color, milliseconds: 0 };
+      total.milliseconds += milliseconds;
+      totals.set(key, total);
+    };
+    add(step?.title ?? historicalName, step?.color || '#94a3b8', overlap - paused);
+    if (options.pauses) add(options.pauses.label, options.pauses.color, paused);
   }
 
   const totalMilliseconds = [...totals.values()].reduce((sum, phase) => sum + phase.milliseconds, 0);
@@ -130,4 +152,19 @@ export function statisticsDayPhaseSummary(
   const remaining = 100 - phases.reduce((sum, phase) => sum + phase.percent, 0);
   for (let index = 0; index < remaining; index++) phases[remainders[index].index].percent++;
   return { phases, totalMilliseconds, withoutWorkingHours };
+}
+
+/** Use the same day boundaries, shift and pause rules for each room's chart. */
+export function statisticsDayPhasesByRoom(
+  history: StatusHistoryRow[], rooms: OperatingRoom[], steps: DayPhaseStep[], window: StatisticsWindow,
+  options: DayPhaseOptions = {},
+): Map<string, DayPhaseShare[]> {
+  const historyByRoom = new Map(rooms.map(room => [room.id, [] as StatusHistoryRow[]]));
+  for (const event of history) {
+    if (event.event_type === 'step_change') historyByRoom.get(event.operating_room_id)?.push(event);
+  }
+  const sharedOptions = { ...options, now: options.now ?? new Date() };
+  return new Map(rooms.map(room => [room.id,
+    statisticsDayPhaseSummary(historyByRoom.get(room.id) ?? [], [room], steps, window, sharedOptions).phases,
+  ]));
 }

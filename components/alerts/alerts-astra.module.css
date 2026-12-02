@@ -1,0 +1,33 @@
+/* Upozornění ve vzhledu Statistik: jen prvky, které sdílené stavebnice nemají. */
+.actions { display: flex; align-items: center; gap: 8px; }
+.actions > p { display: flex; align-items: center; gap: 7px; margin: 0; color: var(--stats-muted); font-size: 11px; white-space: nowrap; }
+.actions > p[data-dirty] { color: var(--stats-text-strong); font-weight: 600; }
+.actions > p i { width: 8px; height: 8px; border-radius: 50%; background: var(--color-warning, #d97706); }
+/* Hlavní akce jako „Export období“ ve Statistikách. */
+.save.save { min-height: 44px; padding: 0 16px 0 6px; background: var(--astra-brand); color: #fff; }
+.save.save:not(:disabled):hover { background: var(--astra-brand-hover, var(--astra-brand)); }
+.save.save:disabled { background: var(--stats-ghost); color: var(--stats-muted); }
+.muted { margin: 0; color: var(--stats-muted); font-size: 12px; line-height: 1.5; }
+.alert { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 14px; background: var(--astra-card); box-shadow: var(--astra-edge); color: var(--stats-text-strong); }
+.alert p { flex: 1; margin: 0; }
+
+/* Události vybraného sálu: řádky se zásahovou plochou 44 px, barva fáze z nastavení nemocnice. */
+.picks { display: grid; margin: 0; padding: 0; list-style: none; }
+.picks li + li { border-top: 1px solid var(--stats-border); }
+.picks button { display: grid; grid-template-columns: 10px minmax(0, 1fr) 20px; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 2px; border: 0; background: none; color: var(--stats-text); font: inherit; font-size: 12px; text-align: start; cursor: pointer; }
+.picks button > i { width: 10px; height: 10px; border-radius: 3px; background: var(--stats-ghost); }
+.picks button > b { display: grid; place-items: center; width: 20px; height: 20px; border: 1.5px solid var(--stats-border); border-radius: 50%; color: #fff; }
+.picks button[aria-pressed='true'] { color: var(--stats-text-strong); font-weight: 600; }
+.picks button[aria-pressed='true'] > b { border-color: var(--astra-brand); background: var(--astra-brand); }
+.picks button:not(:disabled):hover { color: var(--stats-text-strong); }
+.picks button:disabled { cursor: default; opacity: .55; }
+.picks button:focus-visible { outline: 2px solid var(--astra-brand); outline-offset: 1px; }
+.cardActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.cardActions button { min-height: 44px; }
+
+.state { display: inline-flex; align-items: center; gap: 6px; }
+.state::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--stats-ghost); }
+.state[data-on]::before { background: var(--color-success, #16a34a); }
+
+/* Název sálu v tabulce vybírá sál vpravo. */
+.room.room { min-height: 44px; text-align: start; }

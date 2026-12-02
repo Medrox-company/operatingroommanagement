@@ -1,10 +1,85 @@
-/* Match the Acute/management commandbar without changing mobile or report UI. */
+/* The module uses the shared title, clock and icon sizes. */
+.statistics-desktop .statistics-page-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto;
+  align-items: end;
+  gap: clamp(8px, 1.5vw, 28px);
+  padding-right: 8px;
+}
+.statistics-desktop .statistics-page-header .stats-section-nav {
+  border: 0;
+  background: transparent;
+}
+.statistics-desktop .statistics-page-header .stats-section-tabs {
+  display: flex;
+  gap: clamp(2px, .9vw, 18px);
+  padding: 0;
+}
+.statistics-desktop .statistics-page-header .stats-section-tabs [role='tab'] {
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: clamp(48px, 5vw, 88px);
+  height: var(--module-tool-height);
+  gap: 3px;
+  padding: 4px 6px var(--module-tool-label-bottom);
+  border: 0;
+  background: transparent;
+  color: var(--or-sidebar-muted, var(--stats-muted));
+  font-size: var(--module-tool-font);
+}
+.statistics-desktop .statistics-page-header .stats-section-tabs [role='tab'] > span {
+  line-height: 16px;
+  text-align: center;
+  white-space: nowrap;
+}
+.statistics-desktop .statistics-page-header .stats-section-tabs [role='tab'] svg {
+  width: var(--module-tool-icon);
+  height: var(--module-tool-icon);
+  stroke-width: 1.65;
+}
+.statistics-desktop .statistics-page-header .stats-section-tabs [role='tab']:hover,
+.statistics-desktop .statistics-page-header .stats-section-tabs [role='tab'][aria-selected='true'] {
+  color: var(--stats-text-strong);
+  background: transparent;
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .statistics-desktop .statistics-page-header { grid-template-columns: minmax(0, 1fr) auto; }
+  .statistics-desktop .statistics-page-header > :is(.stats-section-nav, .astra-header-nav) { grid-area: 2 / 1 / auto / -1; }
+  .statistics-desktop .statistics-page-header .module-live-clock { grid-area: 1 / 2; }
+  .statistics-desktop .statistics-page-header .app-module-kicker {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* Period and report controls remain independent of the section navigation. */
 .statistics-desktop .stats-commandbar {
   gap: 12px;
   padding: 12px;
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--stats-surface);
   box-shadow: none;
+}
+
+.statistics-desktop .stats-commandbar-filters {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-width: 0;
+}
+
+.statistics-desktop .stats-phase-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--stats-text);
+  font-size: 12px;
+  line-height: 1.35;
+  cursor: pointer;
 }
 
 .statistics-desktop .stats-section-nav {
@@ -42,20 +117,27 @@
 }
 
 .statistics-desktop .stats-commandbar-actions {
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   min-width: 0;
   max-width: 100%;
 }
 
 .statistics-desktop .stats-commandbar-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   min-height: 44px;
   padding: 8px 12px;
   border-radius: 8px;
   font-size: 11px;
   font-weight: 500;
   box-shadow: none;
+  border: 1px solid var(--stats-border);
+  color: var(--stats-muted);
 }
 
+.statistics-desktop .stats-commandbar-actions .stats-period-export { background: var(--stats-surface); color: var(--stats-text); }
+.statistics-desktop .stats-commandbar-actions svg { flex: none; }
 .statistics-desktop .stats-commandbar-actions > button:hover {
   background: var(--stats-surface-hover);
 }
@@ -70,19 +152,20 @@
 }
 
 .statistics-desktop .stats-commandbar-period button {
+  min-height: 44px;
+  padding-inline: 5px;
   border-radius: 6px;
+  font-size: 11px;
+  font-weight: 500;
 }
 
 @media screen and (max-width: 1100px) {
-  .statistics-desktop .stats-commandbar-nav {
-    flex-basis: 100%;
-  }
+  .statistics-desktop .stats-commandbar-actions { gap: 4px; }
+  .statistics-desktop .stats-commandbar-actions button { padding-inline: 8px; }
+}
 
-  .statistics-desktop .stats-commandbar-actions {
-    width: 100%;
-  }
-
-  .statistics-desktop .stats-commandbar-actions > [aria-hidden] {
-    display: none;
-  }
+.statistics-desktop :is(h2, h3).stats-card-title {
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 600;
 }

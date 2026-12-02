@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -80,7 +81,7 @@ const harness = () => {
   const render = () => {
     callbackIndex = 0;
     const scope = { ...state, ...setters, useCallback, useEffect, window, Element: TestElement };
-    const api = new Function(...Object.keys(scope), outputText)(...Object.values(scope));
+    const api = new LocalizedFunction(...Object.keys(scope), outputText)(...Object.values(scope));
     if (pendingEffect) {
       cleanup?.();
       const { effect, deps } = pendingEffect;

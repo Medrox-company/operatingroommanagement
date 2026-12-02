@@ -1,3 +1,8 @@
+
+// i18n-presentation-enabled
+import { t, tr } from '../lib/i18n/translate';
+import { getAppLocale, getAppLanguage } from '../lib/i18n/language';
+import { useAppLanguage } from '../contexts/LanguageContext';
 import React, { useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Clock, Stethoscope, User, AlertTriangle } from 'lucide-react';
@@ -42,7 +47,7 @@ const ACCENT_COLORS = [
 ];
 const getColor = (i: number) => ACCENT_COLORS[i % ACCENT_COLORS.length];
 
-const fmt = (d: Date) => d.toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
+const fmt = (d: Date) => d.toLocaleTimeString(getAppLocale(), { hour: '2-digit', minute: '2-digit' });
 const fmtDur = (m: number) => {
   const h = Math.floor(m / 60);
   const min = m % 60;
@@ -50,6 +55,7 @@ const fmtDur = (m: number) => {
 };
 
 const AroOvertimePopup: React.FC<Props> = ({ isOpen, onClose, overtimeRooms, roomsMap, currentTime }) => {
+  useAppLanguage();
   // Zavření klávesou Escape
   useEffect(() => {
     if (!isOpen) return;
@@ -81,7 +87,7 @@ const AroOvertimePopup: React.FC<Props> = ({ isOpen, onClose, overtimeRooms, roo
       mk.push({ t, p: pos(t) });
     }
     return { tStart: s, tEnd: e, markers: mk, nowPos: pos(now) };
-  }, [isOpen, overtimeRooms, now]);
+  }, [isOpen, overtimeRooms, now, getAppLanguage()]);
 
   const pos = (t: number) => Math.max(0, Math.min(100, ((t - tStart) / Math.max(1, tEnd - tStart)) * 100));
   const totalOvertime = isOpen ? overtimeRooms.reduce((sum, r) => sum + r.overtimeMinutes, 0) : 0;
@@ -98,7 +104,7 @@ const AroOvertimePopup: React.FC<Props> = ({ isOpen, onClose, overtimeRooms, roo
           onClick={onClose}
           role="dialog"
           aria-modal="true"
-          aria-label="ARO přesah"
+          aria-label={tr("ARO přesah")}
         >
           <motion.div
             key="aro-panel"
@@ -131,21 +137,20 @@ const AroOvertimePopup: React.FC<Props> = ({ isOpen, onClose, overtimeRooms, roo
                   >
                     <AlertTriangle className="w-4 h-4" style={{ color: C.red }} />
                   </div>
-                  <h2 className="text-2xl font-bold text-white">ARO přesah</h2>
+                  <h2 className="text-2xl font-bold text-white">{tr("ARO přesah")}</h2>
                   <span
                     className="px-3.5 py-1.5 rounded-full text-sm font-bold"
                     style={{ background: `${C.red}22`, color: C.red, border: `1px solid ${C.red}45` }}
                   >
-                    {overtimeRooms.length} {overtimeRooms.length === 1 ? 'sál' : overtimeRooms.length < 5 ? 'sály' : 'sálů'} · +{fmtDur(totalOvertime)}
+                    {tr(overtimeRooms.length)} {tr(overtimeRooms.length === 1 ? 'sál' : overtimeRooms.length < 5 ? 'sály' : 'sálů')} · +{tr(fmtDur(totalOvertime))}
                   </span>
                 </div>
                 <p className="text-white/45 text-sm mt-1.5 uppercase tracking-[0.2em]">
-                  Operace pokračující po konci provozní doby
-                </p>
+                  {tr("Operace pokračující po konci provozní doby")}</p>
               </div>
               <button
                 onClick={onClose}
-                aria-label="Zavřít"
+                aria-label={tr("Zavřít")}
                 className="timeline-popup-close w-9 h-9 flex items-center justify-center transition-colors"
                 style={{ background: C.glass, border: `1px solid ${C.border}` }}
               >
@@ -157,7 +162,7 @@ const AroOvertimePopup: React.FC<Props> = ({ isOpen, onClose, overtimeRooms, roo
               {overtimeRooms.length === 0 ? (
                 <div className="text-center py-10">
                   <Clock className="w-10 h-10 mx-auto mb-3" style={{ color: C.green }} />
-                  <p className="font-medium text-white/75">Žádný sál není v přesahu</p>
+                  <p className="font-medium text-white/75">{tr("Žádný sál není v přesahu")}</p>
                 </div>
               ) : (
                 <>
@@ -168,28 +173,28 @@ const AroOvertimePopup: React.FC<Props> = ({ isOpen, onClose, overtimeRooms, roo
                   >
                     {/* Časové značky */}
                     <div className="relative h-5 mb-3" style={{ marginLeft: 190 }}>
-                      {markers.map((m, i) => (
+                      {tr(markers.map((m, i) => (
                         <span
                           key={i}
                           className="absolute -translate-x-1/2 text-[11px] font-mono tabular-nums text-white/45"
                           style={{ left: `${m.p}%` }}
                         >
-                          {fmt(new Date(m.t))}
+                          {tr(fmt(new Date(m.t)))}
                         </span>
-                      ))}
+                      )))}
                     </div>
 
                     {/* Dráhy sálů */}
                     <div className="relative">
                       {/* Svislá mřížka značek + linka „nyní" přes všechny dráhy */}
                       <div className="absolute inset-y-0 pointer-events-none" style={{ left: 190, right: 0 }}>
-                        {markers.map((m, i) => (
+                        {tr(markers.map((m, i) => (
                           <div
                             key={i}
                             className="absolute top-0 bottom-0 w-px"
                             style={{ left: `${m.p}%`, background: 'rgba(255,255,255,0.05)' }}
                           />
-                        ))}
+                        )))}
                         {/* Nyní */}
                         <div className="absolute top-0 bottom-0 z-10" style={{ left: `${nowPos}%` }}>
                           <div className="absolute inset-y-0 w-[2px] -translate-x-1/2 rounded-full" style={{ background: C.accent }} />
@@ -197,13 +202,13 @@ const AroOvertimePopup: React.FC<Props> = ({ isOpen, onClose, overtimeRooms, roo
                             className="absolute -top-1 -translate-x-1/2 px-2 py-0.5 rounded-md text-[11px] font-bold"
                             style={{ background: C.accent, color: '#04222B' }}
                           >
-                            {fmt(currentTime)}
+                            {tr(fmt(currentTime))}
                           </div>
                         </div>
                       </div>
 
                       <div className="flex flex-col gap-1.5 pt-3">
-                        {overtimeRooms.map((room, i) => {
+                        {tr(overtimeRooms.map((room, i) => {
                           const col = getColor(i);
                           const shiftEndP = pos(room.workingEndTime.getTime());
                           const estEndP = pos(room.estimatedEndTime.getTime());
@@ -218,9 +223,9 @@ const AroOvertimePopup: React.FC<Props> = ({ isOpen, onClose, overtimeRooms, roo
                                   className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-black flex-shrink-0"
                                   style={{ background: `${col}22`, color: col, border: `1.5px solid ${col}`, boxShadow: `0 0 8px ${col}50` }}
                                 >
-                                  {i + 1}
+                                  {tr(i + 1)}
                                 </span>
-                                <span className="text-sm font-semibold text-white/90 truncate">{room.roomName}</span>
+                                <span className="text-sm font-semibold text-white/90 truncate">{tr(room.roomName)}</span>
                               </div>
                               {/* Dráha */}
                               <div
@@ -234,10 +239,10 @@ const AroOvertimePopup: React.FC<Props> = ({ isOpen, onClose, overtimeRooms, roo
                                     left: `${shiftEndP}%`,
                                     backgroundImage: `repeating-linear-gradient(to bottom, ${C.blue}90 0 3px, transparent 3px 6px)`,
                                   }}
-                                  title={`Konec směny ${fmt(room.workingEndTime)}`}
+                                  title={t("Konec směny {0}", tr(fmt(room.workingEndTime)))}
                                 />
                                 {/* Uplynulý přesah — plná červená, roste animací */}
-                                {elapsedW > 0 && (
+                                {tr(elapsedW > 0 && (
                                   <motion.div
                                     className="absolute top-[22%] bottom-[22%] rounded-r-sm"
                                     style={{ left: `${shiftEndP}%`, background: `linear-gradient(180deg, ${col}e6 0%, ${col}99 100%)`, boxShadow: `0 0 10px ${col}40` }}
@@ -245,9 +250,9 @@ const AroOvertimePopup: React.FC<Props> = ({ isOpen, onClose, overtimeRooms, roo
                                     animate={{ width: `${elapsedW}%` }}
                                     transition={{ duration: 0.7, delay: 0.25 + i * 0.12, ease: [0.22, 1, 0.36, 1] }}
                                   />
-                                )}
+                                ))}
                                 {/* Očekávaný zbytek — šrafovaný, navazuje animací */}
-                                {futureW > 0 && (
+                                {tr(futureW > 0 && (
                                   <motion.div
                                     className="absolute top-[22%] bottom-[22%] rounded-r-sm"
                                     style={{
@@ -259,7 +264,7 @@ const AroOvertimePopup: React.FC<Props> = ({ isOpen, onClose, overtimeRooms, roo
                                     animate={{ width: `${futureW}%`, opacity: 1 }}
                                     transition={{ duration: 0.55, delay: 0.85 + i * 0.12, ease: 'easeOut' }}
                                   />
-                                )}
+                                ))}
                                 {/* Štítek přesahu na konci lišty */}
                                 <motion.span
                                   className="absolute top-1/2 -translate-y-1/2 text-xs font-bold font-mono tabular-nums px-1 rounded"
@@ -271,32 +276,28 @@ const AroOvertimePopup: React.FC<Props> = ({ isOpen, onClose, overtimeRooms, roo
                                   animate={{ opacity: 1 }}
                                   transition={{ delay: 1.3 + i * 0.12 }}
                                 >
-                                  +{fmtDur(room.overtimeMinutes)}
+                                  +{tr(fmtDur(room.overtimeMinutes))}
                                 </motion.span>
                               </div>
                             </div>
                           );
-                        })}
+                        }))}
                       </div>
                     </div>
 
                     {/* Legenda */}
                     <div className="flex items-center gap-5 mt-4 text-[11px] text-white/50" style={{ marginLeft: 190 }}>
                       <span className="flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full" style={{ background: C.accent }} /> Nyní
-                      </span>
+                        <span className="w-2 h-2 rounded-full" style={{ background: C.accent }} />{tr(" Nyní")}</span>
                       <span className="flex items-center gap-1.5">
-                        <span className="w-2.5 h-px" style={{ borderTop: `2px dashed ${C.blue}90` }} /> Konec směny
-                      </span>
+                        <span className="w-2.5 h-px" style={{ borderTop: `2px dashed ${C.blue}90` }} />{tr(" Konec směny")}</span>
                       <span className="flex items-center gap-1.5">
-                        <span className="w-2.5 h-2 rounded-sm" style={{ background: `linear-gradient(90deg, ${ACCENT_COLORS[0]}c0, ${ACCENT_COLORS[5]}c0)` }} /> Uplynulý přesah
-                      </span>
+                        <span className="w-2.5 h-2 rounded-sm" style={{ background: `linear-gradient(90deg, ${ACCENT_COLORS[0]}c0, ${ACCENT_COLORS[5]}c0)` }} />{tr(" Uplynulý přesah")}</span>
                       <span className="flex items-center gap-1.5">
                         <span
                           className="w-2.5 h-2 rounded-sm"
                           style={{ background: `repeating-linear-gradient(135deg, ${ACCENT_COLORS[0]}55 0 3px, ${ACCENT_COLORS[0]}20 3px 6px)` }}
-                        /> Očekávaný zbytek (barva dle sálu)
-                      </span>
+                        />{tr(" Očekávaný zbytek (barva dle sálu)")}</span>
                     </div>
                   </div>
 
@@ -319,13 +320,13 @@ const AroOvertimePopup: React.FC<Props> = ({ isOpen, onClose, overtimeRooms, roo
                             className="w-9 h-9 rounded-full flex items-center justify-center text-sm font-black flex-shrink-0"
                             style={{ background: `${col}22`, color: col, border: `1.5px solid ${col}`, boxShadow: `0 0 8px ${col}50` }}
                           >
-                            {i + 1}
+                            {tr(i + 1)}
                           </span>
                           <span className="text-base font-semibold text-white/95 flex-shrink-0 min-w-[130px] truncate">
-                            {room.roomName}
+                            {tr(room.roomName)}
                           </span>
                           <span className="text-sm font-mono tabular-nums text-white/55 flex-shrink-0">
-                            směna {fmt(room.workingEndTime)} → odhad <span style={{ color: col }}>{fmt(room.estimatedEndTime)}</span>
+                            {tr("směna ")}{tr(fmt(room.workingEndTime))}{tr(" → odhad ")}<span style={{ color: col }}>{tr(fmt(room.estimatedEndTime))}</span>
                           </span>
                           <span className="flex-1" />
                           {full && (
@@ -345,7 +346,7 @@ const AroOvertimePopup: React.FC<Props> = ({ isOpen, onClose, overtimeRooms, roo
                             style={{ background: `${col}15`, color: col, border: `1px solid ${col}35` }}
                           >
                             <Clock className="w-4 h-4" />
-                            {remaining > 0 ? `ještě ${fmtDur(remaining)}` : 'dokončuje se'}
+                            {tr(remaining > 0 ? `ještě ${fmtDur(remaining)}` : 'dokončuje se')}
                           </span>
                         </motion.div>
                       );

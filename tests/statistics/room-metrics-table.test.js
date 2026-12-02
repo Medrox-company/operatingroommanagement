@@ -1,9 +1,11 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ts from 'typescript';
+import * as lucide from 'lucide-react';
 import postcss from 'postcss';
 
 // Bounded presentation contracts using synthetic props and local stubs only.
@@ -25,10 +27,11 @@ function compile(source, fileName) {
 const moduleStub = { exports: {} };
 const dependencies = {
   react: React,
+  'lucide-react': lucide,
   './statistics-theme': { C },
   './room-metrics-table.module.css': { __esModule: true, default: styles },
 };
-new Function('require', 'module', 'exports', compile(componentSource, 'RoomMetricsTable.tsx'))(name => {
+new LocalizedFunction('require', 'module', 'exports', compile(componentSource, 'RoomMetricsTable.tsx'))(name => {
   assert.ok(Object.hasOwn(dependencies, name), `Unexpected table dependency: ${name}`);
   return dependencies[name];
 }, moduleStub, moduleStub.exports);
@@ -47,7 +50,7 @@ function text(node) {
 
 const row = {
   id: 'room-a', name: 'TRAUMATOLOGIE – HLAVNÍ OPERAČNÍ SÁL 1',
-  statusLabel: 'Volné', statusColor: '#10B981', flags: [], flagsColor: '#F97316',
+  statusKind: 'free', statusLabel: 'Volné', statusColor: '#10B981', flags: [], flagsColor: '#F97316',
   utilization: 63, utilizationColor: '#FBBF24', operations: 2,
   workingHours: '07:00–15:30', closed: false, pausedMinutes: 26,
   activeMinutes: 1285, capacityMinutes: 480, overtimeMinutes: 805,
@@ -105,7 +108,8 @@ test('all values, real status colors and emergency/septic flags are presented wi
   assert.equal(text(active), '1285 / 480 min');
   assert.equal(text(overtime), '+805 min');
   assert.equal(elements(tree, node => node.type === 'button' || node.props.role === 'button').length, 0);
-  assert.ok(elements(tree).every(node => !Object.keys(node.props).some(key => /^on[A-Z]/.test(key))));
+  // Posun do strany jen podkládá přilepený sloupec, akce to není.
+  assert.ok(elements(tree).every(node => !Object.keys(node.props).some(key => /^on(?!Scroll$)[A-Z]/.test(key))));
   const html = renderToStaticMarkup(tree);
   assert.match(html, /<table/);
   assert.match(html, /scope="row"/);
@@ -152,7 +156,11 @@ test('the live adapter forwards all scoped rooms and the same operational day to
   const tables = collect(parent, node => ts.isJsxSelfClosingElement(node) && node.tagName.getText(parent) === 'RoomMetricsTable');
   assert.equal(tables.length, 1);
   const rowsProp = tables[0].attributes.properties.find(attr => ts.isJsxAttribute(attr) && attr.name.getText(parent) === 'rows');
-  const expression = rowsProp.initializer.expression.getText(parent);
+  // Tytéž řádky dostává tabulka Časových metrik i karty sálů v Souhrnu dne.
+  assert.equal(rowsProp.initializer.expression.getText(parent), 'dayMetricsRows()');
+  assert.match(parentSource, /<OverviewRoomCards rows=\{dayMetricsRows\(\)\}/);
+  const [adapter] = collect(parent, node => ts.isVariableDeclaration(node) && node.name.getText(parent) === 'dayMetricsRows');
+  const expression = adapter.initializer.body.getText(parent);
   assert.match(expression, /^dayRooms\.map\(/);
   assert.doesNotMatch(expression, /\.slice\(|\.filter\(|sort\(/);
   const dayHistory = [];
@@ -177,11 +185,11 @@ test('the live adapter forwards all scoped rooms and the same operational day to
     getRoomWorkingMinutesForDate: (room, date) => { assert.equal(date, metricsDay); return room === dayRooms[0] ? 0 : 480; },
     formatRoomWorkingHours: (_room, weekday) => { assert.equal(weekday, 3); return '07:00–15:30'; },
     getRoomWorkingHours: (room, weekday) => { assert.equal(weekday, 3); return { enabled: room !== dayRooms[0] }; },
-    roomStatusLabel: () => 'Volné', roomStatusColor: () => C.green,
+    roomCurrentState: room => room.isEmergency ? { kind: 'emergency', label: 'Nouzový stav', color: '#FF3B30' } : { kind: 'free', label: 'Volné', color: C.green },
   };
   const output = { exports: {} };
   const js = compile(`module.exports = ${expression};`, 'room-metrics-adapter.ts');
-  new Function(...Object.keys(scope), 'module', js)(...Object.values(scope), output);
+  new LocalizedFunction(...Object.keys(scope), 'module', js)(...Object.values(scope), output);
   const actual = output.exports;
   assert.deepEqual(actual.map(item => item.id), dayRooms.map(room => room.id));
   assert.deepEqual(actual.map(item => item.name), dayRooms.map(room => room.name));
@@ -193,26 +201,27 @@ test('the live adapter forwards all scoped rooms and the same operational day to
   assert.equal(actual[1].activeMinutes, 323);
   assert.equal(actual[1].pausedMinutes, 26);
   assert.equal(actual[1].capacityMinutes, 480);
-  assert.equal(actual[1].statusColor, C.orange);
-  assert.deepEqual(actual[1].flags, ['EMERG']);
+  assert.equal(actual[1].statusKind, 'emergency');
+  assert.equal(actual[1].statusLabel, 'Nouzový stav');
+  assert.equal(actual[1].statusColor, '#FF3B30');
+  assert.deepEqual(actual[1].flags, []);
+  // Septický režim je příznak vedle skutečného stavu, barvu stavu nemění.
+  assert.equal(actual[2].statusColor, C.green);
   assert.deepEqual(actual[2].flags, ['SEPT']);
   assert.equal(calls.length, dayRooms.length * 5);
   assert.match(parentSource, /const dayRooms = dayScope\.rooms/);
   assert.match(parentSource, /roomSelection\?\.hospitalId === activeHospitalId/);
   assert.match(parentSource, /scopeStatisticsRooms\(allRooms, allDayHistory, statisticsDayWindow\(metricsDay\)\)/);
-  assert.match(parentSource, /<DayNavigator value=\{metricsDay\} onChange=\{setMetricsDay\} today=\{operationalToday\(\)\}/);
+  assert.match(parentSource, /<GlassCalendar[\s\S]{0,120}value=\{metricsDay\} onChange=\{setMetricsDay\}[\s\S]{0,120}today=\{operationalToday\(\)\}/);
 });
 
 test('the standalone daily report remains source-backed and independent of the screen table', () => {
-  const builders = collect(parent, node => ts.isVariableDeclaration(node) && node.name.getText(parent) === 'buildOverviewReport');
+  const builders = collect(parent, node => ts.isVariableDeclaration(node) && node.name.getText(parent) === 'buildDayViewReport');
   assert.equal(builders.length, 1);
   const reportSource = builders[0].initializer.getText(parent);
-  assert.match(reportSource, /rows: dayRooms\.map\(room => \[/);
-  assert.match(reportSource, /calculateRoomUtilizationForDay\(room, dayHistory, metricsDay\)/);
-  assert.match(reportSource, /calculateActiveMinutesForDay\(room, dayHistory, metricsDay\)/);
-  assert.match(reportSource, /calculatePausedMinutesForDay\(room, dayHistory, metricsDay\)/);
-  assert.match(reportSource, /calculateOvertimeMinutesForDay\(room, dayHistory, metricsDay\)/);
-  assert.match(reportSource, /label: 'Aktivní \/ kapacita \(min\)'/);
+  assert.match(reportSource, /roomMetrics: view === 'errors' \? \[\] : dayMetricsRows\(\)/);
+  const dayReport = readFileSync(new URL('../../lib/statistics-day-report.ts', import.meta.url), 'utf8');
+  assert.match(dayReport, /row\.push\(room\.activeMinutes, room\.capacityMinutes \?\? '—', room\.pausedMinutes, room\.overtimeMinutes \?\? '—'\)/);
   assert.doesNotMatch(reportSource, /RoomMetricsTable|querySelector|innerHTML/);
   const mobileSection = parentSource.slice(parentSource.indexOf('{/* ========== MOBILE'), parentSource.indexOf('{/* ========== DESKTOP'));
   assert.doesNotMatch(mobileSection, /<RoomMetricsTable/);
@@ -241,15 +250,15 @@ test('the continuous metrics panel follows the Overview KPI strip rather than ne
   const baseRules = css.nodes.filter(node => node.type === 'rule');
   const rule = selector => baseRules.find(node => node.selector === selector);
   assert.equal(declaration(rule('.panel'), 'background'), 'var(--stats-surface)');
-  assert.equal(declaration(rule('.panel'), 'border-radius'), '12px');
+  assert.equal(declaration(rule('.panel'), 'border-radius'), '6px');
   assert.equal(declaration(rule('.table tr > :not(:last-child)'), 'border-right'), '1px solid var(--stats-border)');
-  assert.equal(declaration(rule('.table thead th'), 'font-size'), '9px');
+  assert.equal(declaration(rule('.table thead th'), 'font-size'), '12px');
   assert.equal(declaration(rule('.table thead th'), 'font-weight'), '600');
-  assert.equal(declaration(rule('.table thead th'), 'text-transform'), 'uppercase');
-  assert.equal(declaration(rule('.table thead th'), 'letter-spacing'), '0.12em');
+  assert.equal(declaration(rule('.table thead th'), 'text-transform'), 'none');
+  assert.equal(declaration(rule('.table thead th'), 'letter-spacing'), '0');
   assert.equal(declaration(rule('.table thead th'), 'background'), undefined);
-  assert.equal(declaration(rule('.table tbody td'), 'font-size'), '20px');
-  assert.equal(declaration(rule('.table tbody td'), 'font-weight'), '300');
+  assert.equal(declaration(rule('.table tbody td'), 'font-size'), '14px');
+  assert.equal(declaration(rule('.table tbody td'), 'font-weight'), '400');
   assert.equal(declaration(rule('.table tbody th'), 'font-size'), '14px');
   assert.equal(declaration(rule('.table tbody th'), 'font-weight'), '500');
   assert.ok(Number.parseInt(declaration(rule('.table tbody tr'), 'height')) >= 44);
@@ -272,4 +281,34 @@ test('paper layout releases horizontal minimums, repeats headers and does not sp
   const compactValues = print.nodes.find(node => node.type === 'rule' && node.selectors.includes('.table tbody td') && node.selectors.includes('.table .capacity'));
   assert.equal(declaration(compactValues, 'font-size'), '9px');
   assert.equal(declaration(rule('.table tbody tr'), 'height'), 'auto');
+});
+
+test('každý stav sálu má vlastní oblou ikonu v barvě stavu uvnitř boxu s textem', () => {
+  const states = [['free', 'Volné', '#10B981', 'lucide-check'], ['busy', 'Obsazeno', '#F97316', 'lucide-activity'], ['locked', 'Uzamčeno', '#FBBF24', 'lucide-lock'],
+    ['paused', 'Pauza', '#22D3EE', 'lucide-pause'], ['emergency', 'Nouzový stav', '#FF3B30', 'lucide-triangle-alert'], ['cleaning', 'Úklid', '#06B6D4', 'lucide-sparkles'], ['maintenance', 'Údržba', '#6D7890', 'lucide-wrench']];
+  for (const [statusKind, statusLabel, statusColor, icon] of states) {
+    const html = renderToStaticMarkup(render([{ ...row, statusKind, statusLabel, statusColor }]));
+    assert.match(html, new RegExp(`<span class="status" style="color:${statusColor}"><span class="stateIcon" aria-hidden="true"><svg[^>]*${icon}[\\s\\S]*?</svg></span><span class="stateLabel">${statusLabel}</span></span>`), statusKind);
+  }
+  const icon = css.nodes.find(node => node.type === 'rule' && node.selector === '.stateIcon');
+  assert.equal(declaration(icon, 'border-radius'), '50%');
+  assert.equal(declaration(icon, 'background'), 'currentColor');
+});
+
+test('stav sálu: nouze má přednost před uzamčením, uzamčení před pauzou a barvy odpovídají kartě sálu', () => {
+  const primitives = read('components/statistics/StatisticsPrimitives.tsx');
+  const file = ts.createSourceFile('p.tsx', primitives, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const body = collect(file, node => ts.isFunctionDeclaration(node) && ['roomCurrentState', 'roomStatusLabel', 'roomStatusColor'].includes(node.name?.text))
+    .map(node => node.getText(file).replace(/^export /, '')).join('\n');
+  const output = { exports: {} };
+  new LocalizedFunction('C', 'RoomStatus', 'isRoomBusyByStep', 'module', compile(`${body}\nmodule.exports = roomCurrentState;`, 'state.ts'))(
+    C, { CLEANING: 'CLEANING', MAINTENANCE: 'MAINTENANCE' }, room => room.busy === true, output);
+  const state = room => Object.values(output.exports(room));
+  assert.deepEqual(state({ isEmergency: true, isLocked: true, isPaused: true }), ['emergency', 'Nouzový stav', '#FF3B30']);
+  assert.deepEqual(state({ isLocked: true, isPaused: true, busy: true }), ['locked', 'Uzamčeno', '#FBBF24']);
+  assert.deepEqual(state({ isPaused: true, busy: true }), ['paused', 'Pauza', '#22D3EE']);
+  assert.deepEqual(state({ busy: true }), ['busy', 'Obsazeno', C.orange]);
+  assert.deepEqual(state({}), ['free', 'Volné', C.green]);
+  assert.deepEqual(state({ status: 'CLEANING' }), ['cleaning', 'Úklid', C.accent]);
+  assert.match(read('components/RoomCard.tsx'), /isEmergency\s*\? '#FF3B30'\s*: \(room\.isLocked \? '#FBBF24' : \(room\.isPaused \? '#22D3EE'/);
 });

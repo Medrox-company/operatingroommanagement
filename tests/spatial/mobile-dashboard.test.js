@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -28,7 +29,7 @@ function loadRoomDetailPanel() {
     export { RoomDetailPanel };
   `, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React, esModuleInterop: true } }).outputText;
   const module = { exports: {} };
-  new Function('require', 'module', 'exports', code)(createRequire(import.meta.url), module, module.exports);
+  new LocalizedFunction('require', 'module', 'exports', code)(createRequire(import.meta.url), module, module.exports);
   return module.exports.RoomDetailPanel;
 }
 

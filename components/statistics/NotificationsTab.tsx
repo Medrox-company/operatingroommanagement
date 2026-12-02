@@ -1,3 +1,5 @@
+'use client';
+import { formatFixed } from '../../lib/i18n/language';
 /**
  * NotificationsTab — Přehled odeslaných notifikací
  *
@@ -8,7 +10,11 @@
  *   • custom_reason (vlastní důvod)
  *   • created_at (čas odeslání)
  */
-'use client';
+// i18n-presentation-enabled
+import { t, tr } from '../../lib/i18n/translate';
+import { getAppLocale, getAppLanguage } from '../../lib/i18n/language';
+import { useAppLanguage } from '../../contexts/LanguageContext';
+
 
 import React, { useCallback, useEffect, useMemo, useState, useRef, memo } from 'react';
 import { createPortal } from 'react-dom';
@@ -20,6 +26,9 @@ import {
   C, Card, DistributionHeader, DistributionRing, formatNumber,
 } from './shared';
 import { GlassCalendar } from './AppCharts';
+import { NotificationsDashboard, type NotificationsModel, type NotificationsSection } from './NotificationsDashboard';
+import dashboardStyles from './finance-dashboard.module.css';
+import type { TabDashboard } from './tab-dashboard';
 import { useStatisticsReport, type StatisticsReport } from './StatisticsReportContext';
 import { scopeStatisticsRooms, statisticsDayWindow, statisticsPeriodWindow, STATISTICS_ROOM_SCOPE_NOTE } from '../../lib/statistics-room-scope';
 import {
@@ -37,6 +46,8 @@ interface NotificationsTabProps {
   calendarHistory?: StatusHistoryRow[];
   rooms: OperatingRoom[];
   periodLabel: string;
+  /** Jen na počítači: vzhled Přehledu; sekci a nadpis drží hlavička Statistik. */
+  dashboard?: TabDashboard;
 }
 
 const DAY_KEYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const;
@@ -89,7 +100,7 @@ function getNotificationLabel(type: string): string {
   if (knownLabel) return knownLabel;
 
   const readable = normalized.replace(/_/g, ' ');
-  return readable.charAt(0).toLocaleUpperCase('cs-CZ') + readable.slice(1);
+  return readable.charAt(0).toLocaleUpperCase(getAppLocale()) + readable.slice(1);
 }
 
 function localDateKey(value: string | Date): string {
@@ -138,7 +149,7 @@ const NotificationMetric: React.FC<{
   detail: string;
   icon: React.ElementType;
   color?: string;
-}> = ({ label, value, detail, icon: Icon, color = C.blue }) => (
+}> = ({ label, value, detail, icon: Icon, color = C.blue }) => { useAppLanguage(); return (
   <div
     className="flex min-w-[156px] flex-1 items-start gap-2.5 border-r px-3 py-3 last:border-r-0"
     style={{ borderColor: C.border }}
@@ -147,27 +158,28 @@ const NotificationMetric: React.FC<{
       <Icon className="h-3.5 w-3.5" strokeWidth={1.8} />
     </span>
     <div className="min-w-0">
-      <p className="truncate text-[8px] font-semibold uppercase tracking-[0.1em]" style={{ color: C.muted }} title={label}>{label}</p>
-      <p className="mt-1 whitespace-nowrap text-[22px] font-semibold leading-none tabular-nums tracking-tight" style={{ color: C.textHi }}>{value}</p>
-      <p className="mt-1.5 truncate text-[10px]" style={{ color: C.muted }} title={detail}>{detail}</p>
+      <p className="truncate text-[8px] font-semibold uppercase tracking-[0.1em]" style={{ color: C.muted }} title={tr(label)}>{tr(label)}</p>
+      <p className="mt-1 whitespace-nowrap text-[22px] font-semibold leading-none tabular-nums tracking-tight" style={{ color: C.textHi }}>{tr(value)}</p>
+      <p className="mt-1.5 truncate text-[10px]" style={{ color: C.muted }} title={tr(detail)}>{tr(detail)}</p>
     </div>
   </div>
-);
+); };
 
 const CompactColumnChart: React.FC<{
   items: Array<{ label: string; value: number; dimmed?: boolean }>;
   color?: string;
   height?: number;
 }> = ({ items, color = C.blue, height = 142 }) => {
+  useAppLanguage();
   const max = Math.max(...items.map(item => item.value), 1);
 
   return (
     <div className="flex items-end gap-1.5" style={{ height }}>
-      {items.map((item, index) => {
+      {tr(items.map((item, index) => {
         const barHeight = Math.max(item.value > 0 ? 7 : 2, (item.value / max) * (height - 39));
         return (
-          <div key={`${item.label}-${index}`} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end" title={`${item.label}: ${item.value}`}>
-            <span className="mb-1 text-[8px] font-semibold tabular-nums" style={{ color: C.text }}>{item.value || ''}</span>
+          <div key={`${item.label}-${index}`} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end" title={t("{0}: {1}", tr(item.label), tr(item.value))}>
+            <span className="mb-1 text-[8px] font-semibold tabular-nums" style={{ color: C.text }}>{tr(item.value || '')}</span>
             <div
               className="w-full max-w-5 rounded-t-sm transition-[height] duration-300"
               style={{
@@ -176,17 +188,18 @@ const CompactColumnChart: React.FC<{
                 opacity: item.dimmed ? 0.7 : 0.9,
               }}
             />
-            <span className="mt-2 h-3 max-w-full truncate text-[8px]" style={{ color: C.faint }}>{item.label}</span>
+            <span className="mt-2 h-3 max-w-full truncate text-[8px]" style={{ color: C.faint }}>{tr(item.label)}</span>
           </div>
         );
-      })}
+      }))}
     </div>
   );
 };
 
 export const NotificationsTab: React.FC<NotificationsTabProps> = memo(({
-  notifications, statusHistory = [], calendarHistory, rooms: allRooms, periodLabel,
+  notifications, statusHistory = [], calendarHistory, rooms: allRooms, periodLabel, dashboard,
 }) => {
+  useAppLanguage();
   const { activeHospitalId } = useHospital();
   const [calendarDay, setCalendarDay] = useState(() => {
     const day = new Date();
@@ -250,7 +263,8 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = memo(({
     setSelectedDayStatusHistory([]);
     setSelectedDayReportDate(null);
     setExpandedNotificationId(null);
-  }, [periodLabel]);
+    // Volba období v hlavičce zruší vybraný den, i když období zůstalo stejné.
+  }, [periodLabel, dashboard?.periodKey]);
 
   useEffect(() => {
     let cancelled = false;
@@ -315,11 +329,11 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = memo(({
 
   const roomScope = useMemo(() => scopeStatisticsRooms(allRooms, calendarSelectionActive ? daySnapshotMatches ? selectedDayStatusHistory : [] : statusHistory,
     calendarSelectionActive ? statisticsDayWindow(calendarDay, 0) : statisticsPeriodWindow(periodLabel)),
-  [allRooms, selectedDayStatusHistory, statusHistory, daySnapshotMatches, calendarSelectionActive, calendarDay, periodLabel]);
+  [allRooms, selectedDayStatusHistory, statusHistory, daySnapshotMatches, calendarSelectionActive, calendarDay, periodLabel, getAppLanguage()]);
   const rooms = roomScope.rooms;
   const displayedNotifications = useMemo(() => (calendarSelectionActive ? daySnapshotMatches ? selectedDayNotifications : [] : notifications)
     ?.filter(row => Boolean(row.room_id && roomScope.roomIds.has(row.room_id))) ?? null,
-  [calendarSelectionActive, daySnapshotMatches, selectedDayNotifications, notifications, roomScope]);
+  [calendarSelectionActive, daySnapshotMatches, selectedDayNotifications, notifications, roomScope, getAppLanguage()]);
   const displayedStatusHistory = roomScope.history;
 
   const calendarHeat = useMemo(() => {
@@ -339,7 +353,7 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = memo(({
     const maximum = Math.max(0, ...counts.values());
     if (maximum === 0) return {};
     return Object.fromEntries(Array.from(counts.entries()).map(([key, count]) => [key, count / maximum]));
-  }, [calendarNotifications, calendarReady, allRooms, calendarHistory, statusHistory]);
+  }, [calendarNotifications, calendarReady, allRooms, calendarHistory, statusHistory, getAppLanguage()]);
 
   const notificationImpacts = useMemo(() => {
     const result = new Map<string, {
@@ -411,7 +425,7 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = memo(({
       });
     }
     return result;
-  }, [displayedNotifications, displayedStatusHistory, rooms]);
+  }, [displayedNotifications, displayedStatusHistory, rooms, getAppLanguage()]);
 
   const stats = useMemo(() => {
     if (!displayedNotifications) return null;
@@ -480,7 +494,7 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = memo(({
         recipients: values.recipients,
         share: total > 0 ? values.count / total * 100 : 0,
       }))
-      .sort((a, b) => b.count - a.count || a.department.localeCompare(b.department, 'cs'));
+      .sort((a, b) => b.count - a.count || a.department.localeCompare(b.department, getAppLocale()));
 
     // By hour of day
     const hourCounts: number[] = new Array(24).fill(0);
@@ -518,7 +532,7 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = memo(({
       dailyCounts.push({
         date: `${d.getDate()}.${d.getMonth() + 1}`,
         dateKey: localDateKey(d),
-        weekday: d.toLocaleDateString('cs-CZ', { weekday: 'short' }).replace('.', ''),
+        weekday: d.toLocaleDateString(getAppLocale(), { weekday: 'short' }).replace('.', ''),
         count,
       });
     }
@@ -536,10 +550,10 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = memo(({
       byDay,
       dailyCounts,
     };
-  }, [calendarDay, calendarSelectionActive, displayedNotifications, rooms]);
+  }, [calendarDay, calendarSelectionActive, displayedNotifications, rooms, getAppLanguage()]);
 
   const activePeriodLabel = calendarSelectionActive
-    ? calendarDay.toLocaleDateString('cs-CZ', { day: 'numeric', month: 'long', year: 'numeric' })
+    ? calendarDay.toLocaleDateString(getAppLocale(), { day: 'numeric', month: 'long', year: 'numeric' })
     : periodLabel;
 
   const report = useMemo<StatisticsReport | null>(() => {
@@ -553,7 +567,7 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = memo(({
     const roomLabel = (notification: NotificationLogRow) => notification.room_name
       ?? (notification.room_id ? roomNames.get(notification.room_id) : undefined)
       ?? 'Sál neuveden';
-    const dateTime = (iso: string) => new Date(iso).toLocaleString('cs-CZ');
+    const dateTime = (iso: string) => new Date(iso).toLocaleString(getAppLocale());
     const lossValue = (loss: number | null | undefined) => loss != null && Number.isFinite(loss) ? loss : null;
     const currency = (value: number | null) => value === null ? 'Nevyčíslitelné' : `${formatNumber(value)} Kč`;
     const roomTotals = new Map<string, { count: number; recipients: number; measured: number; loss: number }>();
@@ -577,6 +591,8 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = memo(({
       dayTotals.set(day, (dayTotals.get(day) ?? 0) + 1);
     }
     const lossDescription = 'Dopady vycházejí z uloženého konce události, průniku s pracovní dobou sálu a jeho hodinové sazby. Chybějící konec nebo sazba znamená nevyčíslitelný dopad. Součty zahrnují dopady jednotlivých notifikací; překrývající se intervaly mohou být započteny opakovaně, nejde o očištěnou celkovou ztrátu provozu.';
+    const orderedRoomTotals = [...roomTotals].sort((a, b) => b[1].count - a[1].count || a[0].localeCompare(b[0], getAppLocale()));
+    const orderedDayTotals = [...dayTotals].sort(([a], [b]) => a.localeCompare(b));
 
     return {
       context: (calendarSelectionActive
@@ -593,38 +609,48 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = memo(({
       ],
       sections: [
         {
+          view: 'types',
           title: 'Souhrn podle typu notifikace',
+          chart: { kind: 'bars', unit: '', points: stats.byType.map(item => ({ label: item.label, value: item.count })) },
           columns: [{ label: 'Typ' }, { label: 'Počet', align: 'right' }, { label: 'Podíl', align: 'right' }, { label: 'Příjemci', align: 'right' }],
           rows: stats.byType.map(item => [item.label, formatNumber(item.count), `${formatNumber(item.pct, 1)} %`, formatNumber(item.recipients)]),
           emptyMessage: 'Pro vybraný filtr nejsou evidovány žádné notifikace.',
         },
         {
+          view: 'rooms',
           title: 'Souhrn podle operačního sálu',
           description: lossDescription,
+          chart: { kind: 'bars', unit: '', description: 'Počet notifikací podle sálů', points: orderedRoomTotals.map(([label, item]) => ({ label, value: item.count })) },
           columns: [{ label: 'Operační sál' }, { label: 'Notifikace', align: 'right' }, { label: 'Příjemci', align: 'right' }, { label: 'Vyčíslitelné', align: 'right' }, { label: 'Součet dopadů', align: 'right' }],
-          rows: Array.from(roomTotals.entries()).sort((a, b) => b[1].count - a[1].count || a[0].localeCompare(b[0], 'cs')).map(([name, item]) => [name, formatNumber(item.count), formatNumber(item.recipients), formatNumber(item.measured), currency(item.measured > 0 ? item.loss : null)]),
+          rows: orderedRoomTotals.map(([name, item]) => [name, formatNumber(item.count), formatNumber(item.recipients), formatNumber(item.measured), currency(item.measured > 0 ? item.loss : null)]),
           emptyMessage: 'Pro vybraný filtr nejsou evidovány žádné notifikace.',
         },
         {
+          view: 'departments',
           title: 'Souhrn podle oboru',
+          chart: { kind: 'bars', unit: '', points: stats.byDepartment.map(item => ({ label: item.department, value: item.count })) },
           columns: [{ label: 'Obor' }, { label: 'Notifikace', align: 'right' }, { label: 'Příjemci', align: 'right' }, { label: 'Podíl', align: 'right' }],
           rows: stats.byDepartment.map(item => [item.department, formatNumber(item.count), formatNumber(item.recipients), `${formatNumber(item.share, 1)} %`]),
           emptyMessage: 'Pro vybraný filtr nejsou evidovány žádné notifikace.',
         },
         {
+          view: 'days',
           title: 'Počet notifikací podle data',
           description: 'Všechny dny se zaznamenanými notifikacemi v aktuálním filtru.',
           columns: [{ label: 'Datum' }, { label: 'Počet', align: 'right' }],
-          rows: Array.from(dayTotals.entries()).sort(([a], [b]) => a.localeCompare(b)).map(([day, count]) => [new Date(`${day}T00:00:00`).toLocaleDateString('cs-CZ'), formatNumber(count)]),
+          rows: orderedDayTotals.map(([day, count]) => [new Date(`${day}T00:00:00`).toLocaleDateString(getAppLocale()), formatNumber(count)]),
           emptyMessage: 'Pro vybraný filtr nejsou evidovány žádné notifikace.',
         },
         {
+          view: 'days',
           title: 'Distribuce podle hodiny',
           description: 'Hodiny podle místního času; pracovní doba v grafu odpovídá 07:00–19:00.',
+          chart: { kind: 'line', unit: '', points: stats.byHour.map(item => ({ label: item.hour, value: item.count })) },
           columns: [{ label: 'Hodina' }, { label: 'Počet', align: 'right' }],
           rows: stats.byHour.map(item => [item.hour, formatNumber(item.count)]),
         },
         {
+          view: 'log',
           title: 'Evidence jednotlivých notifikací',
           description: 'Úplný načtený seznam aktuálního filtru.',
           columns: [{ label: 'Datum a čas' }, { label: 'Typ notifikace' }, { label: 'Operační sál' }, { label: 'Příjemci', align: 'right' }, { label: 'Důvod' }],
@@ -632,6 +658,7 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = memo(({
           emptyMessage: 'Pro vybraný filtr nejsou evidovány žádné notifikace.',
         },
         {
+          view: 'log',
           title: 'Finanční dopady jednotlivých notifikací',
           description: lossDescription,
           columns: [{ label: 'Datum a čas' }, { label: 'Typ / operační sál' }, { label: 'Měřený interval', align: 'right' }, { label: 'Sazba', align: 'right' }, { label: 'Dopad', align: 'right' }],
@@ -649,32 +676,84 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = memo(({
         },
       ],
     };
-  }, [activePeriodLabel, calendarDay, calendarSelectionActive, displayedNotifications, daySnapshotMatches, selectedDayError, notificationImpacts, notifications, rooms, selectedDayLoading, selectedDayReportDate, stats]);
-  useStatisticsReport('notifikace', report);
+  }, [activePeriodLabel, calendarDay, calendarSelectionActive, displayedNotifications, daySnapshotMatches, selectedDayError, notificationImpacts, notifications, rooms, selectedDayLoading, selectedDayReportDate, stats, getAppLanguage()]);
+  useStatisticsReport('notifikace', report, dashboard?.section);
+
+  // Vzhled Přehledu na počítači: stejné záznamy a dopady, jen v jiném rozvržení.
+  const dashboardReady = Boolean(dashboard && displayedNotifications && !(calendarSelectionActive && (selectedDayPending || selectedDayError)));
+  const dashboardModel = useMemo<NotificationsModel | null>(() => {
+    if (!dashboardReady || !displayedNotifications) return null;
+    const roomById = new Map(rooms.map(room => [room.id, room]));
+    const period = statisticsPeriodWindow(periodLabel);
+    const span = Math.round((period.end.getTime() - period.start.getTime()) / 86_400_000);
+    // Klouzavé období začíná uprostřed dne, jeho první den patří do řady také.
+    const dayCount = span > 31 ? 30 : span + 1;
+    const days = calendarSelectionActive || span <= 1 ? [] : Array.from({ length: dayCount }, (_, index) => {
+      const day = new Date(period.end);
+      day.setDate(day.getDate() - (dayCount - 1 - index));
+      return localDateKey(day);
+    });
+    return {
+      items: [...displayedNotifications].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).map(notification => {
+        const type = normalizeNotificationType(notification.notification_type ?? 'other');
+        const room = notification.room_id ? roomById.get(notification.room_id) : undefined;
+        const impact = notificationImpacts.get(notification.id);
+        return {
+          id: notification.id, at: notification.created_at, type, label: getNotificationLabel(type), emergency: ['emergency', 'emergencies'].includes(type),
+          roomId: notification.room_id, roomName: notification.room_name ?? room?.name ?? 'Sál neuveden', department: room?.department?.trim() || 'Bez přiřazeného oboru',
+          recipients: notification.recipient_count || 0, reason: notification.custom_reason,
+          durationSeconds: impact?.durationSeconds ?? null, loss: impact?.loss ?? null, rate: impact?.rate ?? null, basis: impact?.basis ?? '', endAt: impact?.endAt ?? null,
+        };
+      }),
+      rooms: rooms.map(room => ({ id: room.id, name: room.name })), days, yearly: span > 31, scopeNote: STATISTICS_ROOM_SCOPE_NOTE,
+    };
+  }, [dashboardReady, displayedNotifications, notificationImpacts, rooms, periodLabel, calendarSelectionActive, getAppLanguage()]);
+  const headerCounts = dashboardModel ? {
+    types: new Set(dashboardModel.items.map(item => item.label)).size, rooms: dashboardModel.rooms.length,
+    departments: new Set(dashboardModel.items.map(item => item.department)).size,
+    days: dashboardModel.days.length || new Set(dashboardModel.items.map(item => localDateKey(item.at))).size, log: dashboardModel.items.length,
+  } : null;
+  const onHeader = dashboard?.onHeader;
+  useEffect(() => {
+    onHeader?.({ day: calendarSelectionActive ? calendarDay : null, counts: headerCounts });
+  }, [onHeader, calendarSelectionActive, calendarDay, JSON.stringify(headerCounts)]);
+  useEffect(() => () => onHeader?.({ day: null, counts: null }), [onHeader]);
+
+  if (dashboard) {
+    const retry = <button type="button" onClick={() => setReload(value => value + 1)}>{tr("Zkusit znovu")}</button>;
+    return <NotificationsDashboard model={dashboardModel} section={dashboard.section as NotificationsSection}
+      status={<div className={dashboardStyles.status}>{tr(calendarSelectionActive && selectedDayError ? <><p role="alert">{tr(selectedDayError)}</p>{retry}</>
+        : calendarSelectionActive ? <StatisticsPreloader progress={dayProgress} label={tr("Načítám notifikace a historii vybraného dne…")} />
+          : <StatisticsPreloader label={tr("Načítám notifikace…")} />)}</div>}
+      calendarStatus={calendarError ? <div className={[dashboardStyles.status, 'print-hide'].join(' ')}><p role="alert">{tr(calendarError)}</p>{retry}</div>
+        : !calendarReady ? <div className={[dashboardStyles.status, 'print-hide'].join(' ')}><StatisticsPreloader compact progress={{ ...(recordProgress[calendarScopeKey] ?? INITIAL_STATISTICS_PROGRESS), complete: false }} label={tr("Načítám podklady kalendáře…")} /></div> : null}
+      day={calendarDay} daySelected={calendarSelectionActive} onDayChange={handleCalendarDayChange} heat={calendarReady ? calendarHeat : {}}
+      selectedId={expandedNotificationId} onSelect={setExpandedNotificationId} />;
+  }
 
   const calendarPanel = <div className="print-hide space-y-3">
     <GlassCalendar value={calendarDay} onChange={handleCalendarDayChange} heat={calendarReady ? calendarHeat : {}} accent={C.blue} />
-    {calendarError ? <Card><p role="alert" className="text-xs" style={{ color: C.red }}>{calendarError}</p>
-      <button type="button" className="mt-2 min-h-11 rounded-lg border px-3 text-xs" style={{ color: C.text, borderColor: C.border }} onClick={() => setReload(value => value + 1)}>Zkusit znovu</button></Card>
-      : !calendarReady ? <StatisticsPreloader compact progress={{ ...(recordProgress[calendarScopeKey] ?? INITIAL_STATISTICS_PROGRESS), complete: false }} label="Načítám podklady kalendáře…" /> : null}
+    {tr(calendarError ? <Card><p role="alert" className="text-xs" style={{ color: C.red }}>{tr(calendarError)}</p>
+      <button type="button" className="mt-2 min-h-11 rounded-lg border px-3 text-xs" style={{ color: C.text, borderColor: C.border }} onClick={() => setReload(value => value + 1)}>{tr("Zkusit znovu")}</button></Card>
+      : !calendarReady ? <StatisticsPreloader compact progress={{ ...(recordProgress[calendarScopeKey] ?? INITIAL_STATISTICS_PROGRESS), complete: false }} label={tr("Načítám podklady kalendáře…")} /> : null)}
   </div>;
 
   if (calendarSelectionActive && (selectedDayPending || selectedDayError)) return <div className="flex flex-col gap-4">
     <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[310px_minmax(0,1fr)]">
-      {calendarPanel}
+      {tr(calendarPanel)}
       <div className="flex flex-col gap-4">
-        <Card><h2 className="stats-card-title text-base font-semibold" style={{ color: C.text }}>Notifikace vybraného dne</h2>
-          <p className="mt-1 text-xs" style={{ color: C.muted }}>{activePeriodLabel}</p>
-          <button type="button" className="mt-3 min-h-11 rounded-lg border px-3 text-xs" style={{ color: C.text, borderColor: C.border }} onClick={() => setCalendarSelectionActive(false)}>Zobrazit celé období</button>
+        <Card><h2 className="stats-card-title text-base font-semibold" style={{ color: C.text }}>{tr("Notifikace vybraného dne")}</h2>
+          <p className="mt-1 text-xs" style={{ color: C.muted }}>{tr(activePeriodLabel)}</p>
+          <button type="button" className="mt-3 min-h-11 rounded-lg border px-3 text-xs" style={{ color: C.text, borderColor: C.border }} onClick={() => setCalendarSelectionActive(false)}>{tr("Zobrazit celé období")}</button>
         </Card>
-        {selectedDayError ? <Card><p role="alert" className="text-sm" style={{ color: C.red }}>{selectedDayError}</p>
-          <button type="button" className="mt-3 min-h-11 rounded-lg border px-3 text-xs" style={{ color: C.text, borderColor: C.border }} onClick={() => setReload(value => value + 1)}>Zkusit znovu</button>
-        </Card> : <StatisticsPreloader progress={dayProgress} label="Načítám notifikace a historii vybraného dne…" />}
+        {tr(selectedDayError ? <Card><p role="alert" className="text-sm" style={{ color: C.red }}>{tr(selectedDayError)}</p>
+          <button type="button" className="mt-3 min-h-11 rounded-lg border px-3 text-xs" style={{ color: C.text, borderColor: C.border }} onClick={() => setReload(value => value + 1)}>{tr("Zkusit znovu")}</button>
+        </Card> : <StatisticsPreloader progress={dayProgress} label={tr("Načítám notifikace a historii vybraného dne…")} />)}
       </div>
     </div>
   </div>;
 
-  if (!notifications) return <StatisticsPreloader label="Načítám notifikace…" />;
+  if (!notifications) return <StatisticsPreloader label={tr("Načítám notifikace…")} />;
 
   if (!stats) return null;
 
@@ -694,18 +773,18 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = memo(({
           <MessageSquare className="h-4 w-4" />
         </span>
         <div className="min-w-0">
-          <h3 className="stats-card-title text-lg font-semibold leading-snug tracking-tight" style={{ color: C.textHi }}>Evidence jednotlivých notifikací</h3>
-          <p className="mt-1 text-[11px] leading-relaxed" style={{ color: C.muted }}>Kliknutím na řádek zobrazíte podrobnosti a finanční dopad</p>
+          <h3 className="stats-card-title text-lg font-semibold leading-snug tracking-tight" style={{ color: C.textHi }}>{tr("Evidence jednotlivých notifikací")}</h3>
+          <p className="mt-1 text-[11px] leading-relaxed" style={{ color: C.muted }}>{tr("Kliknutím na řádek zobrazíte podrobnosti a finanční dopad")}</p>
         </div>
         <span className="ml-auto rounded-lg px-2.5 py-1 text-[10px] font-medium tabular-nums" style={{ color: C.text, background: C.surface2, border: `1px solid ${C.border}` }}>
-          {stats.total}
+          {tr(stats.total)}
         </span>
       </div>
       <div className="my-4 h-px" style={{ background: C.border }} />
-      {displayedNotifications && displayedNotifications.length > 0 ? (
+      {tr(displayedNotifications && displayedNotifications.length > 0 ? (
         <>
           <div className="grid max-h-[440px] grid-cols-1 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-            {displayedNotifications.map((notification, index) => {
+            {tr(displayedNotifications.map((notification, index) => {
               const type = normalizeNotificationType(notification.notification_type ?? 'other');
               const color = getNotificationColor(type);
               const timestamp = new Date(notification.created_at);
@@ -730,9 +809,9 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = memo(({
                       <Bell className="h-3.5 w-3.5" strokeWidth={2.2} />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="text-[8px] font-bold uppercase tracking-[0.12em]" style={{ color: C.faint }}>Notifikace {String(index + 1).padStart(2, '0')}</p>
-                      <p className="mt-0.5 truncate text-[11px] font-semibold" style={{ color: C.textHi }} title={getNotificationLabel(type)}>
-                        {getNotificationLabel(type)}
+                      <p className="text-[8px] font-bold uppercase tracking-[0.12em]" style={{ color: C.faint }}>{tr("Notifikace ")}{tr(String(index + 1).padStart(2, '0'))}</p>
+                      <p className="mt-0.5 truncate text-[11px] font-semibold" style={{ color: C.textHi }} title={tr(getNotificationLabel(type))}>
+                        {tr(getNotificationLabel(type))}
                       </p>
                     </div>
                     <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg transition-colors group-hover:bg-white/5" style={{ color }}>
@@ -741,20 +820,20 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = memo(({
                   </div>
                   <div className="mt-3 flex items-center gap-2 border-t pt-2.5" style={{ borderColor: C.border }}>
                     <MapPin className="h-3 w-3 shrink-0" style={{ color }} />
-                    <span className="min-w-0 flex-1 truncate text-[10px] font-semibold" style={{ color: C.text }}>{roomName}</span>
+                    <span className="min-w-0 flex-1 truncate text-[10px] font-semibold" style={{ color: C.text }}>{tr(roomName)}</span>
                     <span className="shrink-0 rounded-md px-1.5 py-1 text-[9px] font-semibold tabular-nums" style={{ color, background: `${color}10` }}>
-                      {timestamp.toLocaleDateString('cs-CZ', { day: '2-digit', month: '2-digit' })} · {timestamp.toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' })}
+                      {tr(timestamp.toLocaleDateString(getAppLocale(), { day: '2-digit', month: '2-digit' }))} · {tr(timestamp.toLocaleTimeString(getAppLocale(), { hour: '2-digit', minute: '2-digit' }))}
                     </span>
                   </div>
                 </button>
               );
-            })}
+            }))}
           </div>
 
         </>
       ) : (
-        <p className="py-6 text-center text-[11px]" style={{ color: C.muted }}>Pro vybraný den nejsou žádné záznamy.</p>
-      )}
+        <p className="py-6 text-center text-[11px]" style={{ color: C.muted }}>{tr("Pro vybraný den nejsou žádné záznamy.")}</p>
+      ))}
     </div>
   );
 
@@ -762,13 +841,13 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = memo(({
     <Card>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="stats-card-title text-lg font-semibold leading-snug tracking-tight" style={{ color: C.textHi }}>Počet notifikací</h3>
-          <p className="mt-1 text-[11px] leading-relaxed" style={{ color: C.muted }}>Kliknutím na den zobrazíte jeho statistiky</p>
+          <h3 className="stats-card-title text-lg font-semibold leading-snug tracking-tight" style={{ color: C.textHi }}>{tr("Počet notifikací")}</h3>
+          <p className="mt-1 text-[11px] leading-relaxed" style={{ color: C.muted }}>{tr("Kliknutím na den zobrazíte jeho statistiky")}</p>
         </div>
-        <span className="rounded-lg px-2.5 py-1 text-[10px] font-medium tabular-nums" style={{ color: C.text, background: C.surface2, border: `1px solid ${C.border}` }}>{stats.total} celkem</span>
+        <span className="rounded-lg px-2.5 py-1 text-[10px] font-medium tabular-nums" style={{ color: C.text, background: C.surface2, border: `1px solid ${C.border}` }}>{tr(stats.total)}{tr(" celkem")}</span>
       </div>
       <div className="mt-4 grid grid-cols-7 gap-2 xl:grid-cols-14">
-        {stats.dailyCounts.map(day => {
+        {tr(stats.dailyCounts.map(day => {
           const maximum = Math.max(...stats.dailyCounts.map(item => item.count), 1);
           const intensity = day.count / maximum;
           const isSelected = calendarSelectionActive && day.dateKey === localDateKey(calendarDay);
@@ -780,7 +859,7 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = memo(({
                 const [year, month, date] = day.dateKey.split('-').map(Number);
                 handleCalendarDayChange(new Date(year, month - 1, date));
               }}
-              aria-label={`Zobrazit notifikace dne ${day.date}, počet ${day.count}`}
+              aria-label={t("Zobrazit notifikace dne {0}, počet {1}", tr(day.date), tr(day.count))}
               className="relative min-h-[70px] min-w-0 overflow-hidden rounded-lg px-1 py-3 text-center transition-colors"
               style={{
                 background: isSelected
@@ -792,12 +871,12 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = memo(({
                 opacity: day.count > 0 ? 1 : 0.5,
               }}
             >
-              <span className="block text-[17px] font-semibold leading-none tabular-nums" style={{ color: day.count > 0 ? C.textHi : C.faint }}>{day.count}</span>
-              <span className="mt-1.5 block truncate text-[8px] font-semibold uppercase" style={{ color: isSelected ? C.blue : C.muted }}>{day.weekday}</span>
-              <span className="mt-0.5 block truncate text-[8px] tabular-nums" style={{ color: C.faint }}>{day.date}</span>
+              <span className="block text-[17px] font-semibold leading-none tabular-nums" style={{ color: day.count > 0 ? C.textHi : C.faint }}>{tr(day.count)}</span>
+              <span className="mt-1.5 block truncate text-[8px] font-semibold uppercase" style={{ color: isSelected ? C.blue : C.muted }}>{tr(day.weekday)}</span>
+              <span className="mt-0.5 block truncate text-[8px] tabular-nums" style={{ color: C.faint }}>{tr(day.date)}</span>
             </button>
           );
-        })}
+        }))}
       </div>
     </Card>
   );
@@ -805,25 +884,21 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = memo(({
   const detailsModal = selectedNotification && selectedImpact && typeof document !== 'undefined'
     ? createPortal(
       <div
-        className="statistics-settings fixed inset-0 z-[1000] flex items-center justify-center bg-black/80 p-4"
+        className="statistics-settings app-dialog-backdrop fixed inset-0 z-[1000] flex items-center justify-center p-4"
         role="dialog"
         aria-modal="true"
-        aria-label={`Detail notifikace ${getNotificationLabel(selectedNotification.notification_type)}`}
+        aria-label={t("Detail notifikace {0}", tr(getNotificationLabel(selectedNotification.notification_type)))}
         onMouseDown={event => {
           if (event.target === event.currentTarget) setExpandedNotificationId(null);
         }}
       >
         <div
-          className="relative w-full max-w-[700px] overflow-hidden rounded-xl p-4 sm:p-6"
-          style={{
-            background: 'var(--stats-modal-bg, #111b38)',
-            border: `1px solid ${C.border}`,
-          }}
+          className="app-dialog-surface relative max-h-[calc(100dvh-2rem)] w-full max-w-[700px] overflow-y-auto p-4 sm:p-6"
         >
           <button
             type="button"
             onClick={() => setExpandedNotificationId(null)}
-            aria-label="Zavřít detail notifikace"
+            aria-label={tr("Zavřít detail notifikace")}
             className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-lg transition-colors hover:bg-white/10"
             style={{ color: C.muted, border: `1px solid ${C.border}` }}
           >
@@ -832,42 +907,42 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = memo(({
 
           <div className="flex flex-wrap items-start justify-between gap-4 pr-11">
             <div className="min-w-0">
-              <p className="text-[8px] font-semibold uppercase tracking-[0.18em]" style={{ color: C.muted }}>Detail notifikace</p>
-              <h3 className="stats-card-title mt-1.5 text-lg font-semibold" style={{ color: C.textHi }}>{getNotificationLabel(selectedNotification.notification_type)}</h3>
+              <p className="text-[8px] font-semibold uppercase tracking-[0.18em]" style={{ color: C.muted }}>{tr("Detail notifikace")}</p>
+              <h3 className="stats-card-title mt-1.5 text-lg font-semibold" style={{ color: C.textHi }}>{tr(getNotificationLabel(selectedNotification.notification_type))}</h3>
               <p className="mt-1 text-[10px]" style={{ color: C.muted }}>
-                {selectedNotification.room_name ?? selectedRoom?.name ?? 'Sál neuveden'} · {new Date(selectedNotification.created_at).toLocaleString('cs-CZ')}
+                {tr(selectedNotification.room_name ?? selectedRoom?.name ?? 'Sál neuveden')} · {tr(new Date(selectedNotification.created_at).toLocaleString(getAppLocale()))}
               </p>
             </div>
             <div className="rounded-lg px-3 py-2 text-right" style={{ background: C.surface2, border: `1px solid ${C.border}` }}>
-              <p className="text-[8px] font-bold uppercase tracking-[0.14em]" style={{ color: C.faint }}>Finanční ztráta</p>
+              <p className="text-[8px] font-bold uppercase tracking-[0.14em]" style={{ color: C.faint }}>{tr("Finanční ztráta")}</p>
               <p className="mt-1 text-xl font-semibold tabular-nums" style={{ color: getNotificationColor(selectedNotification.notification_type) }}>
-                {selectedImpact.loss !== null ? `${Math.round(selectedImpact.loss).toLocaleString('cs-CZ')} Kč` : 'Nevyčíslitelná'}
+                {tr(selectedImpact.loss !== null ? `${Math.round(selectedImpact.loss).toLocaleString(getAppLocale())} Kč` : 'Nevyčíslitelná')}
               </p>
             </div>
           </div>
 
-          {selectedNotification.custom_reason && (
+          {tr(selectedNotification.custom_reason && (
             <p className="mt-4 rounded-lg px-3 py-2.5 text-[11px] leading-relaxed" style={{ color: C.text, background: C.surface2, border: `1px solid ${C.border}` }}>
-              {selectedNotification.custom_reason}
+              {tr(selectedNotification.custom_reason)}
             </p>
-          )}
+          ))}
 
           <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {[
+            {tr([
               ['Měřený interval', selectedImpact.durationSeconds !== null ? formatLossDuration(selectedImpact.durationSeconds) : 'Není uložen'],
-              ['Hodinová sazba', selectedImpact.rate !== null ? `${selectedImpact.rate.toLocaleString('cs-CZ')} Kč/h` : 'Není nastavena'],
-              ['Konec intervalu', selectedImpact.endAt ? new Date(selectedImpact.endAt).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : 'Není evidován'],
+              ['Hodinová sazba', selectedImpact.rate !== null ? `${selectedImpact.rate.toLocaleString(getAppLocale())} Kč/h` : 'Není nastavena'],
+              ['Konec intervalu', selectedImpact.endAt ? new Date(selectedImpact.endAt).toLocaleTimeString(getAppLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : 'Není evidován'],
               ['Příjemci', `${selectedNotification.recipient_count} osob`],
             ].map(([label, value]) => (
               <div key={label} className="rounded-lg px-3 py-2.5" style={{ background: C.surface2, border: `1px solid ${C.border}` }}>
-                <p className="text-[8px] uppercase tracking-[0.12em]" style={{ color: C.faint }}>{label}</p>
-                <p className="mt-1 text-[10px] font-semibold" style={{ color: C.textHi }}>{value}</p>
+                <p className="text-[8px] uppercase tracking-[0.12em]" style={{ color: C.faint }}>{tr(label)}</p>
+                <p className="mt-1 text-[10px] font-semibold" style={{ color: C.textHi }}>{tr(value)}</p>
               </div>
-            ))}
+            )))}
           </div>
           <div className="mt-4 flex items-start gap-2 border-t pt-4 text-[9px] leading-relaxed" style={{ color: C.muted, borderColor: C.border }}>
             <Calculator className="mt-0.5 h-3.5 w-3.5 shrink-0" style={{ color: C.blue }} />
-            <span>{selectedImpact.basis}. Výpočet zahrnuje pouze průnik s nastavenou pracovní dobou sálu a používá jeho databázovou hodinovou sazbu.</span>
+            <span>{tr(selectedImpact.basis)}{tr(". Výpočet zahrnuje pouze průnik s nastavenou pracovní dobou sálu a používá jeho databázovou hodinovou sazbu.")}</span>
           </div>
         </div>
       </div>,
@@ -883,83 +958,78 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = memo(({
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="min-w-0">
                 <p className="text-[8px] font-semibold uppercase tracking-[0.18em]" style={{ color: C.muted }}>
-                  Notifikace
-                </p>
+                  {tr("Notifikace")}</p>
                 <h2 className="stats-card-title mt-1.5 text-lg font-semibold leading-snug tracking-tight" style={{ color: C.textHi }}>
-                  Přehled notifikací za {activePeriodLabel}
+                  {tr("Přehled notifikací za ")}{tr(activePeriodLabel)}
                 </h2>
                 <p className="mt-1 text-[11px]" style={{ color: C.muted }}>
-                  Odeslané události a skutečný počet příjemců
-                </p>
+                  {tr("Odeslané události a skutečný počet příjemců")}</p>
               </div>
               <div className="flex flex-wrap justify-end gap-2">
-                {calendarSelectionActive && (
+                {tr(calendarSelectionActive && (
                   <button
                     type="button"
                     onClick={() => setCalendarSelectionActive(false)}
                     className="inline-flex items-center rounded-lg px-3 py-2 text-[9px] font-semibold uppercase tracking-[0.08em] transition-colors hover:bg-white/5"
                     style={{ color: C.text, border: `1px solid ${C.border}` }}
                   >
-                    Zobrazit celé období
-                  </button>
-                )}
+                    {tr("Zobrazit celé období")}</button>
+                ))}
                 <span
                   className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-[10px] font-medium tabular-nums"
                   style={{ color: C.text, background: C.surface2, border: `1px solid ${C.border}` }}
                 >
                   <Bell className="h-3.5 w-3.5" style={{ color: C.blue }} />
-                  {formatNumber(stats.total)} odesláno
-                </span>
+                  {tr(formatNumber(stats.total))}{tr(" odesláno")}</span>
                 <span
                   className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-[10px] font-medium tabular-nums"
                   style={{ color: C.text, background: C.surface2, border: `1px solid ${C.border}` }}
                 >
                   <Users className="h-3.5 w-3.5" style={{ color: C.cyan }} />
-                  {formatNumber(stats.totalRecipients)} příjemců
-                </span>
+                  {tr(formatNumber(stats.totalRecipients))}{tr(" příjemců")}</span>
               </div>
             </div>
 
             <div className="mt-4 flex overflow-x-auto rounded-lg border" style={{ background: C.surface2, borderColor: C.border }}>
-              <NotificationMetric label="Celkem odesláno" value={formatNumber(stats.total)} detail={calendarSelectionActive ? 'notifikací ve vybraný den' : 'notifikací v období'} icon={Mail} />
-              <NotificationMetric label="Příjemci" value={formatNumber(stats.totalRecipients)} detail="celkem doručení" icon={Users} color={C.cyan} />
-              <NotificationMetric label="Průměr" value={stats.avgRecipients.toFixed(1)} detail="příjemce / notifikace" icon={TrendingUp} color={C.purple} />
-              <NotificationMetric label="Nouzové" value={formatNumber(stats.emergencyCount)} detail={`${stats.emergencyPct.toFixed(1)} % ze všech`} icon={AlertTriangle} color={stats.emergencyCount > 0 ? C.red : C.blue} />
+              <NotificationMetric label={tr("Celkem odesláno")} value={formatNumber(stats.total)} detail={calendarSelectionActive ? 'notifikací ve vybraný den' : 'notifikací v období'} icon={Mail} />
+              <NotificationMetric label={tr("Příjemci")} value={formatNumber(stats.totalRecipients)} detail="celkem doručení" icon={Users} color={C.cyan} />
+              <NotificationMetric label={tr("Průměr")} value={formatFixed(stats.avgRecipients, 1)} detail="příjemce / notifikace" icon={TrendingUp} color={C.purple} />
+              <NotificationMetric label={tr("Nouzové")} value={formatNumber(stats.emergencyCount)} detail={`${formatFixed(stats.emergencyPct, 1)} % ze všech`} icon={AlertTriangle} color={stats.emergencyCount > 0 ? C.red : C.blue} />
             </div>
           </Card>
 
-          {selectedDayLoading && (
+          {tr(selectedDayLoading && (
             <Card>
               <div className="flex items-center gap-3">
                 <Clock className="h-4 w-4 animate-pulse" style={{ color: C.blue }} />
-                <p className="text-[11px]" style={{ color: C.text }}>Načítám notifikace vybraného dne…</p>
+                <p className="text-[11px]" style={{ color: C.text }}>{tr("Načítám notifikace vybraného dne…")}</p>
               </div>
             </Card>
-          )}
+          ))}
 
-          {!selectedDayLoading && stats.total === 0 && (
+          {tr(!selectedDayLoading && stats.total === 0 && (
             <Card>
               <div className="flex items-center gap-3">
                 <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg" style={{ background: `${C.yellow}15` }}>
                   <AlertTriangle className="h-4 w-4" style={{ color: C.yellow }} />
                 </div>
                 <div>
-                  <p className="text-sm font-medium" style={{ color: C.text }}>V tomto dni nejsou evidovány žádné notifikace</p>
-                  <p className="mt-0.5 text-[10px]" style={{ color: C.muted }}>Vyberte v kalendáři jiný den nebo zobrazte celé období.</p>
+                  <p className="text-sm font-medium" style={{ color: C.text }}>{tr("V tomto dni nejsou evidovány žádné notifikace")}</p>
+                  <p className="mt-0.5 text-[10px]" style={{ color: C.muted }}>{tr("Vyberte v kalendáři jiný den nebo zobrazte celé období.")}</p>
                 </div>
               </div>
             </Card>
-          )}
+          ))}
 
-          {stats.byType.length > 0 && <Card>
+          {tr(stats.byType.length > 0 && <Card>
             <DistributionHeader
               eyebrow="Notifikace"
-              title="Podíl podle typu"
-              subtitle="Rozložení odeslaných hlášení podle jejich typu"
+              title={tr("Podíl podle typu")}
+              subtitle={tr("Rozložení odeslaných hlášení podle jejich typu")}
               badge={`${stats.byType.length} kategorií`}
             />
             <div className="mt-4 grid gap-x-5 gap-y-6 [grid-template-columns:repeat(auto-fit,minmax(150px,1fr))]">
-              {stats.byType.map(type => (
+              {tr(stats.byType.map(type => (
                 <div key={type.type} className="flex min-w-0 flex-col items-center gap-2.5">
                   <DistributionRing
                     segments={[{ name: type.label, cost: type.pct, color: type.color }]}
@@ -967,25 +1037,25 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = memo(({
                     centerValue={`${Math.round(type.pct)}%`}
                     centerUnit={`${type.count}×`}
                   />
-                  <p className="max-w-full truncate text-center text-[12px] font-semibold" style={{ color: C.text }} title={type.label}>{type.label}</p>
+                  <p className="max-w-full truncate text-center text-[12px] font-semibold" style={{ color: C.text }} title={tr(type.label)}>{tr(type.label)}</p>
                   <div className="w-full max-w-[170px] space-y-1">
                     <div className="flex items-center gap-1.5">
                       <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: type.color }} />
-                      <span className="min-w-0 flex-1 truncate text-[10px]" style={{ color: C.muted }}>Odesláno</span>
-                      <span className="shrink-0 text-[10px] font-semibold tabular-nums" style={{ color: C.text }}>{type.count}×</span>
+                      <span className="min-w-0 flex-1 truncate text-[10px]" style={{ color: C.muted }}>{tr("Odesláno")}</span>
+                      <span className="shrink-0 text-[10px] font-semibold tabular-nums" style={{ color: C.text }}>{tr(type.count)}{tr("×")}</span>
                     </div>
                     <div className="flex items-center gap-1.5">
                       <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: C.cyan }} />
-                      <span className="min-w-0 flex-1 truncate text-[10px]" style={{ color: C.muted }}>Příjemci</span>
-                      <span className="shrink-0 text-[10px] font-semibold tabular-nums" style={{ color: C.text }}>{type.recipients}</span>
+                      <span className="min-w-0 flex-1 truncate text-[10px]" style={{ color: C.muted }}>{tr("Příjemci")}</span>
+                      <span className="shrink-0 text-[10px] font-semibold tabular-nums" style={{ color: C.text }}>{tr(type.recipients)}</span>
                     </div>
                   </div>
                 </div>
-              ))}
+              )))}
             </div>
-          </Card>}
+          </Card>)}
 
-          {notificationCountPanel}
+          {tr(notificationCountPanel)}
         </div>
 
         <div className="flex flex-col gap-4 xl:order-1">
@@ -996,58 +1066,57 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = memo(({
                   <Bell className="h-4 w-4" />
                 </span>
                 <span className="rounded-lg px-2.5 py-1 text-[8px] font-semibold uppercase tracking-[0.1em]" style={{ color: C.muted, background: C.surface2, border: `1px solid ${C.border}` }}>
-                  živá data
-                </span>
+                  {tr("živá data")}</span>
               </div>
               <p className="mt-4 text-[8px] font-semibold uppercase tracking-[0.16em]" style={{ color: C.muted }}>
-                {calendarSelectionActive ? 'Vybraný den' : 'Notifikační provoz'}
+                {tr(calendarSelectionActive ? 'Vybraný den' : 'Notifikační provoz')}
               </p>
               <p className="mt-1 text-[36px] font-semibold leading-none tracking-tight tabular-nums" style={{ color: C.textHi }}>
-                {formatNumber(stats.total)}
+                {tr(formatNumber(stats.total))}
               </p>
-              <p className="mt-2 text-[11px]" style={{ color: C.muted }}>odeslaných událostí · {activePeriodLabel}</p>
+              <p className="mt-2 text-[11px]" style={{ color: C.muted }}>{tr("odeslaných událostí · ")}{tr(activePeriodLabel)}</p>
 
-              {stats.byType.length > 0 && (
+              {tr(stats.byType.length > 0 && (
                 <div className="mt-4">
                   <div className="flex h-2 overflow-hidden rounded-full" style={{ background: C.ghost }}>
-                    {stats.byType.map(type => (
-                      <span key={type.type} style={{ width: `${type.pct}%`, background: type.color }} title={`${type.label}: ${type.pct.toFixed(1)} %`} />
-                    ))}
+                    {tr(stats.byType.map(type => (
+                      <span key={type.type} style={{ width: `${type.pct}%`, background: type.color }} title={t("{0}: {1} %", tr(type.label), tr(formatFixed(type.pct, 1)))} />
+                    )))}
                   </div>
                   <div className="mt-4 space-y-2.5">
-                    {stats.byType.slice(0, 3).map(type => (
+                    {tr(stats.byType.slice(0, 3).map(type => (
                       <div key={type.type} className="flex items-center gap-2.5">
                         <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: type.color }} />
-                        <span className="min-w-0 flex-1 truncate text-[10px]" style={{ color: C.muted }}>{type.label}</span>
-                        <span className="text-[11px] font-semibold tabular-nums" style={{ color: C.textHi }}>{type.count}×</span>
+                        <span className="min-w-0 flex-1 truncate text-[10px]" style={{ color: C.muted }}>{tr(type.label)}</span>
+                        <span className="text-[11px] font-semibold tabular-nums" style={{ color: C.textHi }}>{tr(type.count)}{tr("×")}</span>
                       </div>
-                    ))}
+                    )))}
                   </div>
                 </div>
-              )}
+              ))}
             </div>
             <div className="relative mt-5 flex flex-col gap-2.5 border-t pt-4" style={{ borderColor: C.border }}>
-              {[
+              {tr([
                 ['Příjemců celkem', formatNumber(stats.totalRecipients)],
-                ['Průměr příjemců', stats.avgRecipients.toFixed(1)],
+                ['Průměr příjemců', formatFixed(stats.avgRecipients, 1)],
                 ['Nouzové události', `${stats.emergencyCount}×`],
                 ['Aktivní sály', String(stats.byRoom.length)],
               ].map(([label, value]) => (
                 <div key={label} className="flex items-center justify-between gap-3">
-                  <span className="text-[11px]" style={{ color: C.muted }}>{label}</span>
-                  <span className="text-[11px] font-semibold tabular-nums" style={{ color: C.textHi }}>{value}</span>
+                  <span className="text-[11px]" style={{ color: C.muted }}>{tr(label)}</span>
+                  <span className="text-[11px] font-semibold tabular-nums" style={{ color: C.textHi }}>{tr(value)}</span>
                 </div>
-              ))}
+              )))}
             </div>
           </Card>
 
-          {calendarPanel}
+          {tr(calendarPanel)}
 
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Card icon={TrendingUp} title="Vývoj notifikací" subtitle="Posledních 14 dní" accent={C.blue}>
+        <Card icon={TrendingUp} title={tr("Vývoj notifikací")} subtitle={tr("Posledních 14 dní")} accent={C.blue}>
           <div className="mt-3 rounded-lg px-3 pb-2 pt-4" style={{ background: C.surface2, border: `1px solid ${C.border}` }}>
             <CompactColumnChart
               items={stats.dailyCounts.map(item => ({ label: item.date, value: item.count }))}
@@ -1056,7 +1125,7 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = memo(({
           </div>
         </Card>
 
-        <Card icon={Clock} title="Distribuce podle hodiny" subtitle="Pracovní doba je zvýrazněna" accent={C.blue}>
+        <Card icon={Clock} title={tr("Distribuce podle hodiny")} subtitle={tr("Pracovní doba je zvýrazněna")} accent={C.blue}>
           <div className="mt-3 rounded-lg px-3 pb-2 pt-4" style={{ background: C.surface2, border: `1px solid ${C.border}` }}>
             <CompactColumnChart
               items={stats.byHour.map((item, index) => ({
@@ -1069,33 +1138,33 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = memo(({
           </div>
         </Card>
 
-        <Card icon={Bell} title="Nejčastější události" subtitle="Pořadí podle počtu hlášení" accent={C.purple}>
+        <Card icon={Bell} title={tr("Nejčastější události")} subtitle={tr("Pořadí podle počtu hlášení")} accent={C.purple}>
           <div className="mt-4 space-y-3">
-            {stats.byType.slice(0, 5).map((type, index) => (
+            {tr(stats.byType.slice(0, 5).map((type, index) => (
               <div key={type.type} className="flex items-center gap-3">
                 <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[9px] font-semibold tabular-nums" style={{ color: type.color, background: C.surface2, border: `1px solid ${C.border}` }}>
-                  {String(index + 1).padStart(2, '0')}
+                  {tr(String(index + 1).padStart(2, '0'))}
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-3">
-                    <span className="truncate text-[10px] font-medium" style={{ color: C.text }}>{type.label}</span>
-                    <span className="shrink-0 text-[10px] font-semibold tabular-nums" style={{ color: C.textHi }}>{type.count}×</span>
+                    <span className="truncate text-[10px] font-medium" style={{ color: C.text }}>{tr(type.label)}</span>
+                    <span className="shrink-0 text-[10px] font-semibold tabular-nums" style={{ color: C.textHi }}>{tr(type.count)}{tr("×")}</span>
                   </div>
                   <div className="mt-1.5 h-1 overflow-hidden rounded-full" style={{ background: C.ghost }}>
                     <div className="h-full rounded-full" style={{ width: `${type.pct}%`, background: type.color }} />
                   </div>
                 </div>
               </div>
+            )))}
+            {tr(stats.byType.length === 0 && (
+              <p className="py-12 text-center text-[10px]" style={{ color: C.muted }}>{tr("Bez zaznamenaných událostí")}</p>
             ))}
-            {stats.byType.length === 0 && (
-              <p className="py-12 text-center text-[10px]" style={{ color: C.muted }}>Bez zaznamenaných událostí</p>
-            )}
           </div>
         </Card>
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-      {stats.byRoom.length > 0 && (
+      {tr(stats.byRoom.length > 0 && (
         <div
           className="stats-shared-card relative overflow-hidden rounded-xl p-4"
           style={{ background: 'var(--stats-surface)', border: `1px solid ${C.border}` }}
@@ -1105,27 +1174,27 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = memo(({
               <Calendar className="h-4 w-4" />
             </span>
             <div className="min-w-0">
-              <h3 className="stats-card-title text-lg font-semibold leading-snug tracking-tight" style={{ color: C.textHi }}>Podle operačního sálu</h3>
-              <p className="mt-1 text-[11px] leading-relaxed" style={{ color: C.muted }}>Sály s nejvyšším počtem odeslaných hlášení</p>
+              <h3 className="stats-card-title text-lg font-semibold leading-snug tracking-tight" style={{ color: C.textHi }}>{tr("Podle operačního sálu")}</h3>
+              <p className="mt-1 text-[11px] leading-relaxed" style={{ color: C.muted }}>{tr("Sály s nejvyšším počtem odeslaných hlášení")}</p>
             </div>
             <span className="ml-auto rounded-lg px-2.5 py-1 text-[10px] font-medium tabular-nums" style={{ color: C.text, background: C.surface2, border: `1px solid ${C.border}` }}>
-              {stats.byRoom.length}
+              {tr(stats.byRoom.length)}
             </span>
           </div>
 
           <div className="mt-4 grid grid-cols-1 gap-x-5 sm:grid-cols-2">
-            {stats.byRoom.map((room, index) => {
+            {tr(stats.byRoom.map((room, index) => {
               const max = stats.byRoom[0]?.count || 1;
               return (
                 <div key={room.room} className="border-t py-3 first:border-t-0 sm:[&:nth-child(2)]:border-t-0" style={{ borderColor: C.border }}>
                   <div className="flex items-center gap-3">
                     <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-[9px] font-mono" style={{ color: C.blue, background: C.surface2, border: `1px solid ${C.border}` }}>
-                      {String(index + 1).padStart(2, '0')}
+                      {tr(String(index + 1).padStart(2, '0'))}
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-3">
-                        <span className="truncate text-[11px] font-semibold" style={{ color: C.textHi }} title={room.room}>{room.room}</span>
-                        <span className="shrink-0 text-[11px] font-semibold tabular-nums" style={{ color: C.blue }}>{room.count}×</span>
+                        <span className="truncate text-[11px] font-semibold" style={{ color: C.textHi }} title={tr(room.room)}>{tr(room.room)}</span>
+                        <span className="shrink-0 text-[11px] font-semibold tabular-nums" style={{ color: C.blue }}>{tr(room.count)}{tr("×")}</span>
                       </div>
                       <div className="mt-2 h-1.5 overflow-hidden rounded-full" style={{ background: C.ghost }}>
                         <div className="h-full rounded-full" style={{ width: `${(room.count / max) * 100}%`, background: C.blue, opacity: 0.85 }} />
@@ -1134,16 +1203,16 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = memo(({
                   </div>
                 </div>
               );
-            })}
+            }))}
           </div>
           <div className="mt-3 flex items-center justify-between border-t px-1 pt-3.5" style={{ borderColor: C.border }}>
-            <span className="text-[10px] font-semibold uppercase tracking-[0.12em]" style={{ color: C.faint }}>Celkem</span>
-            <span className="text-[12px] font-semibold tabular-nums" style={{ color: C.textHi }}>{stats.total} notifikací</span>
+            <span className="text-[10px] font-semibold uppercase tracking-[0.12em]" style={{ color: C.faint }}>{tr("Celkem")}</span>
+            <span className="text-[12px] font-semibold tabular-nums" style={{ color: C.textHi }}>{tr(stats.total)}{tr(" notifikací")}</span>
           </div>
         </div>
-      )}
+      ))}
 
-      {stats.byDepartment.length > 0 && (
+      {tr(stats.byDepartment.length > 0 && (
         <div
           className="stats-shared-card relative overflow-hidden rounded-xl p-4"
           style={{ background: 'var(--stats-surface)', border: `1px solid ${C.border}` }}
@@ -1153,11 +1222,11 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = memo(({
               <Building2 className="h-4 w-4" />
             </span>
             <div className="min-w-0">
-              <h3 className="stats-card-title text-lg font-semibold leading-snug tracking-tight" style={{ color: C.textHi }}>Podle oborů</h3>
-              <p className="mt-1 text-[11px] leading-relaxed" style={{ color: C.muted }}>Souhrn podle oboru přiřazeného operačnímu sálu</p>
+              <h3 className="stats-card-title text-lg font-semibold leading-snug tracking-tight" style={{ color: C.textHi }}>{tr("Podle oborů")}</h3>
+              <p className="mt-1 text-[11px] leading-relaxed" style={{ color: C.muted }}>{tr("Souhrn podle oboru přiřazeného operačnímu sálu")}</p>
             </div>
             <span className="ml-auto rounded-lg px-2.5 py-1 text-[10px] font-medium tabular-nums" style={{ color: C.text, background: C.surface2, border: `1px solid ${C.border}` }}>
-              {stats.byDepartment.length}
+              {tr(stats.byDepartment.length)}
             </span>
           </div>
 
@@ -1165,45 +1234,45 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = memo(({
             <table className="w-full min-w-[620px] border-collapse text-left">
               <thead>
                 <tr style={{ background: C.surface2 }}>
-                  {['Obor', 'Notifikace', 'Příjemci', 'Podíl'].map(label => (
-                    <th key={label} className="px-3 py-2.5 text-[9px] font-semibold uppercase tracking-[0.1em]" style={{ color: C.muted }}>{label}</th>
-                  ))}
+                  {tr(['Obor', 'Notifikace', 'Příjemci', 'Podíl'].map(label => (
+                    <th key={label} className="px-3 py-2.5 text-[9px] font-semibold uppercase tracking-[0.1em]" style={{ color: C.muted }}>{tr(label)}</th>
+                  )))}
                 </tr>
               </thead>
               <tbody>
-                {stats.byDepartment.map((department, index) => {
+                {tr(stats.byDepartment.map((department, index) => {
                   const color = DEPARTMENT_COLORS[index % DEPARTMENT_COLORS.length];
                   return (
                     <tr key={department.department} style={{ borderTop: `1px solid ${C.border}` }}>
                       <td className="px-3 py-3">
                         <div className="flex items-center gap-2.5">
                           <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-[9px] font-mono" style={{ color, background: C.surface2, border: `1px solid ${C.border}` }}>
-                            {String(index + 1).padStart(2, '0')}
+                            {tr(String(index + 1).padStart(2, '0'))}
                           </span>
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-[11px] font-semibold" style={{ color: C.textHi }} title={department.department}>{department.department}</p>
+                            <p className="truncate text-[11px] font-semibold" style={{ color: C.textHi }} title={tr(department.department)}>{tr(department.department)}</p>
                             <div className="mt-1.5 h-1 max-w-[240px] overflow-hidden rounded-full" style={{ background: C.ghost }}>
                               <div className="h-full rounded-full" style={{ width: `${department.share}%`, background: color }} />
                             </div>
                           </div>
                         </div>
                       </td>
-                      <td className="px-3 py-3 text-[11px] font-semibold tabular-nums" style={{ color }}>{department.count}×</td>
-                      <td className="px-3 py-3 text-[11px] font-semibold tabular-nums" style={{ color: C.text }}>{department.recipients}</td>
-                      <td className="px-3 py-3 text-[11px] font-semibold tabular-nums" style={{ color: C.textHi }}>{department.share.toFixed(1)} %</td>
+                      <td className="px-3 py-3 text-[11px] font-semibold tabular-nums" style={{ color }}>{tr(department.count)}{tr("×")}</td>
+                      <td className="px-3 py-3 text-[11px] font-semibold tabular-nums" style={{ color: C.text }}>{tr(department.recipients)}</td>
+                      <td className="px-3 py-3 text-[11px] font-semibold tabular-nums" style={{ color: C.textHi }}>{tr(formatFixed(department.share, 1))} %</td>
                     </tr>
                   );
-                })}
+                }))}
               </tbody>
             </table>
           </div>
         </div>
-      )}
+      ))}
       </div>
 
-      {evidencePanel}
+      {tr(evidencePanel)}
 
-      {detailsModal}
+      {tr(detailsModal)}
 
     </div>
   );

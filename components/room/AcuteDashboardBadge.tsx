@@ -1,3 +1,7 @@
+
+// i18n-presentation-enabled
+import { tr } from '../../lib/i18n/translate';
+import { useAppLanguage } from '../../contexts/LanguageContext';
 import React from 'react';
 import { acuteDashboardDescription, type AcuteDashboardRoomSummary } from '../../lib/acute-dashboard';
 import { URGENCY_LABELS } from '../acute/display';
@@ -10,6 +14,7 @@ interface AcuteDashboardBadgeProps {
 }
 
 export default function AcuteDashboardBadge({ summary, mobile = false }: AcuteDashboardBadgeProps) {
+  useAppLanguage();
   const request = summary?.activeCycle ?? summary?.pendingRequests[0];
   if (!summary || !request) return null;
   const running = Boolean(summary.activeCycle);
@@ -24,18 +29,18 @@ export default function AcuteDashboardBadge({ summary, mobile = false }: AcuteDa
       data-acute-dashboard-badge=""
       data-urgency={request.urgency}
       data-cycle-active={running || undefined}
-      aria-label={description}
-      title={description}
+      aria-label={tr(description)}
+      title={tr(description)}
     >
       <span className={styles.heading}>
         <i className={styles.dot} aria-hidden="true" />
-        <span>{running ? 'Akutní · probíhá' : `${URGENCY_LABELS[request.urgency]} · akutní požadavek`}</span>
-        {pendingCount > (running ? 0 : 1) && <span className={styles.count}>{running ? `+${pendingCount}` : `+${pendingCount - 1}`}</span>}
+        <span>{tr(running ? 'Akutní · probíhá' : `${URGENCY_LABELS[request.urgency]} · akutní požadavek`)}</span>
+        {tr(pendingCount > (running ? 0 : 1) && <span className={styles.count}>{tr(running ? `+${pendingCount}` : `+${pendingCount - 1}`)}</span>)}
       </span>
       <span className={styles.detail}>
         <span className={styles.procedure}>{request.procedureName}</span>
         <span className={styles.rank}>
-          {running ? URGENCY_LABELS[request.urgency] : firstPending?.queuePosition != null ? `Pořadí ${firstPending.queuePosition}` : 'Pořadí —'}
+          {tr(running ? URGENCY_LABELS[request.urgency] : firstPending?.queuePosition != null ? `Pořadí ${firstPending.queuePosition}` : 'Pořadí —')}
         </span>
       </span>
     </span>

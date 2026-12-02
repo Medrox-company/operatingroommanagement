@@ -1,4 +1,9 @@
 'use client';
+// i18n-presentation-enabled
+import { tr } from '../../lib/i18n/translate';
+import { getAppLocale, getAppLanguage } from '../../lib/i18n/language';
+import { useAppLanguage } from '../../contexts/LanguageContext';
+
 
 import React, { useCallback, useMemo, useState } from 'react';
 import {
@@ -83,13 +88,7 @@ const TIMELINE_STEPS: Array<{
       + 'se osa posune na zvolenou hodinu, aniž byste museli rolovat.',
     padding: 4,
   },
-  {
-    id: 'refresh',
-    target: '[data-tour="tl-refresh"]',
-    title: 'Živá data',
-    body: 'Zelená tečka a čas ukazují, že data tečou průběžně. Osa se překresluje sama, jak personál '
-      + 'posouvá fáze; tlačítko slouží jen k vynucenému obnovení.',
-  },
+
   {
     id: 'history',
     target: '[data-tour="tl-history"]',
@@ -97,20 +96,8 @@ const TIMELINE_STEPS: Array<{
     body: 'Listování po dnech dozadu. Hodí se jako podklad na provozní schůzi — místo dohadů, kde se '
       + 'ztratil čas, ukážete konkrétní den a konkrétní fázi.',
   },
-  {
-    id: 'summary',
-    target: '[data-tour="tl-summary"]',
-    title: 'Živý provoz / denní souhrn',
-    body: 'Přepínač mezi průběžným děním a souhrnem celého dne. Souhrn používá stejnou osu a zachovává '
-      + 'pořadí sálů, takže se pohled nemění pod rukama.',
-  },
-  {
-    id: 'density',
-    target: '[data-tour="tl-density"]',
-    title: 'Hustota řádků',
-    body: 'Auto → Kompakt → Komfort. Na velkém velínském panelu se hodí Komfort, při dvaceti sálech '
-      + 'naopak Kompakt, aby se všechny vešly bez rolování.',
-  },
+
+
   {
     id: 'attention',
     target: '[data-tour="tl-attention"]',
@@ -173,13 +160,7 @@ const TIMELINE_STEPS: Array<{
       + 'se otevírá jako samostatný panel nad osou a zavírá se křížkem.',
     padding: 4,
   },
-  {
-    id: 'legend',
-    target: '[data-tour="tl-legend"]',
-    title: 'Legenda',
-    body: 'Vysvětlivky barev na ose: aktuální čas, pauza, sál vyžadující pozornost a nouzový stav. '
-      + 'Barvy jednotlivých fází se řídí nastavením statusů, takže si je nemocnice určuje sama.',
-  },
+
 ];
 
 
@@ -248,6 +229,7 @@ interface TutorialOverlayProps {
 }
 
 export default function TutorialOverlay({ onClose, initialStep = 0 }: TutorialOverlayProps) {
+  useAppLanguage();
   const { workflowStatuses } = useWorkflowStatusesContext();
   const statuses = workflowStatuses || [];
 
@@ -255,7 +237,7 @@ export default function TutorialOverlay({ onClose, initialStep = 0 }: TutorialOv
   const [detailOpen, setDetailOpen] = useState(initialStep > 1);
   const [index, setIndex] = useState(initialStep);
 
-  const demoTimelineRooms = useMemo(() => createTimelineRooms(statuses), [statuses]);
+  const demoTimelineRooms = useMemo(() => createTimelineRooms(statuses), [statuses, getAppLanguage()]);
 
   const patch = useCallback((changes: Partial<OperatingRoom>) => {
     setRoom(previous => ({ ...previous, ...changes }));
@@ -504,7 +486,7 @@ export default function TutorialOverlay({ onClose, initialStep = 0 }: TutorialOv
 
     // ── Průchod všemi zapnutými statusy ───────────────────────────────
     const surgeryIndex = statuses.findIndex(status => (status.name || '')
-      .toLocaleLowerCase('cs-CZ').includes('chirurg'));
+      .toLocaleLowerCase(getAppLocale()).includes('chirurg'));
 
     statuses.forEach((status, i) => {
       if (i === statuses.length - 1) return;
@@ -606,7 +588,7 @@ export default function TutorialOverlay({ onClose, initialStep = 0 }: TutorialOv
     });
 
     return list;
-  }, [detailOpen, handleStaffChange, patch, room, statuses]);
+  }, [detailOpen, handleStaffChange, patch, room, statuses, getAppLanguage()]);
 
   const step = steps[Math.min(index, steps.length - 1)];
   const scene = step?.scene ?? 'stage';
@@ -647,7 +629,7 @@ export default function TutorialOverlay({ onClose, initialStep = 0 }: TutorialOv
 
   return (
     <TutorialProvider value={{ isTutorial: true }}>
-      {scene === 'stage' && (
+      {tr(scene === 'stage' && (
         <div className="tut-stage">
           {/* Skutečná karta sálu z dashboardu, ne její napodobenina — uživatel
               má poznat přesně ten prvek, na který bude klikat v ostrém provozu. */}
@@ -655,9 +637,9 @@ export default function TutorialOverlay({ onClose, initialStep = 0 }: TutorialOv
             <RoomCard room={room} onClick={() => setDetailOpen(true)} />
           </div>
         </div>
-      )}
+      ))}
 
-      {scene === 'detail' && detailOpen && (
+      {tr(scene === 'detail' && detailOpen && (
         <RoomDetail
           room={room}
           allRooms={[room]}
@@ -672,13 +654,13 @@ export default function TutorialOverlay({ onClose, initialStep = 0 }: TutorialOv
           onStaffChange={handleStaffChange}
           onPatientStatusChange={(calledAt, arrivedAt) => patch({ patientCalledAt: calledAt, patientArrivedAt: arrivedAt })}
         />
-      )}
+      ))}
 
-      {scene === 'timeline' && (
+      {tr(scene === 'timeline' && (
         <div className="tut-timeline-stage">
           <TimelineModule rooms={demoTimelineRooms} />
         </div>
-      )}
+      ))}
 
       <GuidedTour steps={steps} index={index} onIndex={setIndex} onClose={onClose} />
     </TutorialProvider>

@@ -25,7 +25,11 @@ test('native planner surfaces use the original source palettes without redefinin
     for (const [local, source] of Object.entries(mappings)) assert.equal(native[local].toLowerCase(), original[source].toLowerCase(), `${local} retains ${originalSelector}`);
   }
   css.walkDecls(declaration => {
-    if (declaration.prop.startsWith('--')) assert.ok(declaration.prop.startsWith('--or-'));
+    if (declaration.prop.startsWith('--')) {
+      assert.ok(declaration.prop.startsWith('--or-') || declaration.prop.startsWith('--module-tool-'));
+      if (declaration.prop === '--module-tool-muted') assert.equal(declaration.value, 'var(--or-ink-3)');
+      if (declaration.prop === '--module-tool-active') assert.ok(['#fff', 'var(--or-ink)'].includes(declaration.value));
+    }
   });
 });
 
@@ -46,12 +50,13 @@ test('iframe canvas color scheme tracks appearance to avoid an opaque white inne
   });
 });
 
-test('native appearance is isolated, persistent, restored on unmount and does not grant frame privileges', () => {
-  assert.match(host, /medrox-operativity-appearance:v1/);
+test('planner follows the shared theme while keeping its local palette and frame permissions', () => {
+  assert.match(host, /const appearance = useAppTheme\(\)/);
   assert.match(host, /root\.setAttribute\('data-operativity-design', appearance\)/);
   assert.match(host, /if \(previous === null\) root\.removeAttribute\('data-operativity-design'\)/);
   assert.match(host, /theme: appearanceRef\.current/);
-  assert.match(host, /event\.data\.theme === 'dark' \|\| event\.data\.theme === 'light'/);
+  assert.match(host, /if \(isAppTheme\(event\.data\.theme\)\) setAppTheme\(event\.data\.theme\)/);
+  assert.match(host, /type: 'appearance', theme: appearance/);
   assert.match(host, /event\.source !== frame\.current\?\.contentWindow/);
   assert.match(host, /event\.data\.channel !== loaded\.channel/);
   assert.doesNotMatch(host, /sandbox="[^"]*(?:allow-same-origin|allow-top-navigation)/);
@@ -59,6 +64,7 @@ test('native appearance is isolated, persistent, restored on unmount and does no
 
 test('graphics are fetched locally and integrity checked before building the initialized frame', () => {
   assert.match(host, /get\(OPERATIVITY_THREE_RUNTIME_URL, true\)\.then\(validateOperativityThreeRuntime\)/);
-  assert.match(host, /buildOperativityFrame\(source, \{ threeRuntime \}\)/);
+  assert.match(host, /get\('\/dialog-theme\.css', true\)/);
+  assert.match(host, /buildOperativityFrame\(source, \{ threeRuntime, terrainDataURI, dialogTheme \}\)/);
   assert.match(host, /Promise\.all\(\[/);
 });

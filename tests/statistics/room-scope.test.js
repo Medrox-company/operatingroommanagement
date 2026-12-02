@@ -102,7 +102,8 @@ test('tabs receive all candidates and full calendar evidence before applying the
     ts.forEachChild(node, visit);
   }
   visit(parsed);
-  assert.equal(tested, 10);
+  // Na počítači je Finance i Nastavení sazby jedna záložka, na mobilu dva pohledy.
+  assert.equal(tested, 9);
   assert.match(source, /aggregateRoomStatistics\(statusHistory\)/);
   assert.match(source, /const dayRooms = dayScope\.rooms/);
 });

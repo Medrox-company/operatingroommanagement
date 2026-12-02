@@ -1,4 +1,10 @@
 'use client';
+import { weekdayLabel } from '../lib/i18n/language';
+import { getAppLanguage } from '../lib/i18n/language';
+// i18n-presentation-enabled
+import { tr } from '../lib/i18n/translate';
+import { useAppLanguage } from '../contexts/LanguageContext';
+
 
 import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -10,6 +16,7 @@ import {
   AlignCenter, AlignRight, Merge, ChevronDown,
 } from 'lucide-react';
 import ModulePageHeading from './ModulePageHeading';
+import LiveClock from './LiveClock';
 import { buildCalendarPrintHtml } from '../lib/calendar-print';
 
 // ─────────────────── Types ───────────────────
@@ -161,9 +168,9 @@ function isWeekend(y: number, m: number, d: number) { const dw = getDayOfWeek(y,
 function cellKey(rowId: string, day: number, year: number, month: number) { return `${year}:${month}:${rowId}:${day}`; }
 
 // ─────────────────── Color Picker ───────────────────
-const ColorPicker: React.FC<{ value: string; onChange: (c: string) => void }> = ({ value, onChange }) => (
+const ColorPicker: React.FC<{ value: string; onChange: (c: string) => void }> = ({ value, onChange }) => { useAppLanguage(); return (
   <div className="grid grid-cols-5 gap-2">
-    {PRESET_COLORS.map(c => (
+    {tr(PRESET_COLORS.map(c => (
       <button
         key={c}
         onClick={() => onChange(c)}
@@ -172,9 +179,9 @@ const ColorPicker: React.FC<{ value: string; onChange: (c: string) => void }> = 
           value === c ? 'border-white scale-110' : 'border-transparent hover:scale-105'
         }`}
       />
-    ))}
+    )))}
   </div>
-);
+); };
 
 // ─────────────────── Cell Editor Modal ───────────────────
 const CellEditorModal: React.FC<{
@@ -189,6 +196,7 @@ const CellEditorModal: React.FC<{
   onDelete: () => void;
   onClose: () => void;
 }> = ({ cell, rowName, day, month, maxColspan, maxRowspan, quickValues, onSave, onDelete, onClose }) => {
+  useAppLanguage();
   const [label, setLabel] = useState(cell?.label || '');
   const [color, setColor] = useState(cell?.color || '#3B82F6');
   const [note,  setNote]  = useState(cell?.note  || '');
@@ -203,17 +211,17 @@ const CellEditorModal: React.FC<{
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-      className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+      className="app-dialog-backdrop fixed inset-0 flex items-center justify-center z-50 p-4"
       onClick={onClose}>
       <motion.div initial={{ scale: 0.95 }} animate={{ scale: 1 }} exit={{ scale: 0.95 }}
-        className="bg-[#13131f] border border-white/10 rounded-2xl p-6 w-full max-w-xl shadow-2xl max-h-[90vh] overflow-y-auto"
+        className="app-dialog-surface p-6 w-full max-w-xl shadow-2xl max-h-[90vh] overflow-y-auto"
         onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-5">
           <div>
-            <h3 className="text-lg font-bold text-white">{cell ? 'Upravit buňku' : 'Nová buňka'}</h3>
-            <p className="text-sm text-white/40 mt-0.5">{rowName} — {day}. {month}{colspan > 1 || rowspan > 1 ? ` (${colspan}x${rowspan})` : ''}</p>
+            <h3 className="text-lg font-bold text-white">{tr(cell ? 'Upravit buňku' : 'Nová buňka')}</h3>
+            <p className="text-sm text-white/40 mt-0.5">{tr(rowName)} — {tr(day)}. {tr(month)}{tr(colspan > 1 || rowspan > 1 ? ` (${colspan}x${rowspan})` : '')}</p>
           </div>
-          <button onClick={onClose} className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-white/50 hover:text-white transition-colors">
+          <button onClick={onClose} className="app-dialog-close p-2 rounded-lg transition-colors">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -221,30 +229,30 @@ const CellEditorModal: React.FC<{
         <div className="space-y-4">
           {/* Quick fill */}
           <div>
-            <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest mb-2">Rychlé hodnoty</p>
+            <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest mb-2">{tr("Rychlé hodnoty")}</p>
             <div className="flex flex-wrap gap-2">
-              {quickValues.map(q => (
+              {tr(quickValues.map(q => (
                 <button key={q.label}
                   onClick={() => { setLabel(q.label); setColor(q.color); }}
                   style={{ backgroundColor: q.color }}
                   className={`px-3 py-2 rounded-lg font-bold text-sm transition-all ${
                     label === q.label && color === q.color ? 'ring-2 ring-white scale-105' : 'hover:scale-105 opacity-80 hover:opacity-100'
                   }`}
-                  title={q.desc}
+                  title={tr(q.desc)}
                 >
-                  {q.label}
+                  {tr(q.label)}
                 </button>
-              ))}
+              )))}
             </div>
           </div>
 
           {/* Label */}
           <div>
-            <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest mb-2">Text buňky</p>
+            <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest mb-2">{tr("Text buňky")}</p>
             <textarea
               value={label}
               onChange={e => setLabel(e.target.value)}
-              placeholder="např. X, G, CH, DOVOLENÁ, TRA LA+CA (ARO SDÍLENO)..."
+              placeholder={tr("např. X, G, CH, DOVOLENÁ, TRA LA+CA (ARO SDÍLENO)...")}
               rows={2}
               className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-white/20 focus:outline-none focus:border-yellow-500/50 text-sm resize-none"
             />
@@ -252,13 +260,13 @@ const CellEditorModal: React.FC<{
 
           {/* Color */}
           <div>
-            <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest mb-2">Barva pozadí</p>
+            <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest mb-2">{tr("Barva pozadí")}</p>
             <ColorPicker value={color} onChange={setColor} />
           </div>
 
           {/* Preview */}
           <div className="p-3 rounded-xl bg-white/[0.02] border border-white/10">
-            <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest mb-2">Náhled</p>
+            <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest mb-2">{tr("Náhled")}</p>
             <div 
               style={{ 
                 backgroundColor: color,
@@ -267,7 +275,7 @@ const CellEditorModal: React.FC<{
               className={`h-10 rounded-lg flex items-center justify-${textAlign === 'left' ? 'start' : textAlign === 'right' ? 'end' : 'center'} px-2 font-bold shadow ${fontSizeClass}`}
             >
               <span style={{ color: textColor }} className={`${textAlign === 'center' ? 'text-center w-full' : ''} leading-tight`}>
-                {label || '?'}
+                {tr(label || '?')}
               </span>
             </div>
           </div>
@@ -278,18 +286,16 @@ const CellEditorModal: React.FC<{
             className="flex items-center gap-2 text-white/50 hover:text-white transition-colors text-xs"
           >
             <ChevronDown className={`w-4 h-4 transition-transform ${showAdvanced ? 'rotate-180' : ''}`} />
-            Pokročilé možnosti
-          </button>
+            {tr("Pokročilé možnosti")}</button>
 
-          {showAdvanced && (
+          {tr(showAdvanced && (
             <div className="space-y-4 p-4 rounded-xl bg-white/[0.02] border border-white/10">
               {/* Merge cells section */}
               <div className="grid grid-cols-2 gap-4">
                 {/* Colspan - horizontal merge */}
                 <div>
                   <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest mb-2 flex items-center gap-2">
-                    <Merge className="w-3 h-3" /> Vodorovně (dnů)
-                  </p>
+                    <Merge className="w-3 h-3" />{tr(" Vodorovně (dnů)")}</p>
                   <div className="flex items-center gap-2">
                     <input
                       type="range"
@@ -299,15 +305,14 @@ const CellEditorModal: React.FC<{
                       onChange={e => setColspan(Number(e.target.value))}
                       className="flex-1 h-2 bg-white/10 rounded-full appearance-none cursor-pointer accent-yellow-400"
                     />
-                    <span className="text-white font-bold w-8 text-center">{colspan}</span>
+                    <span className="text-white font-bold w-8 text-center">{tr(colspan)}</span>
                   </div>
                 </div>
                 
                 {/* Rowspan - vertical merge */}
                 <div>
                   <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest mb-2 flex items-center gap-2">
-                    <Merge className="w-3 h-3 rotate-90" /> Svisle (řádků)
-                  </p>
+                    <Merge className="w-3 h-3 rotate-90" />{tr(" Svisle (řádků)")}</p>
                   <div className="flex items-center gap-2">
                     <input
                       type="range"
@@ -317,19 +322,18 @@ const CellEditorModal: React.FC<{
                       onChange={e => setRowspan(Number(e.target.value))}
                       className="flex-1 h-2 bg-white/10 rounded-full appearance-none cursor-pointer accent-blue-400"
                     />
-                    <span className="text-white font-bold w-8 text-center">{rowspan}</span>
+                    <span className="text-white font-bold w-8 text-center">{tr(rowspan)}</span>
                   </div>
                 </div>
               </div>
-              <p className="text-[9px] text-white/30">Buňka zabere {colspan} {colspan === 1 ? 'den' : colspan < 5 ? 'dny' : 'dní'} x {rowspan} {rowspan === 1 ? 'řádek' : rowspan < 5 ? 'řádky' : 'řádků'}</p>
+              <p className="text-[9px] text-white/30">{tr("Buňka zabere ")}{tr(colspan)} {tr(colspan === 1 ? 'den' : colspan < 5 ? 'dny' : 'dní')}{tr(" x ")}{tr(rowspan)} {tr(rowspan === 1 ? 'řádek' : rowspan < 5 ? 'řádky' : 'řádků')}</p>
 
               {/* Font size */}
               <div>
                 <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest mb-2 flex items-center gap-2">
-                  <Type className="w-3 h-3" /> Velikost textu
-                </p>
+                  <Type className="w-3 h-3" />{tr(" Velikost textu")}</p>
                 <div className="flex gap-2">
-                  {FONT_SIZE_OPTIONS.map(opt => (
+                  {tr(FONT_SIZE_OPTIONS.map(opt => (
                     <button
                       key={opt.value}
                       onClick={() => setFontSize(opt.value)}
@@ -339,17 +343,17 @@ const CellEditorModal: React.FC<{
                           : 'bg-white/5 border border-white/10 text-white/60 hover:bg-white/10'
                       }`}
                     >
-                      {opt.label}
+                      {tr(opt.label)}
                     </button>
-                  ))}
+                  )))}
                 </div>
               </div>
 
               {/* Text color */}
               <div>
-                <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest mb-2">Barva textu</p>
+                <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest mb-2">{tr("Barva textu")}</p>
                 <div className="flex gap-2">
-                  {TEXT_COLORS.map(c => (
+                  {tr(TEXT_COLORS.map(c => (
                     <button
                       key={c}
                       onClick={() => setTextColor(c)}
@@ -358,15 +362,15 @@ const CellEditorModal: React.FC<{
                         textColor === c ? 'border-yellow-400 scale-110' : 'border-white/20 hover:scale-105'
                       }`}
                     />
-                  ))}
+                  )))}
                 </div>
               </div>
 
               {/* Text alignment */}
               <div>
-                <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest mb-2">Zarovnání textu</p>
+                <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest mb-2">{tr("Zarovnání textu")}</p>
                 <div className="flex gap-2">
-                  {[
+                  {tr([
                     { value: 'left', icon: <AlignLeft className="w-4 h-4" /> },
                     { value: 'center', icon: <AlignCenter className="w-4 h-4" /> },
                     { value: 'right', icon: <AlignRight className="w-4 h-4" /> },
@@ -380,42 +384,39 @@ const CellEditorModal: React.FC<{
                           : 'bg-white/5 border border-white/10 text-white/60 hover:bg-white/10'
                       }`}
                     >
-                      {opt.icon}
+                      {tr(opt.icon)}
                     </button>
-                  ))}
+                  )))}
                 </div>
               </div>
 
               {/* Note */}
               <div>
-                <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest mb-2">Poznámka</p>
+                <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest mb-2">{tr("Poznámka")}</p>
                 <textarea
                   value={note}
                   onChange={e => setNote(e.target.value)}
-                  placeholder="Volitelná poznámka (zobrazí se při najetí myší)..."
+                  placeholder={tr("Volitelná poznámka (zobrazí se při najetí myší)...")}
                   rows={2}
                   className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-white/20 focus:outline-none focus:border-yellow-500/50 resize-none text-sm"
                 />
               </div>
             </div>
-          )}
+          ))}
         </div>
 
         <div className="flex gap-3 mt-5 pt-4 border-t border-white/10">
-          {cell && (
+          {tr(cell && (
             <button onClick={onDelete}
               className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 transition-colors text-sm">
-              <Trash2 className="w-4 h-4" /> Smazat
-            </button>
-          )}
+              <Trash2 className="w-4 h-4" />{tr(" Smazat")}</button>
+          ))}
           <div className="flex-1" />
           <button onClick={onClose} className="px-4 py-2.5 rounded-xl bg-white/5 text-white/60 hover:bg-white/10 hover:text-white transition-colors text-sm">
-            Zrušit
-          </button>
+            {tr("Zrušit")}</button>
           <button onClick={() => onSave({ label, color, note, colspan, rowspan, fontSize, textColor, textAlign })} disabled={!label.trim()}
             className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-yellow-500/20 border border-yellow-500/30 text-yellow-400 hover:bg-yellow-500/30 transition-colors text-sm disabled:opacity-40">
-            <Check className="w-4 h-4" /> Uložit
-          </button>
+            <Check className="w-4 h-4" />{tr(" Uložit")}</button>
         </div>
       </motion.div>
     </motion.div>
@@ -429,47 +430,46 @@ const RowEditorModal: React.FC<{
   onDelete?: () => void;
   onClose: () => void;
 }> = ({ row, onSave, onDelete, onClose }) => {
+  useAppLanguage();
   const [name,  setName]  = useState(row?.name  || '');
   const [color, setColor] = useState(row?.color || '#3B82F6');
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-      className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+      className="app-dialog-backdrop fixed inset-0 flex items-center justify-center z-50 p-4"
       onClick={onClose}>
       <motion.div initial={{ scale: 0.95 }} animate={{ scale: 1 }} exit={{ scale: 0.95 }}
-        className="bg-[#13131f] border border-white/10 rounded-2xl p-6 w-full max-w-md shadow-2xl"
+        className="app-dialog-surface p-6 w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto"
         onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-5">
-          <h3 className="text-lg font-bold text-white">{row ? 'Upravit řádek' : 'Nový řádek'}</h3>
-          <button onClick={onClose} className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-white/50 hover:text-white transition-colors">
+          <h3 className="text-lg font-bold text-white">{tr(row ? 'Upravit řádek' : 'Nový řádek')}</h3>
+          <button onClick={onClose} className="app-dialog-close p-2 rounded-lg transition-colors">
             <X className="w-4 h-4" />
           </button>
         </div>
         <div className="space-y-4">
           <div>
-            <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest mb-2">Název oddělení</p>
+            <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest mb-2">{tr("Název oddělení")}</p>
             <input type="text" value={name} onChange={e => setName(e.target.value)}
-              placeholder="např. TRAUMATOLOGIE 1"
+              placeholder={tr("např. TRAUMATOLOGIE 1")}
               className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-white/20 focus:outline-none focus:border-yellow-500/50 text-sm" />
           </div>
           <div>
-            <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest mb-2">Barva řádku</p>
+            <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest mb-2">{tr("Barva řádku")}</p>
             <ColorPicker value={color} onChange={setColor} />
           </div>
         </div>
         <div className="flex gap-3 mt-5 pt-4 border-t border-white/10">
-          {row && onDelete && (
+          {tr(row && onDelete && (
             <button onClick={onDelete}
               className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 transition-colors text-sm">
-              <Trash2 className="w-4 h-4" /> Smazat
-            </button>
-          )}
+              <Trash2 className="w-4 h-4" />{tr(" Smazat")}</button>
+          ))}
           <div className="flex-1" />
-          <button onClick={onClose} className="px-4 py-2.5 rounded-xl bg-white/5 text-white/60 hover:bg-white/10 hover:text-white transition-colors text-sm">Zrušit</button>
+          <button onClick={onClose} className="px-4 py-2.5 rounded-xl bg-white/5 text-white/60 hover:bg-white/10 hover:text-white transition-colors text-sm">{tr("Zrušit")}</button>
           <button onClick={() => onSave({ name, color })} disabled={!name.trim()}
             className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-yellow-500/20 border border-yellow-500/30 text-yellow-400 hover:bg-yellow-500/30 transition-colors text-sm disabled:opacity-40">
-            <Check className="w-4 h-4" /> Uložit
-          </button>
+            <Check className="w-4 h-4" />{tr(" Uložit")}</button>
         </div>
       </motion.div>
     </motion.div>
@@ -483,61 +483,60 @@ const SpecialDayModal: React.FC<{
   onDelete?: () => void;
   onClose: () => void;
 }> = ({ day, month, existing, onSave, onDelete, onClose }) => {
+  useAppLanguage();
   const [label, setLabel] = useState(existing?.label || '');
   const [color, setColor] = useState(existing?.color || '#EAB308');
   const presets = ['STÁTNÍ SVÁTEK', 'ASANAČNÍ DEN', 'CELOZÁVODNÍ DOVOLENÁ', 'UZAVŘENO', 'ŠKOLENÍ'];
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-      className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+      className="app-dialog-backdrop fixed inset-0 flex items-center justify-center z-50 p-4"
       onClick={onClose}>
       <motion.div initial={{ scale: 0.95 }} animate={{ scale: 1 }} exit={{ scale: 0.95 }}
-        className="bg-[#13131f] border border-white/10 rounded-2xl p-6 w-full max-w-md shadow-2xl"
+        className="app-dialog-surface p-6 w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto"
         onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-5">
           <div>
-            <h3 className="text-lg font-bold text-white">{existing ? 'Upravit speciální den' : 'Označit den'}</h3>
-            <p className="text-sm text-white/40 mt-0.5">{day}. {month}</p>
+            <h3 className="text-lg font-bold text-white">{tr(existing ? 'Upravit speciální den' : 'Označit den')}</h3>
+            <p className="text-sm text-white/40 mt-0.5">{tr(day)}. {tr(month)}</p>
           </div>
-          <button onClick={onClose} className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-white/50 hover:text-white transition-colors">
+          <button onClick={onClose} className="app-dialog-close p-2 rounded-lg transition-colors">
             <X className="w-4 h-4" />
           </button>
         </div>
         <div className="space-y-4">
           <div className="flex flex-wrap gap-2">
-            {presets.map(p => (
+            {tr(presets.map(p => (
               <button key={p} onClick={() => setLabel(p)}
                 className={`px-3 py-2 rounded-lg text-xs font-medium transition-all ${
                   label === p ? 'bg-yellow-500/20 text-yellow-400 ring-1 ring-yellow-500/50' : 'bg-white/5 text-white/60 hover:bg-white/10 hover:text-white'
                 }`}>
-                {p}
+                {tr(p)}
               </button>
-            ))}
+            )))}
           </div>
           <div>
-            <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest mb-2">Vlastní popis</p>
+            <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest mb-2">{tr("Vlastní popis")}</p>
             <input type="text" value={label} onChange={e => setLabel(e.target.value)}
-              placeholder="např. CELOZÁVODNÍ DOVOLENÁ"
+              placeholder={tr("např. CELOZÁVODNÍ DOVOLENÁ")}
               className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-white/20 focus:outline-none focus:border-yellow-500/50 text-sm" />
           </div>
           <div>
-            <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest mb-2">Barva</p>
+            <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest mb-2">{tr("Barva")}</p>
             <ColorPicker value={color} onChange={setColor} />
           </div>
         </div>
         <div className="flex gap-3 mt-5 pt-4 border-t border-white/10">
-          {existing && onDelete && (
+          {tr(existing && onDelete && (
             <button onClick={onDelete}
               className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 transition-colors text-sm">
-              <Trash2 className="w-4 h-4" /> Smazat
-            </button>
-          )}
+              <Trash2 className="w-4 h-4" />{tr(" Smazat")}</button>
+          ))}
           <div className="flex-1" />
-          <button onClick={onClose} className="px-4 py-2.5 rounded-xl bg-white/5 text-white/60 hover:bg-white/10 hover:text-white transition-colors text-sm">Zrušit</button>
+          <button onClick={onClose} className="px-4 py-2.5 rounded-xl bg-white/5 text-white/60 hover:bg-white/10 hover:text-white transition-colors text-sm">{tr("Zrušit")}</button>
           <button onClick={() => onSave({ day, label, color })} disabled={!label.trim()}
             className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-yellow-500/20 border border-yellow-500/30 text-yellow-400 hover:bg-yellow-500/30 transition-colors text-sm disabled:opacity-40">
-            <Check className="w-4 h-4" /> Uložit
-          </button>
+            <Check className="w-4 h-4" />{tr(" Uložit")}</button>
         </div>
       </motion.div>
     </motion.div>
@@ -551,80 +550,80 @@ const CzechHolidaysModal: React.FC<{
   onAddHoliday: (day: number, name: string) => void;
   onClose: () => void;
 }> = ({ year, month, onAddHoliday, onClose }) => {
+  useAppLanguage();
   const holidays = getCzechHolidays(year).filter(h => h.month === month);
   const allHolidays = getCzechHolidays(year);
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-      className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+      className="app-dialog-backdrop fixed inset-0 flex items-center justify-center z-50 p-4"
       onClick={onClose}>
       <motion.div initial={{ scale: 0.95 }} animate={{ scale: 1 }} exit={{ scale: 0.95 }}
-        className="bg-[#13131f] border border-white/10 rounded-2xl p-6 w-full max-w-lg shadow-2xl max-h-[80vh] overflow-y-auto"
+        className="app-dialog-surface p-6 w-full max-w-lg shadow-2xl max-h-[80vh] overflow-y-auto"
         onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-5">
           <div>
-            <h3 className="text-lg font-bold text-white">České státní svátky {year}</h3>
-            <p className="text-sm text-white/40 mt-0.5">Klikněte pro přidání do kalendáře</p>
+            <h3 className="text-lg font-bold text-white">{tr("České státní svátky ")}{tr(year)}</h3>
+            <p className="text-sm text-white/40 mt-0.5">{tr("Klikněte pro přidání do kalendáře")}</p>
           </div>
-          <button onClick={onClose} className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-white/50 hover:text-white transition-colors">
+          <button onClick={onClose} className="app-dialog-close p-2 rounded-lg transition-colors">
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Current month holidays */}
-        {holidays.length > 0 && (
+        {tr(holidays.length > 0 && (
           <div className="mb-6">
-            <p className="text-[10px] font-bold text-yellow-400/60 uppercase tracking-widest mb-3">Tento měsíc ({MONTHS[month]})</p>
+            <p className="text-[10px] font-bold text-yellow-400/60 uppercase tracking-widest mb-3">{tr("Tento měsíc (")}{tr(MONTHS[month])})</p>
             <div className="space-y-2">
-              {holidays.map((h, i) => (
+              {tr(holidays.map((h, i) => (
                 <button key={i}
                   onClick={() => { onAddHoliday(h.day, h.name); }}
                   className="flex items-center gap-3 w-full px-4 py-3 rounded-xl bg-yellow-500/10 border border-yellow-500/20 hover:bg-yellow-500/20 transition-colors text-left">
                   <div className="w-10 h-10 rounded-lg bg-yellow-500/20 flex items-center justify-center">
-                    <span className="text-yellow-400 font-bold">{h.day}</span>
+                    <span className="text-yellow-400 font-bold">{tr(h.day)}</span>
                   </div>
                   <div>
-                    <p className="text-white font-medium text-sm">{h.name}</p>
-                    <p className="text-white/40 text-xs">{h.day}. {MONTHS[h.month]}</p>
+                    <p className="text-white font-medium text-sm">{tr(h.name)}</p>
+                    <p className="text-white/40 text-xs">{tr(h.day)}. {tr(MONTHS[h.month])}</p>
                   </div>
                   <Plus className="w-4 h-4 text-yellow-400 ml-auto" />
                 </button>
-              ))}
+              )))}
             </div>
           </div>
-        )}
+        ))}
 
         {/* All holidays */}
         <div>
-          <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest mb-3">Všechny svátky v roce {year}</p>
+          <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest mb-3">{tr("Všechny svátky v roce ")}{tr(year)}</p>
           <div className="space-y-1.5">
-            {allHolidays.sort((a, b) => a.month * 100 + a.day - (b.month * 100 + b.day)).map((h, i) => (
+            {tr(allHolidays.sort((a, b) => a.month * 100 + a.day - (b.month * 100 + b.day)).map((h, i) => (
               <div key={i}
                 className={`flex items-center gap-3 px-3 py-2 rounded-lg transition-colors ${
                   h.month === month ? 'bg-yellow-500/10' : 'bg-white/[0.02] hover:bg-white/5'
                 }`}>
                 <div className="w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center">
-                  <span className="text-white/60 font-medium text-xs">{h.day}</span>
+                  <span className="text-white/60 font-medium text-xs">{tr(h.day)}</span>
                 </div>
                 <div className="flex-1">
-                  <p className="text-white/80 text-sm">{h.name}</p>
-                  <p className="text-white/30 text-xs">{MONTHS[h.month]}</p>
+                  <p className="text-white/80 text-sm">{tr(h.name)}</p>
+                  <p className="text-white/30 text-xs">{tr(MONTHS[h.month])}</p>
                 </div>
-                {h.month === month && (
+                {tr(h.month === month && (
                   <button onClick={() => onAddHoliday(h.day, h.name)}
                     className="p-1.5 rounded-lg bg-yellow-500/20 text-yellow-400 hover:bg-yellow-500/30 transition-colors">
                     <Plus className="w-3.5 h-3.5" />
                   </button>
-                )}
+                ))}
               </div>
-            ))}
+            )))}
           </div>
         </div>
 
         <div className="flex justify-end mt-5 pt-4 border-t border-white/10">
           <button onClick={onClose} className="px-4 py-2.5 rounded-xl bg-white/5 text-white/60 hover:bg-white/10 hover:text-white transition-colors text-sm">
-            Zavřít
-          </button>
+            {tr("Zavřít")}</button>
         </div>
       </motion.div>
     </motion.div>
@@ -639,6 +638,7 @@ const QuickValuesEditorModal: React.FC<{
   onSave: (values: QuickValue[]) => void;
   onClose: () => void;
 }> = ({ values, onSave, onClose }) => {
+  useAppLanguage();
   const [list, setList] = useState<QuickValue[]>(values.map(v => ({ ...v })));
   const [editing, setEditing] = useState<number | null>(null);
 
@@ -653,30 +653,30 @@ const QuickValuesEditorModal: React.FC<{
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-      className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+      className="app-dialog-backdrop fixed inset-0 flex items-center justify-center z-50 p-4"
       onClick={onClose}>
       <motion.div initial={{ scale: 0.95 }} animate={{ scale: 1 }} exit={{ scale: 0.95 }}
-        className="bg-[#13131f] border border-white/10 rounded-2xl p-6 w-full max-w-2xl shadow-2xl max-h-[85vh] flex flex-col"
+        className="app-dialog-surface p-6 w-full max-w-2xl shadow-2xl max-h-[85vh] flex flex-col"
         onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-5 flex-shrink-0">
           <div>
-            <h3 className="text-lg font-bold text-white">Rychlé hodnoty</h3>
-            <p className="text-sm text-white/40 mt-0.5">Přidejte, upravte nebo odstraňte rychlé hodnoty pro vyplňování</p>
+            <h3 className="text-lg font-bold text-white">{tr("Rychlé hodnoty")}</h3>
+            <p className="text-sm text-white/40 mt-0.5">{tr("Přidejte, upravte nebo odstraňte rychlé hodnoty pro vyplňování")}</p>
           </div>
-          <button onClick={onClose} className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-white/50 hover:text-white transition-colors">
+          <button onClick={onClose} className="app-dialog-close p-2 rounded-lg transition-colors">
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <div className="overflow-y-auto flex-1 space-y-2 pr-1">
-          {list.map((item, i) => (
+          {tr(list.map((item, i) => (
             <div key={i} className="group flex items-center gap-3 p-3 rounded-xl bg-white/[0.03] border border-white/10 hover:border-white/20 transition-colors">
               {/* Color preview */}
               <div style={{ backgroundColor: item.color }} className="w-10 h-10 rounded-lg flex items-center justify-center font-bold text-sm text-white flex-shrink-0 shadow">
-                {item.label || '?'}
+                {tr(item.label || '?')}
               </div>
 
-              {editing === i ? (
+              {tr(editing === i ? (
                 /* Expanded edit */
                 <div className="flex-1 grid grid-cols-1 gap-2">
                   <div className="grid grid-cols-2 gap-2">
@@ -684,66 +684,61 @@ const QuickValuesEditorModal: React.FC<{
                       autoFocus
                       value={item.label}
                       onChange={e => updateItem(i, 'label', e.target.value)}
-                      placeholder="Zkratka (X, G, CH...)"
+                      placeholder={tr("Zkratka (X, G, CH...)")}
                       className="px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-white text-sm focus:outline-none focus:border-yellow-500/50"
                     />
                     <input
                       value={item.desc}
                       onChange={e => updateItem(i, 'desc', e.target.value)}
-                      placeholder="Popis (volitelný)"
+                      placeholder={tr("Popis (volitelný)")}
                       className="px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-white text-sm focus:outline-none focus:border-yellow-500/50"
                     />
                   </div>
                   <div className="flex flex-wrap gap-1.5">
-                    {PRESET_COLORS.map(c => (
+                    {tr(PRESET_COLORS.map(c => (
                       <button key={c} onClick={() => updateItem(i, 'color', c)}
                         style={{ backgroundColor: c }}
                         className={`w-6 h-6 rounded-md transition-all border-2 ${item.color === c ? 'border-white scale-110' : 'border-transparent hover:scale-105'}`}
                       />
-                    ))}
+                    )))}
                   </div>
                   <button onClick={() => setEditing(null)} className="self-start flex items-center gap-1 px-3 py-1.5 rounded-lg bg-yellow-500/20 text-yellow-400 text-xs font-medium hover:bg-yellow-500/30 transition-colors">
-                    <Check className="w-3 h-3" /> Hotovo
-                  </button>
+                    <Check className="w-3 h-3" />{tr(" Hotovo")}</button>
                 </div>
               ) : (
                 /* Collapsed view */
                 <div className="flex-1 flex items-center gap-3">
                   <div className="flex-1">
-                    <span className="text-white font-bold text-sm">{item.label || '—'}</span>
-                    {item.desc && <span className="text-white/40 text-xs ml-2">{item.desc}</span>}
+                    <span className="text-white font-bold text-sm">{tr(item.label || '—')}</span>
+                    {tr(item.desc && <span className="text-white/40 text-xs ml-2">{tr(item.desc)}</span>)}
                   </div>
                   <button onClick={() => setEditing(i)} className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-white/50 hover:text-white transition-all">
                     <Settings className="w-3.5 h-3.5" />
                   </button>
                 </div>
-              )}
+              ))}
 
               <button onClick={() => deleteItem(i)} className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 transition-all flex-shrink-0">
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
             </div>
-          ))}
+          )))}
 
           <button onClick={addItem}
             className="flex items-center gap-2 w-full px-4 py-3 rounded-xl border border-dashed border-white/20 text-white/40 hover:text-white hover:border-white/40 transition-colors text-sm">
-            <Plus className="w-4 h-4" /> Přidat hodnotu
-          </button>
+            <Plus className="w-4 h-4" />{tr(" Přidat hodnotu")}</button>
         </div>
 
         <div className="flex gap-3 mt-5 pt-4 border-t border-white/10 flex-shrink-0">
           <button onClick={() => setList(QUICK_VALUES.map(v => ({ ...v })))}
             className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/5 text-white/60 hover:bg-white/10 hover:text-white transition-colors text-sm">
-            <RefreshCw className="w-4 h-4" /> Výchozí
-          </button>
+            <RefreshCw className="w-4 h-4" />{tr(" Výchozí")}</button>
           <div className="flex-1" />
           <button onClick={onClose} className="px-4 py-2.5 rounded-xl bg-white/5 text-white/60 hover:bg-white/10 hover:text-white transition-colors text-sm">
-            Zrušit
-          </button>
+            {tr("Zrušit")}</button>
           <button onClick={() => { onSave(list.filter(v => v.label.trim())); onClose(); }}
             className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-yellow-500/20 border border-yellow-500/30 text-yellow-400 hover:bg-yellow-500/30 transition-colors text-sm">
-            <Check className="w-4 h-4" /> Uložit
-          </button>
+            <Check className="w-4 h-4" />{tr(" Uložit")}</button>
         </div>
       </motion.div>
     </motion.div>
@@ -752,6 +747,7 @@ const QuickValuesEditorModal: React.FC<{
 
 // ─────────────────── Main Component ───────────────────
 const CalendarManager: React.FC = () => {
+  useAppLanguage();
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth());
@@ -801,7 +797,7 @@ const CalendarManager: React.FC = () => {
     if (search) r = r.filter(row => row.name.toLowerCase().includes(search.toLowerCase()));
     if (!showHidden) r = r.filter(row => !row.hidden);
     return r;
-  }, [rows, search, showHidden]);
+  }, [rows, search, showHidden, getAppLanguage()]);
 
   // Close context menu on click outside
   useEffect(() => {
@@ -1136,30 +1132,33 @@ const CalendarManager: React.FC = () => {
   return (
     <div className="w-full h-full flex flex-col overflow-hidden select-none" onMouseLeave={() => { if (isDragging) handleMouseUp(); }}>
   {/* Header */}
-  <header className="flex items-start justify-between gap-6 mb-4 flex-shrink-0">
-    <ModulePageHeading icon={Calendar} kicker="SPRÁVA KALENDÁŘE" title="KALENDÁŘ" mutedTitle="UDÁLOSTÍ" />
+  <header className="module-header-row flex items-start justify-between gap-6 mb-4 flex-shrink-0">
+    <ModulePageHeading showClock={false} icon={Calendar} kicker={tr("SPRÁVA KALENDÁŘE")} title={tr("KALENDÁŘ")} mutedTitle={tr("UDÁLOSTÍ")} />
 
     {/* Month navigation - Right side */}
-    <div className="flex items-center gap-2 mt-2">
+    <div className="module-header-tools calendar-header-month">
       <button
         onClick={prevMonth}
-        className="p-2.5 rounded-xl bg-white/5 border border-white/10 text-white/60 hover:text-white hover:bg-white/10 transition-colors"
-        title="Předchozí měsíc"
+        className="module-header-tool"
+        title={tr("Předchozí měsíc")}
+        aria-label={tr("Předchozí měsíc")}
       >
-        <ChevronLeft className="w-5 h-5" />
+        <ChevronLeft aria-hidden="true" /><span className="module-header-label">{tr("Předchozí")}</span>
       </button>
-      <div className="min-w-[140px] text-center">
-        <span className="text-lg font-bold text-white">{monthName}</span>
-        <span className="text-lg font-bold text-white/30 ml-2">{year}</span>
+      <div className="calendar-header-month-label text-center">
+        <span className="text-lg font-bold text-white">{tr(monthName)}</span>
+        <span className="text-lg font-bold text-white/30 ml-2">{tr(year)}</span>
       </div>
       <button
         onClick={nextMonth}
-        className="p-2.5 rounded-xl bg-white/5 border border-white/10 text-white/60 hover:text-white hover:bg-white/10 transition-colors"
-        title="Další měsíc"
+        className="module-header-tool"
+        title={tr("Další měsíc")}
+        aria-label={tr("Další měsíc")}
       >
-        <ChevronRight className="w-5 h-5" />
+        <ChevronRight aria-hidden="true" /><span className="module-header-label">{tr("Další")}</span>
       </button>
     </div>
+    <LiveClock />
   </header>
 
       {/* Main content: toolbar + table on left, right panel on right */}
@@ -1170,65 +1169,65 @@ const CalendarManager: React.FC = () => {
       <div className="flex flex-wrap items-center gap-2 mb-8 p-3 rounded-2xl bg-white/[0.02] border border-white/10">
         {/* Tool group */}
         <div className="flex items-center gap-1 p-1 rounded-xl bg-black/20 border border-white/5">
-          {([
+          {tr(([
             { mode: 'select'    as ToolMode, icon: <MousePointer2 className="w-4 h-4" />, title: 'Výběr — tažením vyberete oblast' },
             { mode: 'fill'      as ToolMode, icon: <PaintBucket   className="w-4 h-4" />, title: 'Štětec — tažením malujete' },
             { mode: 'drag-fill' as ToolMode, icon: <GripVertical  className="w-4 h-4" />, title: 'Protáhnout — tažením z vyplněné buňky zkopíruje její hodnotu' },
             { mode: 'erase'     as ToolMode, icon: <Eraser        className="w-4 h-4" />, title: 'Guma — tažením mažete' },
           ]).map(t => (
-            <button key={t.mode} title={t.title} onClick={() => setToolMode(t.mode)}
+            <button key={t.mode} title={tr(t.title)} onClick={() => setToolMode(t.mode)}
               className={`p-2.5 rounded-lg transition-all ${
                 toolMode === t.mode ? 'bg-yellow-500/20 text-yellow-400' : 'text-white/40 hover:text-white hover:bg-white/10'
               }`}>
-              {t.icon}
+              {tr(t.icon)}
             </button>
-          ))}
+          )))}
         </div>
 
         {/* Brush picker */}
-        {toolMode === 'fill' && (
+        {tr(toolMode === 'fill' && (
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/5 border border-white/10">
-            <span className="text-[10px] text-white/40 uppercase tracking-widest">Štětec</span>
+            <span className="text-[10px] text-white/40 uppercase tracking-widest">{tr("Štětec")}</span>
             <div className="flex gap-1.5 flex-wrap">
-              {QUICK_VALUES.map(q => (
+              {tr(QUICK_VALUES.map(q => (
                 <button key={q.label}
                   onClick={() => setBrush({ label: q.label, color: q.color })}
                   style={{ backgroundColor: q.color }}
-                  title={q.desc}
+                  title={tr(q.desc)}
                   className={`w-7 h-7 rounded-lg font-bold text-[11px] transition-all ${
                     brush.label === q.label && brush.color === q.color
                       ? 'ring-2 ring-white scale-110'
                       : 'opacity-70 hover:opacity-100 hover:scale-105'
                   }`}>
-                  {q.label}
+                  {tr(q.label)}
                 </button>
-              ))}
+              )))}
             </div>
           </div>
-        )}
+        ))}
 
         {/* Selection actions */}
-        {toolMode === 'select' && selectedKeys.size > 0 && (
+        {tr(toolMode === 'select' && selectedKeys.size > 0 && (
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-yellow-500/10 border border-yellow-500/30">
-            <span className="text-xs text-yellow-400 font-medium">{selectedKeys.size}x</span>
-            {QUICK_VALUES.slice(0, 6).map(q => (
+            <span className="text-xs text-yellow-400 font-medium">{tr(selectedKeys.size)}{tr("x")}</span>
+            {tr(QUICK_VALUES.slice(0, 6).map(q => (
               <button key={q.label}
                 onClick={() => applyToSelection(q.label, q.color)}
                 style={{ backgroundColor: q.color }}
                 className="w-7 h-7 rounded-lg font-bold text-[11px] hover:scale-110 transition-all">
-                {q.label}
+                {tr(q.label)}
               </button>
-            ))}
+            )))}
             <button onClick={clearSelection}
-              className="p-1.5 rounded-lg bg-red-500/20 text-red-400 hover:bg-red-500/30 transition-colors" title="Smazat vybrané">
+              className="p-1.5 rounded-lg bg-red-500/20 text-red-400 hover:bg-red-500/30 transition-colors" title={tr("Smazat vybrané")}>
               <Trash2 className="w-3.5 h-3.5" />
             </button>
             <button onClick={() => setSelectedKeys(new Set())}
-              className="p-1.5 rounded-lg bg-white/10 text-white/50 hover:bg-white/20 hover:text-white transition-colors" title="Zrušit výběr">
+              className="p-1.5 rounded-lg bg-white/10 text-white/50 hover:bg-white/20 hover:text-white transition-colors" title={tr("Zrušit výběr")}>
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
-        )}
+        ))}
 
         <div className="flex-1" />
 
@@ -1236,7 +1235,7 @@ const CalendarManager: React.FC = () => {
         <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white/5 border border-white/10">
           <Search className="w-4 h-4 text-white/30" />
           <input type="text" value={search} onChange={e => setSearch(e.target.value)}
-            placeholder="Hledat..."
+            placeholder={tr("Hledat...")}
             className="w-24 bg-transparent text-white text-xs placeholder-white/30 focus:outline-none" />
         </div>
 
@@ -1244,31 +1243,30 @@ const CalendarManager: React.FC = () => {
         <button onClick={() => setShowHolidays(true)}
           className="flex items-center gap-2 px-3 py-2 rounded-xl bg-yellow-500/10 border border-yellow-500/30 text-yellow-400 hover:bg-yellow-500/20 transition-colors text-xs font-medium">
           <Flag className="w-4 h-4" />
-          Svátky CZ
-        </button>
+          {tr("Svátky CZ")}</button>
 
         {/* Add all holidays for current month */}
         <button onClick={addAllCzechHolidays}
           className="p-2 rounded-xl bg-white/5 text-white/40 hover:text-yellow-400 hover:bg-yellow-500/10 transition-colors"
-          title="Přidat všechny svátky tohoto měsíce">
+          title={tr("Přidat všechny svátky tohoto měsíce")}>
           <RefreshCw className="w-4 h-4" />
         </button>
 
         {/* Toggle hidden */}
         <button onClick={() => setShowHidden(v => !v)}
           className={`p-2 rounded-xl transition-all ${showHidden ? 'bg-yellow-500/20 text-yellow-400' : 'bg-white/5 text-white/40 hover:text-white hover:bg-white/10'}`}
-          title={showHidden ? 'Skrýt skryté řádky' : 'Zobrazit skryté řádky'}>
-          {showHidden ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+          title={tr(showHidden ? 'Skrýt skryté řádky' : 'Zobrazit skryté řádky')}>
+          {tr(showHidden ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />)}
         </button>
 
         {/* Undo/Redo */}
         <div className="flex items-center gap-1">
           <button onClick={undo} disabled={!canUndo}
-            className="p-2 rounded-lg bg-white/5 text-white/40 hover:text-white hover:bg-white/10 disabled:opacity-20 disabled:cursor-not-allowed transition-all" title="Zpět (Ctrl+Z)">
+            className="p-2 rounded-lg bg-white/5 text-white/40 hover:text-white hover:bg-white/10 disabled:opacity-20 disabled:cursor-not-allowed transition-all" title={tr("Zpět (Ctrl+Z)")}>
             <Undo2 className="w-4 h-4" />
           </button>
           <button onClick={redo} disabled={!canRedo}
-            className="p-2 rounded-lg bg-white/5 text-white/40 hover:text-white hover:bg-white/10 disabled:opacity-20 disabled:cursor-not-allowed transition-all" title="Vpřed (Ctrl+Y)">
+            className="p-2 rounded-lg bg-white/5 text-white/40 hover:text-white hover:bg-white/10 disabled:opacity-20 disabled:cursor-not-allowed transition-all" title={tr("Vpřed (Ctrl+Y)")}>
             <Redo2 className="w-4 h-4" />
           </button>
         </div>
@@ -1277,37 +1275,33 @@ const CalendarManager: React.FC = () => {
   <button onClick={() => setShowQuickValuesEditor(true)}
   className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-white/60 hover:text-yellow-400 hover:border-yellow-500/30 hover:bg-yellow-500/10 transition-colors text-xs font-medium">
   <Palette className="w-4 h-4" />
-  Rychlé hodnoty
-  </button>
+  {tr("Rychlé hodnoty")}</button>
 
   {/* Print */}
   <button onClick={printCalendar}
   className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-white/60 hover:text-blue-400 hover:border-blue-500/30 hover:bg-blue-500/10 transition-colors text-xs font-medium">
   <Printer className="w-4 h-4" />
-  Tisk
-  </button>
+  {tr("Tisk")}</button>
 
   {/* Export */}
   <button onClick={exportCSV}
   className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-white/60 hover:text-white hover:bg-white/10 transition-colors text-xs font-medium">
   <Download className="w-4 h-4" />
-  CSV
-  </button>
+  {tr("CSV")}</button>
   
   {/* Add row */}
   <button onClick={() => setEditRow('new')}
   className="flex items-center gap-2 px-4 py-2 rounded-xl bg-yellow-500/10 border border-yellow-500/30 text-yellow-400 hover:bg-yellow-500/20 transition-colors text-sm font-medium">
-  <Plus className="w-4 h-4" /> Řádek
-  </button>
+  <Plus className="w-4 h-4" />{tr(" Řádek")}</button>
       </div>
 
       {/* Info bar */}
       <div className="flex items-center gap-3 mb-5 p-3 rounded-xl bg-white/[0.02] border border-white/10 text-xs text-white/40">
         <AlertCircle className="w-4 h-4 text-blue-400/60 shrink-0" />
-        {toolMode === 'select'    && <span><strong className="text-white/70">Výběr:</strong> Tažením vyberete oblast buněk a aplikujete hodnotu. Delete = smazat. Dvojklik = detail.</span>}
-        {toolMode === 'fill'      && <span><strong className="text-yellow-400">Štětec:</strong> Tažením malujete zvolenou hodnotou do buněk.</span>}
-        {toolMode === 'drag-fill' && <span><strong className="text-yellow-400">Protáhnout:</strong> Klikněte na vyplněnou buňku a tažením zkopírujte její hodnotu do okolních buněk (všemi směry).</span>}
-        {toolMode === 'erase'     && <span><strong className="text-red-400">Guma:</strong> Tažen����m mažete obsah buněk.</span>}
+        {tr(toolMode === 'select'    && <span><strong className="text-white/70">{tr("Výběr:")}</strong>{tr(" Tažením vyberete oblast buněk a aplikujete hodnotu. Delete = smazat. Dvojklik = detail.")}</span>)}
+        {tr(toolMode === 'fill'      && <span><strong className="text-yellow-400">{tr("Štětec:")}</strong>{tr(" Tažením malujete zvolenou hodnotou do buněk.")}</span>)}
+        {tr(toolMode === 'drag-fill' && <span><strong className="text-yellow-400">{tr("Protáhnout:")}</strong>{tr(" Klikněte na vyplněnou buňku a tažením zkopírujte její hodnotu do okolních buněk (všemi směry).")}</span>)}
+        {tr(toolMode === 'erase'     && <span><strong className="text-red-400">{tr("Guma:")}</strong>{tr(" Tažen����m mažete obsah buněk.")}</span>)}
       </div>
 
       {/* Table */}
@@ -1315,18 +1309,18 @@ const CalendarManager: React.FC = () => {
         <table className="border-collapse w-full" style={{ tableLayout: 'fixed' }}>
           <colgroup>
             <col style={{ width: '200px', minWidth: '200px', maxWidth: '200px' }} />
-            {Array.from({ length: daysInMonth }).map((_, i) => (
+            {tr(Array.from({ length: daysInMonth }).map((_, i) => (
               <col key={i} style={{ width: '36px', minWidth: '36px' }} />
-            ))}
+            )))}
           </colgroup>
           <thead>
             <tr>
               {/* Month label */}
               <th className="sticky left-0 z-20 bg-[#0d0d18] p-3 text-left border-b border-r border-white/10">
-                <span className="font-medium text-yellow-400 uppercase text-2xl tracking-wider">{monthName.toUpperCase()}</span>
+                <span className="font-medium text-yellow-400 uppercase text-2xl tracking-wider">{tr(monthName.toUpperCase())}</span>
               </th>
               {/* Day headers */}
-              {Array.from({ length: daysInMonth }, (_, i) => i + 1).map(d => {
+              {tr(Array.from({ length: daysInMonth }, (_, i) => i + 1).map(d => {
                 const dow  = getDayOfWeek(year, month, d);
                 const wknd = isWeekend(year, month, d);
                 const sp   = specialDays.find(s => s.day === d);
@@ -1336,9 +1330,9 @@ const CalendarManager: React.FC = () => {
                     onClick={() => setEditSpecialDay({ day: d })}
                     style={sp ? { backgroundColor: `${sp.color}25` } : undefined}
                     className={`p-0.5 border-b border-r border-white/10 cursor-pointer hover:bg-white/10 transition-colors text-center ${wknd ? 'bg-white/[0.025]' : ''}`}>
-                    <div className="text-[9px] text-white/30 font-medium">{DAY_NAMES[dow]}</div>
-                    <div className={`text-[13px] font-bold ${wknd ? 'text-white/30' : 'text-white/60'} ${holiday ? 'text-yellow-400' : ''}`}>{d}</div>
-                    {sp && (
+                    <div className="text-[9px] text-white/30 font-medium">{weekdayLabel(DAY_NAMES[dow])}</div>
+                    <div className={`text-[13px] font-bold ${wknd ? 'text-white/30' : 'text-white/60'} ${holiday ? 'text-yellow-400' : ''}`}>{tr(d)}</div>
+                    {tr(sp && (
                       <div className="overflow-hidden" style={{ height: 56 }}>
                         <div className="text-[8px] font-bold"
                           style={{
@@ -1348,17 +1342,17 @@ const CalendarManager: React.FC = () => {
                             transform: 'rotate(180deg)',
                             lineHeight: 1,
                           }}>
-                          {sp.label}
+                          {tr(sp.label)}
                         </div>
                       </div>
-                    )}
+                    ))}
                   </th>
                 );
-              })}
+              }))}
             </tr>
   </thead>
   <tbody>
-  {(() => {
+  {tr((() => {
     // Track cells covered by rowspan from previous rows
     // Key: "rowIndex:day" -> true if covered
     const coveredCells = new Map<string, boolean>();
@@ -1395,31 +1389,31 @@ const CalendarManager: React.FC = () => {
                       onClick={() => setEditRow(row)}
                       className="flex items-center gap-2 px-3 py-2 flex-1 min-w-0 hover:bg-white/5 transition-colors text-left">
                       <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: row.color }} />
-                      <span className="text-xs font-bold text-white/80 truncate">{row.name}</span>
+                      <span className="text-xs font-bold text-white/80 truncate">{tr(row.name)}</span>
                     </button>
                     {/* Row actions - always visible but subtle */}
                     <div className="flex items-center gap-0.5 pr-2 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
                       <button onClick={() => copyRow(row.id)}
-                        className="p-1 rounded text-white/30 hover:text-white hover:bg-white/10 transition-colors" title="Kopírovat">
+                        className="p-1 rounded text-white/30 hover:text-white hover:bg-white/10 transition-colors" title={tr("Kopírovat")}>
                         <Copy className="w-3 h-3" />
                       </button>
                       <button onClick={() => pasteRow(row.id)}
-                        className="p-1 rounded text-white/30 hover:text-white hover:bg-white/10 transition-colors" title="Vložit">
+                        className="p-1 rounded text-white/30 hover:text-white hover:bg-white/10 transition-colors" title={tr("Vložit")}>
                         <Download className="w-3 h-3" />
                       </button>
                       <button onClick={() => fillWeekdays(row.id)}
-                        className="p-1 rounded text-white/30 hover:text-yellow-400 hover:bg-yellow-500/10 transition-colors" title="Vyplnit pracovní dny">
+                        className="p-1 rounded text-white/30 hover:text-yellow-400 hover:bg-yellow-500/10 transition-colors" title={tr("Vyplnit pracovní dny")}>
                         <PaintBucket className="w-3 h-3" />
                       </button>
                       <button onClick={() => clearRow(row.id)}
-                        className="p-1 rounded text-white/30 hover:text-red-400 hover:bg-red-500/10 transition-colors" title="Smazat">
+                        className="p-1 rounded text-white/30 hover:text-red-400 hover:bg-red-500/10 transition-colors" title={tr("Smazat")}>
                         <Eraser className="w-3 h-3" />
                       </button>
                     </div>
                   </div>
                 </td>
   {/* Day cells with colspan and rowspan support */}
-  {(() => {
+  {tr((() => {
     const cellElements: React.ReactNode[] = [];
     
     for (let d = 1; d <= daysInMonth; d++) {
@@ -1468,40 +1462,40 @@ const CalendarManager: React.FC = () => {
             wknd && !data ? 'bg-white/[0.015]' : ''
           } ${sel || inDrag ? 'ring-2 ring-inset ring-yellow-400/80' : ''} ${rowspan > 1 ? 'align-top' : ''}`}
         >
-          {data ? (
+          {tr(data ? (
             <div
               style={{ 
                 backgroundColor: data.color,
                 height: rowspan > 1 ? cellHeight : undefined,
               }}
-              title={data.note ? `${data.label}\n${data.note}` : data.label}
+              title={tr(data.note ? `${data.label}\n${data.note}` : data.label)}
               className={`w-full ${rowspan > 1 ? '' : 'h-7'} rounded flex items-center ${alignClass} font-bold ${fontSizeClass} shadow-sm transition-transform hover:scale-[1.01] relative px-1 overflow-hidden`}
             >
               <span 
                 style={{ color: data.textColor || '#FFFFFF' }}
                 className="leading-tight line-clamp-3 text-center"
               >
-                {data.label}
+                {tr(data.label)}
               </span>
-              {data.note && (
+              {tr(data.note && (
                 <span className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-white/60" />
-              )}
-              {(colspan > 1 || rowspan > 1) && (
-                <span className="absolute bottom-0.5 right-0.5 text-[7px] text-white/40">{colspan}x{rowspan}</span>
-              )}
+              ))}
+              {tr((colspan > 1 || rowspan > 1) && (
+                <span className="absolute bottom-0.5 right-0.5 text-[7px] text-white/40">{tr(colspan)}{tr("x")}{tr(rowspan)}</span>
+              ))}
             </div>
           ) : (
             <div className="w-full h-7 rounded hover:bg-white/5 transition-colors" />
-          )}
+          ))}
         </td>
       );
     }
     
     return cellElements;
-  })()}
+  })())}
   </tr>
   ));
-  })()}
+  })())}
   </tbody>
         </table>
       </div>
@@ -1515,17 +1509,17 @@ const CalendarManager: React.FC = () => {
         >
           {/* Quick preview section */}
           <div>
-            <p className="text-xs font-bold text-white/40 uppercase tracking-widest mb-3">Rychlý náhled</p>
+            <p className="text-xs font-bold text-white/40 uppercase tracking-widest mb-3">{tr("Rychlý náhled")}</p>
             
             {/* Mini Calendar */}
             <div className="p-3 rounded-xl bg-white/[0.03] border border-white/10">
               <div className="grid grid-cols-7 gap-1 mb-2">
-                {DAY_NAMES.map(day => (
-                  <div key={day} className="text-center text-[9px] font-bold text-white/40 py-1">{day}</div>
-                ))}
+                {tr(DAY_NAMES.map(day => (
+                  <div key={day} className="text-center text-[9px] font-bold text-white/40 py-1">{weekdayLabel(day)}</div>
+                )))}
               </div>
               <div className="grid grid-cols-7 gap-1">
-                {(() => {
+                {tr((() => {
                   const firstDayOfMonth = new Date(year, month, 1).getDay();
                   const firstDay = firstDayOfMonth === 0 ? 6 : firstDayOfMonth - 1;
                   const days = [];
@@ -1543,10 +1537,10 @@ const CalendarManager: React.FC = () => {
                         'text-white/60 hover:bg-white/5'
                       }`}
                     >
-                      {day}
+                      {tr(day)}
                     </div>
                   ));
-                })()}
+                })())}
               </div>
             </div>
           </div>
@@ -1556,33 +1550,33 @@ const CalendarManager: React.FC = () => {
 
           {/* Stats section */}
           <div>
-            <p className="text-xs font-bold text-white/40 uppercase tracking-widest mb-3">Přehled</p>
+            <p className="text-xs font-bold text-white/40 uppercase tracking-widest mb-3">{tr("Přehled")}</p>
             <div className="space-y-2">
               <div className="p-3 rounded-lg bg-blue-500/10 border border-blue-500/20">
-                <p className="text-[10px] font-bold text-blue-400 uppercase tracking-widest mb-1">Řádky</p>
-                <p className="text-2xl font-bold text-white">{sortedRows.length}</p>
+                <p className="text-[10px] font-bold text-blue-400 uppercase tracking-widest mb-1">{tr("Řádky")}</p>
+                <p className="text-2xl font-bold text-white">{tr(sortedRows.length)}</p>
               </div>
               <div className="p-3 rounded-lg bg-yellow-500/10 border border-yellow-500/20">
-                <p className="text-[10px] font-bold text-yellow-400 uppercase tracking-widest mb-1">Vyplněno</p>
-                <p className="text-2xl font-bold text-white">{Object.keys(cells).length}</p>
+                <p className="text-[10px] font-bold text-yellow-400 uppercase tracking-widest mb-1">{tr("Vyplněno")}</p>
+                <p className="text-2xl font-bold text-white">{tr(Object.keys(cells).length)}</p>
               </div>
               <div className="p-3 rounded-lg bg-green-500/10 border border-green-500/20">
-                <p className="text-[10px] font-bold text-green-400 uppercase tracking-widest mb-1">Svátky</p>
-                <p className="text-2xl font-bold text-white">{specialDays.length}</p>
+                <p className="text-[10px] font-bold text-green-400 uppercase tracking-widest mb-1">{tr("Svátky")}</p>
+                <p className="text-2xl font-bold text-white">{tr(specialDays.length)}</p>
               </div>
             </div>
           </div>
 
           {/* Legend section */}
           <div>
-            <p className="text-xs font-bold text-white/40 uppercase tracking-widest mb-2">Legenda</p>
+            <p className="text-xs font-bold text-white/40 uppercase tracking-widest mb-2">{tr("Legenda")}</p>
             <div className="space-y-1 max-h-48 overflow-y-auto">
-              {quickValues.map(q => (
+              {tr(quickValues.map(q => (
                 <div key={q.label} className="flex items-center gap-2 p-2 rounded-lg bg-white/[0.02] border border-white/10 hover:bg-white/[0.05] transition-colors">
-                  <div style={{ backgroundColor: q.color }} className="w-4 h-4 rounded flex items-center justify-center font-bold text-[9px] text-white flex-shrink-0">{q.label}</div>
-                  <span className="text-white/70 text-xs truncate">{q.desc || q.label}</span>
+                  <div style={{ backgroundColor: q.color }} className="w-4 h-4 rounded flex items-center justify-center font-bold text-[9px] text-white flex-shrink-0">{tr(q.label)}</div>
+                  <span className="text-white/70 text-xs truncate">{tr(q.desc || q.label)}</span>
                 </div>
-              ))}
+              )))}
             </div>
           </div>
         </motion.div>
@@ -1590,13 +1584,13 @@ const CalendarManager: React.FC = () => {
 
       {/* Context Menu */}
       <AnimatePresence>
-        {ctxMenu && (
+        {tr(ctxMenu && (
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }}
             style={{ top: ctxMenu.y, left: ctxMenu.x }}
             className="fixed z-50 bg-[#13131f] border border-white/10 rounded-xl shadow-2xl p-1 min-w-[180px]"
             onClick={e => e.stopPropagation()}>
-            {([
+            {tr(([
               { label: 'Upravit bunku',        icon: <Palette className="w-3.5 h-3.5" />,  action: () => { setEditCell({ rowId: ctxMenu.rowId, day: ctxMenu.day }); setCtxMenu(null); } },
               { label: 'Smazat bunku',          icon: <Trash2 className="w-3.5 h-3.5" />,   action: () => { pushHistory(); setCells(p => { const n = {...p}; delete n[ck(ctxMenu.rowId, ctxMenu.day)]; return n; }); setCtxMenu(null); } },
               { label: 'Nastavit jako stetec',  icon: <PaintBucket className="w-3.5 h-3.5" />, action: () => { const d = cells[ck(ctxMenu.rowId, ctxMenu.day)]; if (d) { setBrush({ label: d.label, color: d.color }); setToolMode('fill'); } setCtxMenu(null); } },
@@ -1606,17 +1600,17 @@ const CalendarManager: React.FC = () => {
             ]).map(item => (
               <button key={item.label} onClick={item.action}
                 className="flex items-center gap-2.5 w-full px-3 py-2 rounded-lg text-xs text-white/70 hover:text-white hover:bg-white/10 transition-colors">
-                <span className="text-white/40">{item.icon}</span>
-                {item.label}
+                <span className="text-white/40">{tr(item.icon)}</span>
+                {tr(item.label)}
               </button>
-            ))}
+            )))}
           </motion.div>
-        )}
+        ))}
       </AnimatePresence>
 
       {/* Modals */}
       <AnimatePresence>
-  {editCell && (
+  {tr(editCell && (
   <CellEditorModal
   cell={cells[ck(editCell.rowId, editCell.day)] ?? null}
   rowName={rows.find(r => r.id === editCell.rowId)?.name ?? ''}
@@ -1637,9 +1631,9 @@ const CalendarManager: React.FC = () => {
             }}
             onClose={() => setEditCell(null)}
           />
-        )}
+        ))}
 
-        {editRow && (
+        {tr(editRow && (
           <RowEditorModal
             row={editRow === 'new' ? null : editRow}
             onSave={data => {
@@ -1663,9 +1657,9 @@ const CalendarManager: React.FC = () => {
             } : undefined}
             onClose={() => setEditRow(null)}
           />
-        )}
+        ))}
 
-        {editSpecialDay && (
+        {tr(editSpecialDay && (
           <SpecialDayModal
             day={editSpecialDay.day}
             month={monthName}
@@ -1686,23 +1680,23 @@ const CalendarManager: React.FC = () => {
             }}
             onClose={() => setEditSpecialDay(null)}
           />
-        )}
+        ))}
 
-  {showHolidays && (
+  {tr(showHolidays && (
   <CzechHolidaysModal
   year={year}
   month={month}
   onAddHoliday={addCzechHoliday}
   onClose={() => setShowHolidays(false)}
   />
-  )}
-  {showQuickValuesEditor && (
+  ))}
+  {tr(showQuickValuesEditor && (
   <QuickValuesEditorModal
   values={quickValues}
   onSave={setQuickValues}
   onClose={() => setShowQuickValuesEditor(false)}
   />
-  )}
+  ))}
   </AnimatePresence>
     </div>
   );

@@ -1,3 +1,4 @@
+import { LocalizedFunction } from '../helpers/localized-function.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -49,7 +50,7 @@ function harness({ count = 2405, denied = false, databaseError = null } = {}) {
   const exports = {};
   const source = readFileSync(new URL('../../app/api/room-specialty-allocations/route.ts', import.meta.url), 'utf8');
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  new Function('require', 'exports', compiled)(name => { assert.ok(Object.hasOwn(imports, name)); return imports[name]; }, exports);
+  new LocalizedFunction('require', 'exports', compiled)(name => { assert.ok(Object.hasOwn(imports, name)); return imports[name]; }, exports);
   return { calls, get: query => exports.GET({ nextUrl: new URL(`http://localhost/api/room-specialty-allocations?${query}`) }) };
 }
 
@@ -91,6 +92,19 @@ test('date-scoped consumers use the same bounded pagination', async () => {
   const page = await (await app.get('date=2026-10-23&offset=1000')).json();
   assert.equal(page.allocations.length, 1);
   assert.equal(page.nextOffset, null);
+});
+
+test('statistics can read the inclusive date range across years with tenant isolation', async () => {
+  const app = harness({ count: 2 });
+  const response = await app.get('from=2026-10-23&to=2027-10-23');
+  assert.equal(response.status, 200);
+  const { allocations } = await response.json();
+  assert.equal(allocations.length, 3);
+  assert.equal(allocations.at(-1).id, 'other-year');
+  assert.ok(allocations.every(row => row.hospital_id === 'hospital-one'));
+  for (const query of ['from=2026-10-23', 'from=2026-10-24&to=2026-10-23', 'from=2026-10-23&to=2028-01-01', 'date=2026-02-30']) {
+    assert.equal((await app.get(query)).status, 400, query);
+  }
 });
 
 test('invalid offsets are rejected before any database access', async () => {
