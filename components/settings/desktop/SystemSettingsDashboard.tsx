@@ -11,6 +11,7 @@ import { ConfirmDataDialog, DatabaseView } from './DatabaseView';
 import { DiagnosticsView } from './DiagnosticsView';
 import { HospitalView } from './HospitalView';
 import { ModulesView } from './ModulesView';
+import { PowerBiKeysView } from './PowerBiKeysView';
 import { SettingsBar, SettingsBody, SettingsShell, SideCard, type SettingsSection } from './SettingsShell';
 
 type Without<C extends (props: never) => unknown, K extends string = 'summary'> = Omit<Parameters<C>[0], K>;
@@ -45,7 +46,9 @@ export function SystemSettingsDashboard({ tabs, activeTab, onTab, stats, isSuper
     </dl>
   </SideCard>;
   return <SettingsShell kicker="SYSTEM CONTROL" sections={tabs.map(tab => ({ ...tab, label: SHORT_LABELS[tab.id] }))} section={section ?? ''} onSection={id => onTab(id as TabId)} label="Sekce nastavení systému">
-    {section === 'hospital' && isSuperAdmin && <HospitalView {...hospital} summary={summary} />}
+    {section === 'hospital' && isSuperAdmin && <HospitalView {...hospital} summary={summary}>
+      {hospital.hospital.id && <PowerBiKeysView hospitalId={hospital.hospital.id} hospitalName={hospital.hospital.hospital_name} />}
+    </HospitalView>}
     {section === 'modules' && <ModulesView {...modules} summary={summary} />}
     {section === 'diagnostics' && <DiagnosticsView {...diagnostics} summary={summary} />}
     {section === 'database' && <DatabaseView {...database} summary={summary} />}

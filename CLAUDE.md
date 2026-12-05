@@ -92,6 +92,7 @@ výrazy. Důsledky:
 | `scripts/cleanup-anesthesiologist-column.sql` | odstranění `anesthesiologist_id`; **až po nasazení** verze, která ho nečte |
 | `scripts/check-schedules-usage.sql` | pouze čtení — ověří, jestli se rozpis sálů plní |
 | `scripts/check-security-grants.sql` | pouze čtení — vypíše práva a RLS politiky; podklad pro zpřísnění (audit 2026-10) |
+| `scripts/24-powerbi-keys.sql` | tabulka `powerbi_keys` (jen otisky klíčů, přístup jen pro server); bez ní platí jen klíče z `POWERBI_STATISTICS_KEYS` ve Vercelu a správa v Nastavení → Zařízení hlásí chybějící tabulku |
 
 ## Domluvená rozhodnutí
 

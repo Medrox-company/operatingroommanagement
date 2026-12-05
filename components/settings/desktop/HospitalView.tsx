@@ -28,7 +28,7 @@ export const HOSPITAL_FIELDS: { key: keyof HospitalInfo; label: string; placehol
 ];
 const filled = (value: unknown) => Boolean(String(value ?? '').trim());
 
-export function HospitalView({ hospital, hospitals, activeHospitalId, onSelectHospital, onNewHospital, loading, saving, message, onChange, onSave, onRevert, isAdmin, isInstallable, isInstalled, onPWAInstall, pwInstallLoading, summary }: HospitalPanelProps & { onRevert: () => void; summary: React.ReactNode }) {
+export function HospitalView({ hospital, hospitals, activeHospitalId, onSelectHospital, onNewHospital, loading, saving, message, onChange, onSave, onRevert, isAdmin, isInstallable, isInstalled, onPWAInstall, pwInstallLoading, summary, children }: HospitalPanelProps & { onRevert: () => void; summary: React.ReactNode; children?: React.ReactNode }) {
   const saved = hospitals.find(item => item.id === hospital.id) as HospitalInfo | undefined;
   const isNew = !loading && !hospital.id;
   const changed = (key: keyof HospitalInfo) => (hospital[key] ?? '') !== (saved?.[key] ?? '');
@@ -81,6 +81,7 @@ export function HospitalView({ hospital, hospitals, activeHospitalId, onSelectHo
             <td className={rateStyles.text}><span className={rateStyles.state} data-missing={!filled(hospital[key]) || undefined}>{tr(changed(key) ? 'Změněno' : filled(hospital[key]) ? 'Vyplněno' : 'Nevyplněno')}</span></td>
           </tr>)}
         </FinanceTable></div>}
+      {!loading && !isNew && children}
     </SettingsBody>
   </>;
 }
