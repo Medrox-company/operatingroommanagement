@@ -64,8 +64,11 @@ výrazy. Důsledky:
   statistiky, klíč na nemocnici, jen otisky) a správa klíčů v Nastavení →
   Zařízení. Otisky klíčů tří nemocnic jsou ve Vercelu v
   `POWERBI_STATISTICS_KEYS`; tabulka `powerbi_keys`
-  (`scripts/24-powerbi-keys.sql`) v produkční databázi zatím není —
-  bez ní platí jen klíče z Vercelu. Návod: `docs/powerbi-statistiky.md`.
+  (`scripts/24-powerbi-keys.sql`) je v produkční databázi od 5. 12. 2026
+  (spuštěno v SQL Editoru se souhlasem uživatele; ověřeno RLS bez politik,
+  bez práv anon/authenticated). U nemocnice Demo zůstává zneplatněný
+  testovací klíč „Ověření nasazení (zneplatněno)“. Návod:
+  `docs/powerbi-statistiky.md`.
 - Předchozí nasazení 2. 12. 2026 (PR #195, commit `f5cbbd7`) — verze 0.2: Cliniq jako jediný mobilní vzhled (Klasický
   odstraněn), na ploše jen nová karta sálu (stará „workspace“ odstraněna),
   iOS push notifikace, Capacitor 8.6.3, Next.js 16.4.6. Obsahuje 5 migrací
@@ -98,7 +101,6 @@ výrazy. Důsledky:
 | `scripts/cleanup-anesthesiologist-column.sql` | odstranění `anesthesiologist_id`; **až po nasazení** verze, která ho nečte |
 | `scripts/check-schedules-usage.sql` | pouze čtení — ověří, jestli se rozpis sálů plní |
 | `scripts/check-security-grants.sql` | pouze čtení — vypíše práva a RLS politiky; podklad pro zpřísnění (audit 2026-10) |
-| `scripts/24-powerbi-keys.sql` | tabulka `powerbi_keys` (jen otisky klíčů, přístup jen pro server); bez ní platí jen klíče z `POWERBI_STATISTICS_KEYS` ve Vercelu a správa v Nastavení → Zařízení hlásí chybějící tabulku |
 
 ## Domluvená rozhodnutí
 
