@@ -59,10 +59,14 @@ výrazy. Důsledky:
 - **Merge do `main` = automatické produkční nasazení** na Vercel (projekt
   `operatingroom`, doména operatingroom.eu). Push do jiné větve vytvoří jen
   náhledové nasazení chráněné přihlášením do Vercelu.
-- Poslední produkční nasazení: 25. 10. 2026 z `main` (PR #192, commit
-  `cb1e8a0`) — tisk a PDF v rozpisu sálů, celý roční rozpis po stránkách
-  (rozpis, kalendář, finance), Capacitor 8.5.2 pro Xcode Cloud. Předtím
-  24. 10. PR #190 (Next.js 16.4.3, bezpečnostní hlavičky). Nasazovat jen z
+- Poslední produkční nasazení: 2. 12. 2026 z `main` (PR #195, commit
+  `f5cbbd7`) — verze 0.2: Cliniq jako jediný mobilní vzhled (Klasický
+  odstraněn), na ploše jen nová karta sálu (stará „workspace“ odstraněna),
+  iOS push notifikace, Capacitor 8.6.3, Next.js 16.4.6. Obsahuje 5 migrací
+  z `supabase/migrations` (push, živý stav sálů, srovnání statistik, přesčas
+  ARO); uživatel před sloučením potvrdil, že jsou v produkční databázi.
+  Předtím PR #193/#194 (iOS 1.0.1, iPhone jen na výšku), 25. 10. PR #192
+  (tisk a PDF v rozpisu) a 24. 10. PR #190 (Next.js 16.4.3). Nasazovat jen z
   kódu, který je na GitHubu, jinak se produkce a repozitář rozejdou (stalo
   se 18. 10. ručním nasazením).
 - Otevřené body revize PR #192 (Sourcery), čekají na rozhodnutí uživatele:
@@ -88,6 +92,7 @@ výrazy. Důsledky:
 | `scripts/cleanup-anesthesiologist-column.sql` | odstranění `anesthesiologist_id`; **až po nasazení** verze, která ho nečte |
 | `scripts/check-schedules-usage.sql` | pouze čtení — ověří, jestli se rozpis sálů plní |
 | `scripts/check-security-grants.sql` | pouze čtení — vypíše práva a RLS politiky; podklad pro zpřísnění (audit 2026-10) |
+| `scripts/24-powerbi-keys.sql` | tabulka `powerbi_keys` (jen otisky klíčů, přístup jen pro server); bez ní platí jen klíče z `POWERBI_STATISTICS_KEYS` ve Vercelu a správa v Nastavení → Zařízení hlásí chybějící tabulku |
 
 ## Domluvená rozhodnutí
 
