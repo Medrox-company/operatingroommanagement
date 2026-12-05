@@ -59,8 +59,14 @@ výrazy. Důsledky:
 - **Merge do `main` = automatické produkční nasazení** na Vercel (projekt
   `operatingroom`, doména operatingroom.eu). Push do jiné větve vytvoří jen
   náhledové nasazení chráněné přihlášením do Vercelu.
-- Poslední produkční nasazení: 2. 12. 2026 z `main` (PR #195, commit
-  `f5cbbd7`) — verze 0.2: Cliniq jako jediný mobilní vzhled (Klasický
+- Poslední produkční nasazení: 5. 12. 2026 z `main` (PR #196, commit
+  `11726c7`) — Power BI: `GET /api/statistics/powerbi` (agregované
+  statistiky, klíč na nemocnici, jen otisky) a správa klíčů v Nastavení →
+  Zařízení. Otisky klíčů tří nemocnic jsou ve Vercelu v
+  `POWERBI_STATISTICS_KEYS`; tabulka `powerbi_keys`
+  (`scripts/24-powerbi-keys.sql`) v produkční databázi zatím není —
+  bez ní platí jen klíče z Vercelu. Návod: `docs/powerbi-statistiky.md`.
+- Předchozí nasazení 2. 12. 2026 (PR #195, commit `f5cbbd7`) — verze 0.2: Cliniq jako jediný mobilní vzhled (Klasický
   odstraněn), na ploše jen nová karta sálu (stará „workspace“ odstraněna),
   iOS push notifikace, Capacitor 8.6.3, Next.js 16.4.6. Obsahuje 5 migrací
   z `supabase/migrations` (push, živý stav sálů, srovnání statistik, přesčas
