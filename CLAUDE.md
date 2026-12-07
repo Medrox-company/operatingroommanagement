@@ -43,9 +43,8 @@ výrazy. Důsledky:
   souboru. Po refaktoru je nutné testy upravit společně s kódem.
 - **Atrapy mají seznam povolených závislostí.** Nový import do komponenty
   shodí test hláškou `Unexpected dependency`. Doplň ho do atrapy.
-- **3 testy selhávají dlouhodobě.** Tvrdí věci o rozvržení, které bylo záměrně
-  změněno (zrušené hledání sálu v mobilu, ikony akcí nahrazené dlouhým
-  stiskem, jiný token pozadí). Nejsou to vady aplikace.
+- **Sada je od 7. 12. 2026 celá zelená** (0 selhání). Nové selhání je
+  regrese, ne známý stav.
 
 **Před tvrzením „nezpůsobil jsem regresi" porovnej s `main`:** pusť sadu na
 `main` ve worktree a odečti selhání. Absolutní počet sám o sobě nic neříká.
@@ -59,8 +58,9 @@ výrazy. Důsledky:
 - **Merge do `main` = automatické produkční nasazení** na Vercel (projekt
   `operatingroom`, doména operatingroom.eu). Push do jiné větve vytvoří jen
   náhledové nasazení chráněné přihlášením do Vercelu.
-- Poslední produkční nasazení: 7. 12. 2026 z `main` (PR #198, commit
-  `9131056`) — světlý vzhled časové osy: štítek „Zbývá“ s tmavým podkladem
+- Poslední produkční nasazení: 7. 12. 2026 z `main` (PR #199, commit
+  `eb12f41`) — iOS verze 1.0.2 (1.0.1 je v App Store uzavřená; Xcode Cloud
+  build 26 selhal). Předtím téhož dne PR #198 (commit `9131056`) — světlý vzhled časové osy: štítek „Zbývá“ s tmavým podkladem
   a bílým písmem. Téhož dne předtím PR #197 (commit `5b048fc`) — časová osa opět od 7:00 do konce posledního statusu + 2 h
   (konec směny ji už neprodlužuje). Předtím 5. 12. 2026 (PR #196, commit
   `11726c7`) — Power BI: `GET /api/statistics/powerbi` (agregované
@@ -117,15 +117,12 @@ výrazy. Důsledky:
   `AppCharts.tsx`, `performance-tab.css`). Sjednotit na jednu vrstvu tokenů
   a sadu primitivů.
 
-## Mrtvý kód (nikdo neimportuje)
+## Mrtvý kód
 
-`lib/statistics-helpers.ts`, `components/EmailTemplate.tsx`,
-`hooks/useEmailNotifications.ts`, `hooks/useWorkflowStatuses.ts`,
-`lib/designTokens.ts`, `components/FitGrid.tsx`,
-`lib/realtime-notifications.ts`, `components/timeline/StatBox.tsx`,
-`components/TopBar.tsx`, `hooks/useRealtimeSubscription.ts`,
-`components/AnimatedCounter.tsx`, `components/ShiftScheduleManager.tsx`.
-Část vypadá jako rozdělaná funkcionalita — před smazáním se zeptat.
+Odstraněn 7. 12. 2026 se souhlasem uživatele (26 souborů, mj. starý `CalendarManager.tsx` nahrazený
+`ScheduleCalendarManager.tsx`, `TimelineHistory`, `statistics-helpers`,
+`EmailTemplate`, `FlowMapView`, `components/ui/index.ts` s `Tooltip` a
+`DropdownMenu`). Kdyby bylo něco potřeba, je v historii gitu před tímto datem.
 
 ## Přístupnost
 

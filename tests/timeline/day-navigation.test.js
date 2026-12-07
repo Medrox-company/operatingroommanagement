@@ -82,19 +82,7 @@ test('future plans use exact local times, exclude cancellation/invalid dates and
 });
 
 const icons = new Proxy({}, { get: () => props => React.createElement('svg', props) });
-const { TimelineDayNavigation } = load('components/timeline/TimelineDayNavigation.tsx', { react: React, 'lucide-react': icons, '../../lib/timeline-day': model });
 const nodes = node => React.isValidElement(node) ? [node, ...React.Children.toArray(node.props.children).flatMap(nodes)] : [];
-test('day controls navigate both ways, validate the date picker, and return to the live day', () => {
-  const changes = [];
-  const tree = TimelineDayNavigation({ dateKey: '2026-10-31', live: false, future: false, onChange: key => changes.push(key), loading: false, onRefresh() {}, onFullscreen() {} });
-  const button = name => nodes(tree).find(node => node.props['aria-label'] === name);
-  button('Předchozí den').props.onClick(); button('Následující den').props.onClick(); button('Dnes — živá časová osa').props.onClick();
-  button('Den časové osy').props.onInput({ currentTarget: { value: '2026-02-30' } });
-  button('Den časové osy').props.onInput({ currentTarget: { value: '2026-11-02' } });
-  assert.deepEqual(changes, ['2026-10-30', '2026-11-01', null, '2026-11-02']);
-  assert.match(renderToStaticMarkup(tree), /Záznam/);
-});
-
 const Calendar = () => null;
 const { TimelineDayMenu } = load('components/timeline/TimelineDayMenu.tsx', {
   react: { ...React, useMemo: calculate => calculate() }, 'lucide-react': icons,
