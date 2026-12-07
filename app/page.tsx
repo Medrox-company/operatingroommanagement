@@ -16,6 +16,7 @@ export default async function Page() {
         role: session.role as User['role'],
         hospitalId: session.hospitalId,
         is_active: true,
+        ...(session.authMethod === 'hospital_sso' && { sessionRemainingMs: Math.max(0, session.exp - Date.now()) }),
       }
     : null
 

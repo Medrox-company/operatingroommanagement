@@ -234,7 +234,7 @@
     margin-top: var(--login-gap);
   }
   .mobile-login-wheel-page.login-orbit .login-hospital-trigger,
-  .mobile-login-wheel-page.login-orbit .mobile-login-google {
+  .mobile-login-wheel-page.login-orbit :is(.mobile-login-google, .mobile-login-sso) {
     min-height: 44px;
     height: auto;
     gap: clamp(8px, 2.5vw, 12px);
@@ -252,9 +252,11 @@
   }
   .mobile-login-wheel-page.login-orbit .login-hospital-trigger > svg { color: #F0F8FF; }
   .mobile-login-wheel-page.login-orbit .login-hospital-leading { width: 22px; height: 22px; }
-  .mobile-login-wheel-page.login-orbit .mobile-login-google > svg { flex-shrink: 0; width: 21px; height: 21px; }
+  .mobile-login-wheel-page.login-orbit :is(.mobile-login-google, .mobile-login-sso) > svg { flex-shrink: 0; width: 21px; height: 21px; }
+  .mobile-login-wheel-page .mobile-login-sso > span { min-width: 0; overflow-wrap: anywhere; text-align: center; }
   .mobile-login-wheel-page.login-orbit .mobile-login-system { grid-area: system; width: min(88%, 360px); min-width: 0; margin-top: var(--login-gap); }
   .mobile-login-wheel-page .mobile-login-system > div { margin-bottom: var(--login-gap); }
+  .mobile-login-wheel-page .mobile-login-sso + div { margin-top: var(--login-gap); }
   .mobile-login-wheel-page.login-orbit .mobile-login-system .mobile-login-label { font-size: 12px; font-weight: 400; }
   .mobile-login-wheel-page.login-orbit .mobile-login-error {
     grid-area: error;

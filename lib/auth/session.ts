@@ -14,6 +14,7 @@ export interface SessionPayload {
   role: string;
   name: string;
   hospitalId: string;
+  authMethod?: 'hospital_sso';
   exp: number;        // expiration timestamp (ms since epoch)
   iat: number;        // issued-at timestamp (ms since epoch)
 }

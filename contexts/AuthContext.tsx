@@ -34,6 +34,7 @@ export interface User {
   role: UserRole;
   hospitalId: string;
   is_active: boolean;
+  sessionRemainingMs?: number;
 }
 
 export interface AppModule {
@@ -275,6 +276,15 @@ export function AuthProvider({ children, initialUser }: AuthProviderProps) {
       if (retryTimer) clearTimeout(retryTimer);
     };
   }, [hasServerAuthSnapshot]);
+
+  const sessionRemainingMs = user?.sessionRemainingMs;
+  useEffect(() => {
+    if (sessionRemainingMs === undefined) return;
+    // Recheck the HttpOnly session so a tab with an expired SSO login returns
+    // to the login screen, including after the native app was in the background.
+    const timer = window.setTimeout(() => window.location.reload(), sessionRemainingMs);
+    return () => window.clearTimeout(timer);
+  }, [sessionRemainingMs]);
 
   const login = useCallback(
     async (email: string, password: string, hospitalId: string): Promise<{ success: boolean; error?: string }> => {

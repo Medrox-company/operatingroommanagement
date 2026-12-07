@@ -38,7 +38,7 @@ test('five live role buttons keep hospital and authentication wiring', () => {
   const wheel = source.slice(source.indexOf('role="group" aria-label="Vyberte svou roli"'), source.indexOf('mobile-login-hospital-section'));
   assert.match(wheel, /QUICK_ROLES\.map/);
   assert.match(wheel, /onClick=\{\(\) => handleRoleSelect\(role.id\)\}/);
-  assert.match(wheel, /disabled=\{isLoading \|\| !selectedHospitalId\}/);
+  assert.match(wheel, /disabled=\{isLoading \|\| !selectedHospitalId \|\| hospitalSsoBusy\}/);
   assert.match(wheel, /alt="" aria-hidden="true"/);
   assert.match(source, /mobile-login-brand-copy/);
   const selector = '.mobile-login-wheel-page.login-orbit .mobile-login-wheel-role';

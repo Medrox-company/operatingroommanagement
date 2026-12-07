@@ -2383,6 +2383,18 @@
     "app-module-title self-start {0}",
     "App-Modul-Titel Selbststart {0}"
   ],
+  "Application database unavailable": [
+    "Application database unavailable",
+    "Anwendungsdatenbank nicht verfügbar"
+  ],
+  "Application membership lookup failed": [
+    "Application membership lookup failed",
+    "Die Zugehörigkeit zur Anwendung konnte nicht geprüft werden"
+  ],
+  "Application user lookup failed": [
+    "Application user lookup failed",
+    "Das Benutzerkonto in der Anwendung konnte nicht abgerufen werden"
+  ],
   "Areál": [
     "Area",
     "Fläche"
@@ -5587,6 +5599,10 @@
     "Duplex sonography of arteries and veins of lower extremities",
     "Duplex-Sonographie von Arterien und Venen der unteren Extremitäten"
   ],
+  "Duplicate account binding": [
+    "Duplicate account binding",
+    "Doppelte Kontozuordnung"
+  ],
   "Duplikovat": [
     "Duplicate",
     "Duplizieren"
@@ -7683,6 +7699,10 @@
     "Intervention radiology",
     "Interventionsradiologie"
   ],
+  "Invalid account binding": [
+    "Invalid account binding",
+    "Ungültige Kontozuordnung"
+  ],
   "Invalid authoritative link": [
     "Invalid Authentic Link",
     "Ungültiger Authentischer Link"
@@ -7690,6 +7710,10 @@
   "Invalid authoritative room": [
     "Invalid authentic room",
     "Ungültige authentische Zimmer"
+  ],
+  "Invalid connection": [
+    "Invalid connection",
+    "Ungültige Verbindung"
   ],
   "Invalid cycle evidence": [
     "Invalid cycle record",
@@ -12091,6 +12115,10 @@
     "Invalid device",
     "Ungültiges Gerät"
   ],
+  "Neplatné zařízení.": [
+    "Invalid facility.",
+    "Ungültige Einrichtung."
+  ],
   "Neplatné zdravotnické zařízení.": [
     "Invalid medical facility.",
     "Ungültige medizinische Einrichtung."
@@ -12142,6 +12170,10 @@
   "Neplatný kalendářní den akutních výkonů.": [
     "Invalid calendar day of acute procedure.",
     "Ungültiger Kalendertag der akuten Eingriff."
+  ],
+  "Neplatný návrat z přihlášení.": [
+    "Invalid sign-in callback.",
+    "Ungültige Rückmeldung bei der Anmeldung."
   ],
   "Neplatný obsah požadavku.": [
     "Invalid content of the request.",
@@ -19055,6 +19087,10 @@
     "SIGN IN",
     "ANMELDEN"
   ],
+  "Přihlásit se účtem nemocnice": [
+    "Sign in with a hospital account",
+    "Mit einem Klinikkonto anmelden"
+  ],
   "Přihlaste se znovu.": [
     "Log in again.",
     "Melden Sie sich noch mal an."
@@ -19131,9 +19167,25 @@
     "SUPERADMINISTRATOR SIGN-IN",
     "SUPERADMINISTRATOR-ANMELDUNG"
   ],
+  "Přihlášení účtem nemocnice není dostupné.": [
+    "Hospital account sign-in is unavailable.",
+    "Die Anmeldung mit dem Klinikkonto ist nicht verfügbar."
+  ],
+  "Přihlášení účtem nemocnice se nezdařilo.": [
+    "Hospital account sign-in failed.",
+    "Die Anmeldung mit dem Klinikkonto ist fehlgeschlagen."
+  ],
   "Přihlášení v prohlížeči bylo zrušeno.": [
     "Login in the browser has been cancelled.",
     "Die Anmeldung im Browser wurde abgebrochen."
+  ],
+  "Přihlášení vypršelo": [
+    "Your session has expired",
+    "Ihre Sitzung ist abgelaufen"
+  ],
+  "Přihlášení vypršelo nebo je neplatné.": [
+    "The sign-in attempt has expired or is invalid.",
+    "Der Anmeldeversuch ist abgelaufen oder ungültig."
   ],
   "Přihlášený lékař se propíše do přehledu personálu i do statistik.": [
     "The applied physician will also enter the list of staff and statistics.",
@@ -19294,6 +19346,10 @@
   "Příjmový tým": [
     "Revenue team",
     "Einnahmen-Team"
+  ],
+  "Příliš mnoho pokusů.": [
+    "Too many attempts.",
+    "Zu viele Versuche."
   ],
   "Příliš mnoho pokusů. Zkuste to znovu později.": [
     "Too many attempts.",
@@ -23243,6 +23299,10 @@
     "This account has no access to the application.",
     "Dieses Konto hat keinen Zugriff auf die Anwendung."
   ],
+  "Tento účet nemá přístup k vybranému zařízení.": [
+    "This account cannot access the selected facility.",
+    "Dieses Konto hat keinen Zugriff auf die ausgewählte Einrichtung."
+  ],
   "Teplice": [
     "Teplice",
     "Teplice"
@@ -24454,6 +24514,10 @@
   "února": [
     "February",
     "März"
+  ],
+  "Unsupported identity provider": [
+    "Unsupported identity provider",
+    "Nicht unterstützter Identitätsanbieter"
   ],
   "Úplné pořadí, naměřené časy a aktuální stav sálů": [
     "Complete order, measured times and current state of the operating rooms",
@@ -31787,5 +31851,47 @@
 "Zkopírováno": ["Copied", "Kopiert"],
 "Zkopírujte ho teď a předejte správci Power BI. Po zavření tohoto okna ho už aplikace nezobrazí — zná jen jeho otisk.": ["Copy it now and pass it to the Power BI administrator. Once you close this panel the application will not show it again — it only knows its hash.", "Kopieren Sie ihn jetzt und geben Sie ihn an den Power-BI-Administrator weiter. Nach dem Schließen zeigt die Anwendung ihn nicht mehr an — sie kennt nur seinen Hash."],
 "Zneplatněn": ["Revoked", "Widerrufen"],
-"Zneplatnit": ["Revoke", "Widerrufen"]
+"Zneplatnit": ["Revoke", "Widerrufen"],
+  "Přihlášení účtem nemocnice": ["Hospital account sign-in", "Anmeldung mit Krankenhauskonto"],
+  "Připojení ověřeno. Platnost klíče a účtu ověří zkušební přihlášení.": ["Connection verified. Sign in with a test account to verify the client secret and the account.", "Verbindung geprüft. Prüfen Sie den geheimen Clientschlüssel und das Konto mit einer Testanmeldung."],
+  "Nastavení přihlášení bylo uloženo.": ["Sign-in settings saved.", "Anmeldeeinstellungen gespeichert."],
+  "Povolit přihlášení účtem nemocnice": ["Enable hospital account sign-in", "Anmeldung mit Krankenhauskonto aktivieren"],
+  "Tato registrace pochází z konfigurace serveru. Po uložení se použije nastavení tohoto zařízení.": ["This registration comes from the server configuration. Saving applies the settings for this facility.", "Diese Registrierung stammt aus der Serverkonfiguration. Beim Speichern werden die Einstellungen dieser Einrichtung angewendet."],
+  "Poskytovatel přihlášení": ["Sign-in provider", "Anmeldeanbieter"],
+  "Microsoft Entra ID": ["Microsoft Entra ID", "Microsoft Entra ID"],
+  "Active Directory (AD FS)": ["Active Directory (AD FS)", "Active Directory (AD FS)"],
+  "ID adresáře (Tenant ID)": ["Directory ID (Tenant ID)", "Verzeichnis-ID (Tenant-ID)"],
+  "Adresa vydavatele AD FS": ["AD FS issuer URL", "AD-FS-Aussteller-URL"],
+  "https://adfs.example.org/adfs": ["https://adfs.example.org/adfs", "https://adfs.example.org/adfs"],
+  "ID aplikace (Client ID)": ["Application ID (Client ID)", "Anwendungs-ID (Client-ID)"],
+  "Tajný klíč aplikace": ["Client secret", "Geheimer Clientschlüssel"],
+  "Klíč je uložený": ["Secret saved", "Schlüssel gespeichert"],
+  "Novou hodnotu zadejte při výměně klíče.": ["Enter a new value when rotating the secret.", "Geben Sie beim Wechsel des Schlüssels einen neuen Wert ein."],
+  "Návratové adresy": ["Redirect URLs", "Umleitungs-URLs"],
+  "Web": ["Web", "Web"],
+  "Tyto adresy zaregistruje IT nemocnice u poskytovatele přihlášení.": ["The hospital IT team registers these URLs with the sign-in provider.", "Die Krankenhaus-IT registriert diese URLs beim Anmeldeanbieter."],
+  "Kopírovat adresu: {0}": ["Copy URL: {0}", "URL kopieren: {0}"],
+  "Přiřazení uživatelů": ["User mappings", "Benutzerzuordnungen"],
+  "Propojte identitu z nemocničního adresáře se jmenným účtem, který má přístup k tomuto zařízení.": ["Link an identity from the hospital directory to a named account with access to this facility.", "Verknüpfen Sie eine Identität aus dem Krankenhausverzeichnis mit einem persönlichen Konto, das Zugriff auf diese Einrichtung hat."],
+  "Po změně adresáře nejprve odeberte původní přiřazení.": ["Remove the original mappings before saving a different directory.", "Entfernen Sie die ursprünglichen Zuordnungen, bevor Sie ein anderes Verzeichnis speichern."],
+  "Dokončete rozpracované přiřazení nebo vymažte obě pole.": ["Add the pending mapping or clear both fields.", "Fügen Sie die vorbereitete Zuordnung hinzu oder leeren Sie beide Felder."],
+  "Účet už není k dispozici.": ["This account is no longer available.", "Dieses Konto ist nicht mehr verfügbar."],
+  "Odebrat přiřazení: {0}": ["Remove mapping: {0}", "Zuordnung entfernen: {0}"],
+  "Účet OperatingRoom": ["OperatingRoom account", "OperatingRoom-Konto"],
+  "Vyberte uživatele": ["Select a user", "Benutzer auswählen"],
+  "ID objektu uživatele (Object ID)": ["User Object ID", "Benutzerobjekt-ID (Object ID)"],
+  "Identifikátor uživatele AD FS (sub)": ["AD FS user identifier (sub)", "AD-FS-Benutzerkennung (sub)"],
+  "Přidat přiřazení": ["Add mapping", "Zuordnung hinzufügen"],
+  "K přiřazení nejsou k dispozici další jmenné účty.": ["There are no other named accounts available to link.", "Es sind keine weiteren persönlichen Konten zum Verknüpfen verfügbar."],
+  "Ověřit připojení": ["Test connection", "Verbindung prüfen"],
+  "Načíst aktuální nastavení": ["Reload current settings", "Aktuelle Einstellungen neu laden"],
+  "Heslo pro toto zařízení není nastavené.": ["No password is set for this facility.", "Für diese Einrichtung ist kein Passwort festgelegt."],
+  "Správa nemocničního přihlášení vyžaduje nastavení serveru a databáze.": ["Managing hospital sign-in requires server and database setup.", "Die Verwaltung der Krankenhausanmeldung erfordert die Einrichtung von Server und Datenbank."],
+  "Nastavení se mezitím změnilo. Načtěte ho znovu.": ["The settings have changed. Reload them and try again.", "Die Einstellungen wurden geändert. Laden Sie sie erneut."],
+  "Zadejte tajný klíč aplikace.": ["Enter the client secret.", "Geben Sie den geheimen Clientschlüssel ein."],
+  "Přiřaďte aktivní jmenné účty s přístupem k zařízení.": ["Map active named accounts that have access to the facility.", "Ordnen Sie aktive persönliche Konten mit Zugriff auf die Einrichtung zu."],
+  "Server AD FS musí nejdřív schválit správce nasazení.": ["The deployment administrator must approve the AD FS server first.", "Die für die Bereitstellung verantwortliche Person muss zuerst den AD-FS-Server freigeben."],
+  "Spojení s poskytovatelem se nepodařilo ověřit.": ["The connection to the provider could not be verified.", "Die Verbindung zum Anbieter konnte nicht geprüft werden."],
+  "Nastavení nemocničního přihlášení se nepodařilo načíst nebo uložit.": ["Hospital sign-in settings could not be loaded or saved.", "Die Einstellungen für die Krankenhausanmeldung konnten nicht geladen oder gespeichert werden."],
+  "Přístup pouze pro superadministrátora": ["Superadministrator access only", "Zugriff nur für Superadministratoren"]
 }

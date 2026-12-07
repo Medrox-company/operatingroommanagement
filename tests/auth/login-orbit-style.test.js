@@ -25,7 +25,7 @@ test('smaller role glyphs keep large targets and hospital menu supports wrapped 
   assert.equal(declarations('.login-hospital-option')['min-height'], '54px');
   assert.match(source, /HospitalMenu.Portal/);
   assert.match(source, /HospitalMenu.ItemIndicator/);
-  assert.match(source, /disabled=\{hospitalsLoading \|\| hospitals.length === 0\}/);
+  assert.match(source, /disabled=\{hospitalsLoading \|\| hospitalSsoBusy \|\| hospitals.length === 0\}/);
 });
 
 test('role tiles are translucent with white ink and redundant visible headings are removed', () => {

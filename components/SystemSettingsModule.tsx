@@ -394,7 +394,7 @@ const SystemSettingsModule: React.FC = () => {
         importError: !importConfirmOpen && importResult && !importResult.success ? importResult.message : null,
         onImportFile: handleImportFile, onRequestImport: requestImport, onClearImport: clearImport,
       }}
-      access={{ user, isAdmin, isSuperAdmin, onLogout: logout, hospitalName: hospital.hospital_name, hospitalId: activeHospitalId }}
+      access={{ user, isAdmin, isSuperAdmin, onLogout: logout, hospitalName: activeHospital?.hospital_name, hospitalId: activeHospitalId }}
       reset={resetMode ? { kind: resetMode, confirmText: resetConfirmText, onConfirmTextChange: setResetConfirmText, loading: resetLoading, result: resetResult, onConfirm: handleResetConfirm, onClose: closeResetDialog } : null}
       restore={importConfirmOpen && importPreview ? { kind: 'import', preview: importPreview, confirmText: importConfirmText, onConfirmTextChange: setImportConfirmText, loading: importLoading, result: importResult, onConfirm: handleImportConfirm, onClose: closeImportDialog } : null}
     />
@@ -553,7 +553,7 @@ const SystemSettingsModule: React.FC = () => {
               transition={{ duration: reduceMotion ? 0 : 0.2 }}
               className="system-settings-panel relative"
             >
-              <AccessPanel user={user} isAdmin={isAdmin} isSuperAdmin={isSuperAdmin} onLogout={logout} hospitalName={hospital.hospital_name} hospitalId={activeHospitalId} />
+              <AccessPanel key={activeHospitalId} user={user} isAdmin={isAdmin} isSuperAdmin={isSuperAdmin} onLogout={logout} hospitalName={activeHospital?.hospital_name} hospitalId={activeHospitalId} />
             </motion.div>
           )}
         </AnimatePresence>

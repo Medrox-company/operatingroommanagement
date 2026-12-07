@@ -8,6 +8,7 @@ import { useHospitalAccess } from '../../../hooks/useHospitalAccess';
 import { FinanceTable, number } from '../../statistics/FinanceDashboard';
 import { OverviewMeasures, OverviewRoomTicks } from '../../statistics/OverviewDayMetrics';
 import type { AccessPanelProps } from '../AccessPanel';
+import { HospitalSsoSettings } from '../HospitalSsoSettings';
 import controls from '../../alerts/alerts-dashboard.module.css';
 import financeStyles from '../../statistics/finance-dashboard.module.css';
 import overviewStyles from '../../statistics/overview-calendar.module.css';
@@ -77,6 +78,8 @@ export function AccessView({ user, isAdmin, isSuperAdmin, onLogout, hospitalName
             graphic: ready && <OverviewRoomTicks label="Aktivní účty" on="aktivní" off="neaktivní" rooms={accessUsers.map(item => ({ id: item.id, name: item.name, active: item.is_active }))} />,
             foot: !ready ? undefined : inactive.length > 0 ? { tone: 'warn', label: 'Neaktivní', text: listNames(inactive) } : { tone: 'good', label: 'Všechny aktivní' } },
         ]} /></div>
+        {isSuperAdmin && hospitalId && <HospitalSsoSettings key={hospitalId}
+          hospitalId={hospitalId} hospitalName={hospitalName} users={accessUsers} usersLoading={accessLoading} />}
         {accessError && <div className={financeStyles.status}><p role="alert">{tr(accessError)}</p><button type="button" onClick={() => void loadAccess()}>{tr('Zkusit znovu')}</button></div>}
         {accessLoading ? <div className={financeStyles.status} role="status"><p className={controls.loading}><Loader2 size={16} className={controls.spin} aria-hidden="true" />{tr('Načítám uživatele…')}</p></div>
           : !(accessError && accessUsers.length === 0) && <div className={styles.table}><FinanceTable title="Uživatelé nemocnice" note="Přepínač přístupu se ukládá hned · heslo platí jen pro toto zařízení." colSpan={5} isEmpty={visible.length === 0} emptyText={accessUsers.length === 0 ? 'Nebyli nalezeni žádní uživatelé.' : 'Filtru neodpovídá žádný uživatel.'}
@@ -88,7 +91,7 @@ export function AccessView({ user, isAdmin, isSuperAdmin, onLogout, hospitalName
               <td className={styles.center}>{item.access_is_global ? tr('Všechna zařízení') : <Switch checked={item.has_access} disabled={accessSaving === item.id || !item.is_active} label={t('{0}: {1}', item.name, tr('Přístup'))} onChange={() => void toggleAccess(item)} />}</td>
               <td className={rateStyles.text}>{passwordDone === item.id ? <span className={rateStyles.state} role="status">{tr('Heslo změněno')}</span>
                 : item.has_password ? <span className={rateStyles.state}>{tr('Nastaveno')}</span>
-                : item.has_access ? <span className={rateStyles.state} data-missing="" title={tr('Heslo pro toto zařízení není nastavené — role se zatím nepřihlásí.')}>{tr('Nenastaveno')}</span> : <span className={tableStyles.empty}>—</span>}</td>
+                : item.has_access ? <span className={rateStyles.state} data-missing="" title={tr('Heslo pro toto zařízení není nastavené.')}>{tr('Nenastaveno')}</span> : <span className={tableStyles.empty}>—</span>}</td>
               <td className={styles.action}><span className={rateStyles.buttons}><button type="button" disabled={!canChangePasswordOf(item.role)} aria-label={t('Heslo: {0}', item.name)} title={tr(canChangePasswordOf(item.role) ? 'Nastavit nové heslo' : 'Heslo superadministrátora může měnit pouze superadministrátor')} onClick={() => openPasswordForm(item.id)}><KeyRound size={13} aria-hidden="true" />{tr('Heslo')}</button></span></td>
             </tr>)}
           </FinanceTable></div>}

@@ -9,6 +9,7 @@ import { Building2, AlertTriangle, Loader2, UserCog, LogOut, UserRoundCheck, Use
 import { UserRole, ROLE_LABELS } from '../../contexts/AuthContext';
 import { useHospitalAccess } from '../../hooks/useHospitalAccess';
 import { InfoRow } from './SettingsPrimitives';
+import { HospitalSsoSettings } from './HospitalSsoSettings';
 // ============================================================================
 // Panel: Access / Login
 // ============================================================================
@@ -98,6 +99,9 @@ export const AccessPanel: React.FC<AccessPanelProps> = ({ user, isAdmin, isSuper
         </div>
       </div>
 
+      {isSuperAdmin && hospitalId && <HospitalSsoSettings key={hospitalId}
+        hospitalId={hospitalId} hospitalName={hospitalName} users={accessUsers} usersLoading={accessLoading} />}
+
       {isAdmin && (
         <section className="rounded-xl border border-white/[0.06] bg-white/[0.025] p-5">
           <div className="flex items-center justify-between gap-4 mb-4">
@@ -134,7 +138,7 @@ export const AccessPanel: React.FC<AccessPanelProps> = ({ user, isAdmin, isSuper
                       {tr(accessUser.has_access && !accessUser.has_password && (
                         <p className="mt-1 flex items-center gap-1.5 text-[11px] font-semibold text-amber-300/85">
                           <AlertTriangle className="w-3 h-3 shrink-0" />
-                          {tr("Heslo pro toto zařízení není nastavené — role se zatím nepřihlásí.")}</p>
+                          {tr("Heslo pro toto zařízení není nastavené.")}</p>
                       ))}
                     </div>
 
