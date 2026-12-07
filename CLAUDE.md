@@ -58,8 +58,11 @@ výrazy. Důsledky:
 - **Merge do `main` = automatické produkční nasazení** na Vercel (projekt
   `operatingroom`, doména operatingroom.eu). Push do jiné větve vytvoří jen
   náhledové nasazení chráněné přihlášením do Vercelu.
-- Poslední produkční nasazení: 7. 12. 2026 z `main` (PR #199, commit
-  `eb12f41`) — iOS verze 1.0.2 (1.0.1 je v App Store uzavřená; Xcode Cloud
+- Poslední produkční nasazení: 7. 12. 2026 z `main` (PR #200, commit
+  `3614f7f`) — údržba: knihovny aktualizované v rámci povolených verzí a
+  `npm audit fix` (zbývá `tar` přes `@capacitor/cli`, jen vývojový nástroj),
+  odstraněno 26 nepoužívaných souborů, sada testů celá zelená. Předtím
+  téhož dne PR #199 (commit `eb12f41`) — iOS verze 1.0.2 (1.0.1 je v App Store uzavřená; Xcode Cloud
   build 26 selhal). Předtím téhož dne PR #198 (commit `9131056`) — světlý vzhled časové osy: štítek „Zbývá“ s tmavým podkladem
   a bílým písmem. Téhož dne předtím PR #197 (commit `5b048fc`) — časová osa opět od 7:00 do konce posledního statusu + 2 h
   (konec směny ji už neprodlužuje). Předtím 5. 12. 2026 (PR #196, commit
