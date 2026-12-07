@@ -21,13 +21,6 @@ export function timelineRoomShiftEnd(room: Pick<OperatingRoom, 'weeklySchedule'>
   return end.getTime();
 }
 
-export function includeTimelineShiftEnds(range: TimelineVisibleRange, rooms: readonly OperatingRoom[]): TimelineVisibleRange {
-  const lastShiftEnd = rooms.reduce((latest, room) =>
-    Math.max(latest, timelineRoomShiftEnd(room, range.startMs) ?? latest), range.startMs);
-  if (lastShiftEnd < range.endMs) return range;
-  return { ...range, endMs: Math.min(MAX_DATE_MS, (Math.floor(lastShiftEnd / QUARTER) + 1) * QUARTER) };
-}
-
 /** One source for live-cycle display bounds used by both fitting and drawing. */
 export function liveTimelineCycle(room: OperatingRoom, nowMs: number) {
   if (room.currentStepIndex <= 0) return null;
