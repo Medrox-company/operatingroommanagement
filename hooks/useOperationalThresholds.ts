@@ -18,7 +18,7 @@ import { useHospital } from '../contexts/HospitalContext';
 export interface OperationalThresholds {
   /** Kratší fáze vyvolá dotaz při potvrzení přechodu (minuty). */
   shortPhaseMinutes: number;
-  /** Úklid delší než tohle hlásí varování v detailu sálu (minuty). */
+  /** Úklid delší než tohle hlásí varování v detailu sálu a server ho automaticky ukončí (minuty). */
   cleaningWarningMinutes: number;
   /** Výkon kratší než tohle označí banner „podezřele rychlý výkon" (minuty). */
   rapidSurgeryMinutes: number;

@@ -41,7 +41,10 @@ import { AppToaster, toast } from './components/ui/toast';
 import { ConfirmProvider } from './components/ui/ConfirmDialog';
 import { OperatingRoom, WeeklySchedule } from './types';
 import { AlertTriangle } from 'lucide-react';
-import { updateOperatingRoom, advanceRoomStepIfUnchanged, logNotificationEvent, setDatabaseHospitalId, transformSingleRoom } from './lib/db';
+import { updateOperatingRoom, logNotificationEvent, setDatabaseHospitalId, transformSingleRoom } from './lib/db';
+import { buildRoomStepTransition } from './lib/room-step-transition';
+import { createCleaningAutoFinishNudger, planCleaningAutoFinish } from './lib/cleaning-auto-finish';
+import { useOperationalThresholds } from './hooks/useOperationalThresholds';
 import { AuthProvider, useAuth, type User } from './contexts/AuthContext';
 import { HospitalProvider, useHospital } from './contexts/HospitalContext';
 import { RealtimeProvider } from './contexts/RealtimeContext';
@@ -58,8 +61,6 @@ import { startAcuteRoomCycle } from './lib/acute-cycle-links-client';
 import { getAcuteDashboardByRoom, type AcuteDashboardRoomSummary } from './lib/acute-dashboard';
 
 // Main App Content - Operating Rooms Management System
-type CompletedOperations = NonNullable<OperatingRoom['completedOperations']>;
-type RoomStatusHistory = NonNullable<OperatingRoom['statusHistory']>;
 type StaffAssignmentField = 'doctor_id' | 'nurse_id';
 type StaffAssignmentUpdate = Partial<Record<StaffAssignmentField, string | null>>;
 const EMPTY_ACUTE_BY_ROOM: ReadonlyMap<string, AcuteDashboardRoomSummary> = new Map();
@@ -86,6 +87,7 @@ const AppContent: React.FC = () => {
   } = useAuth();
   const { activeHospitalId, loading: hospitalLoading } = useHospital();
   const { workflowStatuses } = useWorkflowStatusesContext();
+  const { thresholds: operationalThresholds } = useOperationalThresholds();
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
   const [selectedAcuteRoom, setSelectedAcuteRoom] = useState<{ requestId: string; hospitalId: string; userId: string } | null>(null);
   const acuteRoomOpenerRef = useRef<HTMLElement | null>(null);
@@ -244,136 +246,60 @@ const AppContent: React.FC = () => {
     roomId: string,
     newStepIndex: number,
     stepColor?: string,
-    /** Automatický posun: zapiš jen když sál pořád stojí na této fázi. */
-    onlyIfStepIndex?: number,
   ) => {
     markRoomLocallyUpdated(roomId);
-    const now = new Date().toISOString();
     const currentRoom = roomsRef.current.find((room) => room.id === roomId);
     if (!currentRoom) return;
 
-    const previousStepIndex = currentRoom.currentStepIndex;
-    const isOperationStart = newStepIndex === 1 && previousStepIndex === 0;
-    const isOperationComplete = newStepIndex === 0 && previousStepIndex > 0;
-    let completedOperations = currentRoom.completedOperations || [];
-    if (isOperationComplete && currentRoom.operationStartedAt) {
-      completedOperations = [
-        ...completedOperations,
-        {
-          startedAt: currentRoom.operationStartedAt,
-          endedAt: now,
-          statusHistory: currentRoom.statusHistory ? [...currentRoom.statusHistory] : [],
-        },
-      ];
-    }
-
-    // Historie cyklu se smí vyčistit až po návratu z poslední fáze do
-    // „Sál připraven". Pevný index 7 byl chybný, protože každá nemocnice může
-    // mít jiný počet aktivních workflow stavů a úklid může mít jinou pozici.
-    const shouldResetHistory = newStepIndex === 0;
-    const statusHistory: RoomStatusHistory = shouldResetHistory
-      ? []
-      : [
-          ...(currentRoom.statusHistory || []),
-          { stepIndex: newStepIndex, startedAt: now, color: stepColor || '#6B7280' },
-        ];
-    const operationStartedAt =
-      isOperationStart
-        ? now
-        : shouldResetHistory
-          ? null
-          : currentRoom.operationStartedAt || null;
-
-    const dbPayload: {
-      current_step_index: number;
-      phase_started_at: string;
-      operation_started_at: string | null;
-      status_history: RoomStatusHistory;
-      completed_operations?: CompletedOperations;
-    } = {
-      current_step_index: newStepIndex,
-      phase_started_at: now,
-      operation_started_at: operationStartedAt,
-      status_history: statusHistory,
-    };
-    // Běžný přechod fáze nesmí přepsat archiv dokončených výkonů. „Light"
-    // načtení sálů totiž záměrně completed_operations neobsahuje a v klientovi
-    // by se tak do DB mohla omylem uložit prázdná hodnota. Archiv zapisujeme
-    // pouze ve chvíli, kdy právě vznikl nový dokončený cyklus.
-    if (isOperationComplete && currentRoom.operationStartedAt) {
-      dbPayload.completed_operations = completedOperations;
-    }
+    // Výpočet zápisu sdílí ruční přechod s automatickým ukončením úklidu na
+    // serveru (lib/room-step-transition.ts), aby obě cesty zapsaly totéž.
+    const transition = buildRoomStepTransition(currentRoom, newStepIndex, stepColor, new Date().toISOString());
 
     setRooms(prev => prev.map(room => {
       if (room.id !== roomId) return room;
-      return {
-        ...room,
-        currentStepIndex: newStepIndex,
-        phaseStartedAt: now,
-        operationStartedAt,
-        statusHistory,
-        completedOperations,
-      };
+      return { ...room, ...transition.room };
     }));
 
     // Zápis proběhne vždy. Případný výpadek obstará retry a následné
     // cílené načtení autoritativního stavu pouze tohoto sálu.
-    if (typeof onlyIfStepIndex === 'number') {
-      void advanceRoomStepIfUnchanged(roomId, onlyIfStepIndex, dbPayload);
-      return;
-    }
-    void updateOperatingRoom(roomId, dbPayload);
+    void updateOperatingRoom(roomId, transition.payload);
   }, [markRoomLocallyUpdated, setRooms]);
 
-  // ── Globální auto-ukončení úklidu (běží i bez otevřeného detailu sálu) ──
-  // Pokud status „úklid" trvá > 30 min (+10s po upozornění), přepne sál na další
-  // status. Logika je optimistická → na dalším ticku už sál není v úklidu.
-  //
-  // Posouvá se výhradně úklid, který začal za běhu aplikace. Sál, který byl
-  // v úklidu už při otevření (typicky zůstal přes noc), se nechá být —
-  // personálu by se jinak status přepnul sám hned po spuštění.
+  // ── Automatické ukončení úklidu ──
+  // Úklid delší než limit nemocnice (výchozí 30 min, +10 s na upozornění
+  // v detailu) se ukončí, jako by ho personál odklikl. Zapisuje jen server:
+  // plánovač v databázi ho spouští každou minutu i bez otevřené obrazovky.
+  // Otevřená aplikace server navíc pobídne, jakmile u některého sálu úklid
+  // po limitu vidí. Server rozhodne podle svého času a čerstvého řádku
+  // a zápis podmíní revizí sálu, takže úklid, který mezitím ukončil člověk,
+  // se podruhé neukončí.
+  const cleaningLimitMinutes = operationalThresholds.cleaningWarningMinutes;
   useEffect(() => {
     const statuses = workflowStatuses || [];
-    if (statuses.length === 0) return;
-    const CLEAN_MS = 30 * 60 * 1000 + 10 * 1000; // 30 min + 10 s
-    const sessionStartedMs = Date.now();
-    const recentlyAdvanced = new Map<string, number>();
+    if (!activeHospitalId || statuses.length === 0) return;
+    const hospitalAtStart = activeHospitalId;
+    const nudge = createCleaningAutoFinishNudger(async () => {
+      const response = await fetch('/api/rooms/cleaning-auto-finish', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ hospitalId: hospitalAtStart }),
+      });
+      if (!response.ok) throw new Error('Automatické ukončení úklidu selhalo.');
+      // Stav sálů načíst z databáze i bez realtime (ukončil server nebo člověk).
+      await refreshRooms();
+    });
 
     const tick = () => {
       const now = Date.now();
-      roomsRef.current.forEach((room) => {
-        if (room.isPaused || room.isLocked) return;
-        const idx = Math.min(Math.max(0, room.currentStepIndex || 0), statuses.length - 1);
-        const step = statuses[idx];
-        const name = (step?.name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-        if (!name.includes('uklid')) return;
-
-        const seg = room.statusHistory && room.statusHistory.length > 0
-          ? room.statusHistory[room.statusHistory.length - 1]
-          : null;
-        const startMs = seg && seg.stepIndex === idx
-          ? new Date(seg.startedAt).getTime()
-          : (room.phaseStartedAt ? new Date(room.phaseStartedAt).getTime() : NaN);
-        if (isNaN(startMs)) return;
-
-        // Úklid, který běžel už před spuštěním aplikace, automatika neposouvá.
-        if (startMs < sessionStartedMs) return;
-
-        if (now - startMs >= CLEAN_MS) {
-          const last = recentlyAdvanced.get(room.id) || 0;
-          if (now - last < 30000) return; // anti-duplicita
-          recentlyAdvanced.set(room.id, now);
-          const nextIndex = (idx + 1) % statuses.length;
-          const nextColor = statuses[nextIndex]?.accent_color || statuses[nextIndex]?.color || '#6B7280';
-          updateRoomStep(room.id, nextIndex, nextColor, idx);
-        }
-      });
+      const due = roomsRef.current.some(room => planCleaningAutoFinish(room, statuses, cleaningLimitMinutes, now));
+      if (due) void nudge();
     };
 
     tick();
     const id = setInterval(tick, 10000);
     return () => clearInterval(id);
-  }, [workflowStatuses, updateRoomStep]);
+  }, [activeHospitalId, workflowStatuses, cleaningLimitMinutes, refreshRooms]);
 
   const toggleEmergency = useCallback(async (roomId: string) => {
     const currentRoom = rooms.find(r => r.id === roomId);

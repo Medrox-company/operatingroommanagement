@@ -29,6 +29,8 @@ import ModulePageHeading from './ModulePageHeading';
 import type { AcuteRequest } from '../lib/acute-requests';
 import type { AcuteRoomContext } from '../lib/acute-room-context';
 import { mobileRoomPhaseVisual, type MobileRoomPhaseVisualKind } from '../lib/mobile-room-phase-visual';
+import { isCleaningWorkflowStatus } from '../lib/cleaning-auto-finish';
+import { stepTransitionFollowUps } from '../lib/room-step-transition';
 import AcuteRoomQueueRibbon from './room/AcuteRoomQueueRibbon';
 import './mobile/mobile-room-detail.css';
 import './room/room-acute-detail.css';
@@ -432,7 +434,9 @@ const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, o
   // Normalize string to remove diacritics for comparison
   const statusName = (currentStep?.name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const isReadyStatus = statusName.includes('priprav');
-  const isCleaningStatus = statusName.includes('uklid');
+  // Stejné rozpoznání úklidu jako automatické ukončení na serveru —
+  // „Sál připraven (po úklidu)" úklid není.
+  const isCleaningStatus = isCleaningWorkflowStatus(currentStep);
   const isPauseWorkflowStatus = statusName.includes('pauza') || statusName.includes('obed') || statusName.includes('lunch');
   const isPauseActive = isPaused || isPauseWorkflowStatus;
   const shouldShowTime = !isReadyStatus;
@@ -476,19 +480,28 @@ const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, o
     // 2) Reset local phase timer immediately so the elapsed counter starts from zero
     setPhaseStartTime(new Date());
 
+    // Doplňkové zápisy přechodu. Pravidla sdílí automatické ukončení úklidu
+    // na serveru (lib/room-step-transition.ts), aby zapsalo totéž.
+    const followUps = stepTransitionFollowUps({
+      fromIndex: currentStepIndex,
+      toIndex: newIndex,
+      stepCount: validStepCount,
+      toStepName: newStep?.name,
+      patientCalledAt: patientCalledTime,
+      patientArrivedAt: patientArrivedTime,
+    });
+
     // Update estimated end time hints (purely local UI state)
-    if (newIndex === 1 && currentStepIndex === 0) {
+    if (followUps.setDefaultEndTime) {
       // Default estimated end time: current time + 60 minutes, rounded to 15 min
       const defaultEndTime = roundUpTo15Min(new Date(now.getTime() + 60 * 60 * 1000));
       onEndTimeChange(defaultEndTime);
-    } else if (newIndex === 0 && currentStepIndex === validStepCount - 1) {
+    } else if (followUps.clearEstimatedEndTime) {
       onEndTimeChange(null);
     }
 
     // Reset patient call/arrival status when transitioning to "Příjezd na sál"
-    const newStepName = (newStep?.name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    const isArrivalToOR = newStepName.includes('prijezd na sal') || newStepName.includes('arrival');
-    if (isArrivalToOR && (patientCalledTime || patientArrivedTime)) {
+    if (followUps.resetPatientStatus) {
       isResettingRef.current = true;
       setPatientCalledTime(null);
       setPatientArrivedTime(null);
@@ -499,7 +512,7 @@ const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, o
 
     // Zápis step_change / operation_start / operation_end zajišťuje atomicky
     // databázový trigger nad změnou current_step_index. Stejnou cestou tak
-    // prochází ruční změna i automatické ukončení úklidu.
+    // prochází ruční změna i automatické ukončení úklidu na serveru.
   };
 
   const handleNextStep = () => {
@@ -542,8 +555,8 @@ const RoomDetail: React.FC<RoomDetailProps> = ({ room, allRooms = [], onClose, o
       if (cleaningWarningRef.current.handled) return;
       cleaningWarningRef.current.handled = true;
       setShowCleaningWarning(true);
-      // Upozornění zmizí po 10 s; samotné přepnutí statusu řeší globální
-      // watcher v App (funguje i bez otevřeného detailu) → žádné dvojí přepnutí.
+      // Upozornění zmizí po 10 s; samotné ukončení úklidu zapisuje server
+      // (lib/cleaning-auto-finish-server.ts), i bez otevřeného detailu.
       cleaningTimeoutRef.current = window.setTimeout(() => {
         setShowCleaningWarning(false);
       }, CLEANING_WARNING_VISIBLE_MS);

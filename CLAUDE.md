@@ -58,7 +58,9 @@ výrazy. Důsledky:
 - **Merge do `main` = automatické produkční nasazení** na Vercel (projekt
   `operatingroom`, doména operatingroom.eu). Push do jiné větve vytvoří jen
   náhledové nasazení chráněné přihlášením do Vercelu.
-- Poslední produkční nasazení: 7. 12. 2026 z `main` (PR #200, commit
+- Poslední produkční nasazení: 7. 12. 2026 z `main` (PR #201, commit
+  `de2fdf1`) — iOS verze 1.0.5; Xcode Cloud build 29 prošel a je v
+  TestFlightu („Ready to Submit“). Předtím téhož dne PR #200 (commit
   `3614f7f`) — údržba: knihovny aktualizované v rámci povolených verzí a
   `npm audit fix` (zbývá `tar` přes `@capacitor/cli`, jen vývojový nástroj),
   odstraněno 26 nepoužívaných souborů, sada testů celá zelená. Předtím
@@ -103,7 +105,8 @@ výrazy. Důsledky:
   Jinak Xcode Cloud skončí jen hláškou „Preparing build for App Store Connect
   failed“ bez dalšího popisu (žlutá varování o neregistrovaných zařízeních
   jsou neškodná). 7. 12. 2026 byla v App Store vydaná 1.0.4 (verze 1.0.2–1.0.4
-  vznikly mimo repozitář), proto projekt přešel z 1.0.2 na 1.0.5. Číslo buildu
+  vznikly mimo repozitář), proto projekt přešel z 1.0.2 na 1.0.5 (build 29
+  prošel). Číslo buildu
   přiděluje Xcode Cloud sám. Před dalším vydáním ověř verzi v App Store
   Connect → TestFlight.
 
@@ -111,13 +114,22 @@ výrazy. Důsledky:
 
 | skript | co dělá |
 |---|---|
-| `scripts/add-operational-thresholds.sql` | sloupce pro provozní prahy; bez něj jedou výchozí hodnoty a panel hlásí upozornění |
+| `scripts/add-operational-thresholds.sql` | sloupce pro provozní prahy; bez něj jedou výchozí hodnoty a panel hlásí upozornění. Práh úklidu je zároveň limit automatického ukončení úklidu (bez sloupce 30 min) |
 | `scripts/cleanup-anesthesiologist-column.sql` | odstranění `anesthesiologist_id`; **až po nasazení** verze, která ho nečte |
 | `scripts/check-schedules-usage.sql` | pouze čtení — ověří, jestli se rozpis sálů plní |
 | `scripts/check-security-grants.sql` | pouze čtení — vypíše práva a RLS politiky; podklad pro zpřísnění (audit 2026-10) |
+| `scripts/25-cleaning-auto-finish-scheduler.sql` | pg_cron každou minutu volá `GET /api/rooms/cleaning-auto-finish` (tajemství `ios_push_dispatch_secret` z Vault); **až po nasazení**. Bez něj úklid automaticky ukončuje jen otevřená aplikace |
 
 ## Domluvená rozhodnutí
 
+- **Automatické ukončení úklidu (7. 12. 2026).** Úklid delší než práh
+  nemocnice (`threshold_cleaning_warning_minutes`, výchozí 30 min) + 10 s
+  se ukončí, jako by ho personál odklikl. Zapisuje jen server
+  (`lib/cleaning-auto-finish-server.ts`) podmíněně podle `state_revision`;
+  spouští ho plánovač v DB a pobídka z otevřené aplikace. Výpočet zápisu
+  sdílí s ručním přechodem (`lib/room-step-transition.ts`). Úklid se pozná
+  podle názvu fáze (`isCleaningWorkflowStatus`) — workflow statusy nemají
+  příznak typu. Pauza a zámek na poslední fázi přechod blokují jako ručně.
 - **Anesteziolog a lékař jsou tatáž role.** Platné pole je `doctor_id`.
   Sloupec `anesthesiologist_id` je pozůstatek vývoje, aplikace ho už nečte
   ani do něj nezapisuje; jména v něm jsou zastaralá.

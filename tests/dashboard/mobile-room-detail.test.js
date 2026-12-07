@@ -24,6 +24,19 @@ const phaseVisualExports = {};
 new LocalizedFunction('exports', ts.transpileModule(readFileSync(new URL('../../lib/mobile-room-phase-visual.ts', import.meta.url), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText)(phaseVisualExports);
+// Skutečná pravidla úklidu a přechodu fáze, sdílená s automatikou na serveru.
+function loadShared(path, imports = {}) {
+  const exports = {};
+  new LocalizedFunction('require', 'exports', ts.transpileModule(readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText)(name => {
+    assert.ok(Object.hasOwn(imports, name), `Unexpected dependency: ${name}`);
+    return imports[name];
+  }, exports);
+  return exports;
+}
+const cleaningExports = loadShared('lib/cleaning-auto-finish.ts', { './mobile-room-phase-visual': phaseVisualExports });
+const transitionExports = loadShared('lib/room-step-transition.ts');
 
 const statuses = [
   { id: 'ready', name: 'Sál připraven', title: 'Sál připraven', color: '#10B981' },
@@ -122,6 +135,8 @@ function harness(overrides = {}, context = {}) {
     }) },
     '../lib/db': { recordStatusEvent: async event => { events.push(event); } },
     '../lib/mobile-room-phase-visual': phaseVisualExports,
+    '../lib/cleaning-auto-finish': cleaningExports,
+    '../lib/room-step-transition': transitionExports,
     './StaffPickerModal': { default: 'staff-picker' },
     './StepConfirmationOverlay': { default: 'step-confirmation' },
     './NotificationOverlay': { default: 'notification-overlay' },
