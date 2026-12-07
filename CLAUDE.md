@@ -58,7 +58,9 @@ výrazy. Důsledky:
 - **Merge do `main` = automatické produkční nasazení** na Vercel (projekt
   `operatingroom`, doména operatingroom.eu). Push do jiné větve vytvoří jen
   náhledové nasazení chráněné přihlášením do Vercelu.
-- Poslední produkční nasazení: 7. 12. 2026 z `main` (PR #200, commit
+- Poslední produkční nasazení: 7. 12. 2026 z `main` (PR #201, commit
+  `de2fdf1`) — iOS verze 1.0.5; Xcode Cloud build 29 prošel a je v
+  TestFlightu („Ready to Submit“). Předtím téhož dne PR #200 (commit
   `3614f7f`) — údržba: knihovny aktualizované v rámci povolených verzí a
   `npm audit fix` (zbývá `tar` přes `@capacitor/cli`, jen vývojový nástroj),
   odstraněno 26 nepoužívaných souborů, sada testů celá zelená. Předtím
@@ -103,7 +105,8 @@ výrazy. Důsledky:
   Jinak Xcode Cloud skončí jen hláškou „Preparing build for App Store Connect
   failed“ bez dalšího popisu (žlutá varování o neregistrovaných zařízeních
   jsou neškodná). 7. 12. 2026 byla v App Store vydaná 1.0.4 (verze 1.0.2–1.0.4
-  vznikly mimo repozitář), proto projekt přešel z 1.0.2 na 1.0.5. Číslo buildu
+  vznikly mimo repozitář), proto projekt přešel z 1.0.2 na 1.0.5 (build 29
+  prošel). Číslo buildu
   přiděluje Xcode Cloud sám. Před dalším vydáním ověř verzi v App Store
   Connect → TestFlight.
 
