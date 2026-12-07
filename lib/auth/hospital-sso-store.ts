@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { getSupabaseAdmin } from '../supabase-server';
 import {
+  getHospitalSsoConfigKeyHex,
   isApprovedHospitalSsoRegistration,
   isHospitalSsoClientSecret,
   parseHospitalSsoAccounts,
@@ -26,8 +27,8 @@ export interface HospitalSsoRow {
 }
 
 export function getHospitalSsoConfigKey() {
-  const key = process.env.HOSPITAL_SSO_CONFIG_KEY;
-  return key && /^[0-9a-f]{64}$/i.test(key) ? Buffer.from(key, 'hex') : null;
+  const key = getHospitalSsoConfigKeyHex();
+  return key ? Buffer.from(key, 'hex') : null;
 }
 
 function isMissingTable(error: { code?: string } | null) {

@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
   const options = getHospitalSsoCookieOptions(settings.origin);
   const query = request.nextUrl.searchParams;
   const transaction = readHospitalSsoTransaction(
-    request.cookies.get(options.name)?.value, settings.sessionSecret, 'web', query.get('state'),
+    request.cookies.get(options.name)?.value, settings.transactionSecret, 'web', query.get('state'),
   );
   if (!transaction) return hospitalSsoRedirect(failure);
   failure.searchParams.set('hospitalId', transaction.hospitalId);
