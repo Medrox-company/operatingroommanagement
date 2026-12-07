@@ -64,7 +64,7 @@
   .timeline-module-root[data-timeline-tone='light']:not(.timeline-tv-mode) .timeline-desktop-workspace :is(.timeline-scheduler-shell, .timeline-day-overview) :is([class*='text-white'], [style*='color: rgba(255, 255, 255'], [style*='color: rgb(255, 255, 255']):not(.timeline-now-chip *):not(.timeline-pause-block *):not(.timeline-emergency-banner *) { color: var(--tl-ink) !important; }
   .timeline-module-root[data-timeline-tone='light']:not(.timeline-tv-mode) .timeline-desktop-workspace :is(.timeline-scheduler-shell, .timeline-day-overview) :is(.text-white\/25, .text-white\/30, .text-white\/40, .text-white\/50, .text-white\/55, .text-white\/60, .text-white\/70) { color: var(--tl-muted) !important; }
   .timeline-module-root[data-timeline-tone='light']:not(.timeline-tv-mode) .timeline-desktop-workspace :is(.timeline-room-label .room-name-nobreak, .timeline-utilization-value, .timeline-overview-heading h2, .timeline-overview-number, .timeline-overview-metrics dd, .timeline-overview-chart strong) { color: var(--tl-ink) !important; }
-  .timeline-module-root[data-timeline-tone='light']:not(.timeline-tv-mode) .timeline-desktop-workspace :is(.timeline-room-department, .timeline-room-status-department, .timeline-utilization-heading, .timeline-utilization-unit, .timeline-remaining-caption, .timeline-overview-heading p, .timeline-overview-card h3, .timeline-overview-number > span, .timeline-overview-capacity-values dt, .timeline-overview-chart span, .timeline-overview-phases dt, .timeline-overview-metrics dt, .timeline-overview-empty) { color: var(--tl-muted) !important; }
+  .timeline-module-root[data-timeline-tone='light']:not(.timeline-tv-mode) .timeline-desktop-workspace :is(.timeline-room-department, .timeline-room-status-department, .timeline-utilization-heading, .timeline-utilization-unit, .timeline-overview-heading p, .timeline-overview-card h3, .timeline-overview-number > span, .timeline-overview-capacity-values dt, .timeline-overview-chart span, .timeline-overview-phases dt, .timeline-overview-metrics dt, .timeline-overview-empty) { color: var(--tl-muted) !important; }
   .timeline-module-root[data-timeline-tone='light']:not(.timeline-tv-mode) .timeline-desktop-workspace .timeline-room-status-line { filter: brightness(.5) saturate(1.5); }
   /* Názvy sálů stejným řezem jako nadpis modulu (tenké verzálky). */
   .timeline-module-root[data-timeline-tone='light']:not(.timeline-tv-mode) .timeline-desktop-workspace .timeline-room-label .room-name-nobreak { font-family: "Segoe UI", Inter, "Helvetica Neue", Arial, sans-serif, system-ui, -apple-system, sans-serif; font-weight: 500 !important; text-transform: uppercase; letter-spacing: -.02em; }
@@ -103,17 +103,17 @@
     opacity: 1 !important;
   }
   .timeline-module-root[data-timeline-tone='light']:not(.timeline-tv-mode) .timeline-desktop-workspace .timeline-hour-grid { z-index: 0; }
+  /* „Zbývá" a čas: tmavý štítek s bílým písmem jako v tmavém vzhledu — bez obrysu a záře. */
   .timeline-module-root[data-timeline-tone='light']:not(.timeline-tv-mode) .timeline-desktop-workspace .timeline-operation-live .timeline-remaining-pill {
-    padding-inline: 0;
-    background: transparent;
+    padding: 4px 7px;
+    background: rgb(7 16 25 / 62%);
     color: #fff;
     font-weight: 650;
     box-shadow: none;
   }
-  .timeline-module-root[data-timeline-tone='light']:not(.timeline-tv-mode) .timeline-desktop-workspace .timeline-operation-live :is(.timeline-remaining-pill, .timeline-remaining-pill > span) {
-    text-shadow: 0 1px 1px #071019, 0 -1px 1px #071019, 1px 0 1px #071019, -1px 0 1px #071019 !important;
-  }
-  .timeline-module-root[data-timeline-tone='light']:not(.timeline-tv-mode) .timeline-desktop-workspace .timeline-remaining-caption { opacity: 1; }
+  .timeline-module-root[data-timeline-tone='light']:not(.timeline-tv-mode) .timeline-desktop-workspace .timeline-operation-live .timeline-remaining-pill[data-overrun='true'] { background: #512b3e; color: #ffe8ed; }
+  .timeline-module-root[data-timeline-tone='light']:not(.timeline-tv-mode) .timeline-desktop-workspace .timeline-operation-live :is(.timeline-remaining-pill, .timeline-remaining-pill > span) { text-shadow: none !important; }
+  .timeline-module-root[data-timeline-tone='light']:not(.timeline-tv-mode) .timeline-desktop-workspace .timeline-remaining-caption { opacity: 1; color: rgb(255 255 255 / 85%) !important; font-weight: 500; }
   .timeline-module-root[data-timeline-tone='light']:not(.timeline-tv-mode) .timeline-desktop-workspace .timeline-room-track [style*='rgba(54, 217, 236'] { border-color: rgb(63 81 181 / 45%) !important; }
   /* Popisy na plných barvách fází zůstávají bílé jako v tmavém vzhledu. */
   .timeline-module-root[data-timeline-tone='light']:not(.timeline-tv-mode) .timeline-desktop-workspace .timeline-room-track :is(.timeline-operation-label, .timeline-calendar-phase-name) { color: #fff !important; font-weight: 600; }
