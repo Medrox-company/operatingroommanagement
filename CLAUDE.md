@@ -119,7 +119,7 @@ výrazy. Důsledky:
 
 ## Mrtvý kód
 
-Odstraněn 7. 12. 2026 (26 souborů, mj. starý `CalendarManager.tsx` nahrazený
+Odstraněn 7. 12. 2026 se souhlasem uživatele (26 souborů, mj. starý `CalendarManager.tsx` nahrazený
 `ScheduleCalendarManager.tsx`, `TimelineHistory`, `statistics-helpers`,
 `EmailTemplate`, `FlowMapView`, `components/ui/index.ts` s `Tooltip` a
 `DropdownMenu`). Kdyby bylo něco potřeba, je v historii gitu před tímto datem.
