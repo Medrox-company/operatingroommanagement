@@ -98,6 +98,14 @@ výrazy. Důsledky:
   Versions a commitnout `ios/App/CapApp-SPM/Package.swift` i `Package.resolved`;
   jinak Xcode Cloud selže na „out-of-date resolved file“ (stalo se 24. 10. po
   posunu na 8.5.3). Hlídá to `tests/mobile/ios-package-resolved.test.js`.
+- **Verze iOS (`MARKETING_VERSION` v `project.pbxproj`) musí být vyšší než
+  poslední verze v App Store Connect**, a to i té nahrané mimo repozitář.
+  Jinak Xcode Cloud skončí jen hláškou „Preparing build for App Store Connect
+  failed“ bez dalšího popisu (žlutá varování o neregistrovaných zařízeních
+  jsou neškodná). 7. 12. 2026 byla v App Store vydaná 1.0.4 (verze 1.0.2–1.0.4
+  vznikly mimo repozitář), proto projekt přešel z 1.0.2 na 1.0.5. Číslo buildu
+  přiděluje Xcode Cloud sám. Před dalším vydáním ověř verzi v App Store
+  Connect → TestFlight.
 
 ## Nespuštěné skripty
 
