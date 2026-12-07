@@ -14,6 +14,7 @@ export async function GET() {
       role: user.role,
       hospitalId: user.hospitalId,
       is_active: true,
+      ...(user.authMethod === 'hospital_sso' && { sessionRemainingMs: Math.max(0, user.exp - Date.now()) }),
     },
   });
 }

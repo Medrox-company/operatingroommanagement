@@ -46,6 +46,7 @@
     "framer-motion": "^14.1.0",
     "lucide-react": "^1.24.0",
     "next": "16.4.6",
+    "openid-client": "6.9.1",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "react-is": "^19.2.7",

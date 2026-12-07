@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server';
+import { getHospitalSsoSettings } from '@/lib/auth/hospital-sso-config';
+import { getEnabledHospitalSsoIds } from '@/lib/auth/hospital-sso-store';
 import { getSupabaseAdmin, isSupabaseAdminConfigured } from '@/lib/supabase-server';
 
 export const runtime = 'nodejs';
@@ -15,5 +17,10 @@ export async function GET() {
     .select('id,hospital_name,hospital_short_name')
     .order('hospital_name');
   if (error) return NextResponse.json({ error: 'Nemocnice nelze načíst' }, { status: 500 });
-  return NextResponse.json({ hospitals: data || [] }, { headers: { 'Cache-Control': 'no-store' } });
+  const sso = getHospitalSsoSettings();
+  const enabled = sso ? await getEnabledHospitalSsoIds(sso).catch(() => new Set<string>()) : new Set<string>();
+  const hospitals = (data || []).map(hospital => enabled.has(hospital.id)
+    ? { ...hospital, hospital_sso_enabled: true }
+    : hospital);
+  return NextResponse.json({ hospitals }, { headers: { 'Cache-Control': 'no-store' } });
 }

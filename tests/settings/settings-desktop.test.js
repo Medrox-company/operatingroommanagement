@@ -143,15 +143,20 @@ test('access table counts real accounts and protects global and superadmin accou
     { id: '1', name: 'ARO', email: 'a', role: 'aro', is_active: true, has_access: true, access_is_global: false, has_password: false },
     { id: '2', name: 'Super', email: 's', role: 'superadmin', is_active: true, has_access: true, access_is_global: true, has_password: true },
   ];
-  const render = (over = {}) => compile('components/settings/desktop/AccessView.tsx', {
+  const render = (over = {}, props = {}) => compile('components/settings/desktop/AccessView.tsx', {
     react: states(['all', '']), 'lucide-react': icons, './SettingsShell': shell, '../../statistics/FinanceDashboard': finance, '../../statistics/OverviewDayMetrics': day,
     '../../../lib/i18n/language': { getAppLocale: () => 'cs-CZ' }, '../../../contexts/AuthContext': { ROLE_LABELS: { aro: 'ARO' } },
     '../../../hooks/useHospitalAccess': { useHospitalAccess: () => ({ accessUsers: users, accessLoading: false, accessSaving: null, accessError: null, passwordFor: null, passwordDone: null, canChangePasswordOf: role => role !== 'superadmin', ...over }) },
-  }).AccessView({ user: null, isAdmin: true, isSuperAdmin: false, onLogout() {}, hospitalName: null, hospitalId: 'h' });
+    '../HospitalSsoSettings': { HospitalSsoSettings: 'hospital-sso-settings' },
+  }).AccessView({ user: null, isAdmin: true, isSuperAdmin: false, onLogout() {}, hospitalName: null, hospitalId: 'h', ...props });
   assert.deepEqual(measures(render()), ['2 / 2', '1 / 2', '2 / 2']);
   assert.deepEqual(measures(render({ accessUsers: [], accessLoading: true })), ['—', '—', '—']);
   assert.equal(nodes(render(), n => n.type === 'switch').length, 1, 'globální přístup nejde vypnout');
   assert.deepEqual(nodes(render(), n => n.type === 'button' && n.props['aria-label']?.startsWith('Heslo')).map(n => n.props.disabled), [false, true]);
+  const sso = props => nodes(render({}, props), n => n.type === 'hospital-sso-settings');
+  assert.equal(sso({}).length, 0);
+  assert.equal(sso({ isSuperAdmin: true, hospitalId: null }).length, 0);
+  assert.equal(sso({ isSuperAdmin: true })[0].props.hospitalId, 'h');
 });
 
 test('settings screens keep the statistics shell with the shared appearance switch', () => {

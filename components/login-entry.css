@@ -296,14 +296,14 @@
 .entry-field input:focus-visible { outline: 0; }
 .entry-field input::placeholder { color: #a6b6d4; }
 .entry-field button { display: grid; width: 46px; height: 46px; place-items: center; color: var(--entry-accent); }
-.entry-submit, .entry-google, .entry-back {
+.entry-submit, .entry-google, .entry-sso, .entry-back {
   display: flex;
   container-type: inline-size;
   align-items: center;
   justify-content: center;
   gap: clamp(5px, 1.3vw, 9px);
 }
-.entry-submit > span, .entry-google > span, .entry-back > span {
+:is(.entry-submit, .entry-google, .entry-sso, .entry-back) > span {
   min-width: 0;
   overflow-wrap: anywhere;
   white-space: normal;
@@ -347,7 +347,7 @@
   flex: 1 1 0;
   background: var(--color-border);
 }
-.entry-google {
+:is(.entry-google, .entry-sso) {
   width: min(100%, 338px);
   min-height: 44px;
   margin: clamp(8px, 2vw, 14px) auto 0;
@@ -359,9 +359,9 @@
   font-weight: 600;
   line-height: 1.4;
 }
-.entry-google > span { font-size: clamp(.6875rem, 4.5cqi, .8125rem); }
-.entry-google:hover:not(:disabled) { background: var(--entry-glass-hover); }
-.entry-google > svg { width: 17px; height: 17px; flex-shrink: 0; }
+:is(.entry-google, .entry-sso) > span { font-size: clamp(.6875rem, 4.5cqi, .8125rem); }
+:is(.entry-google, .entry-sso):hover:not(:disabled) { background: var(--entry-glass-hover); }
+:is(.entry-google, .entry-sso) > svg { width: 17px; height: 17px; flex-shrink: 0; }
 .entry-back { color: var(--entry-icon-ink); }
 .entry-back:hover { color: #fff; }
 .entry-error { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0; color: #ffaaaa; font-size: 13px; }
