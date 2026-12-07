@@ -64,7 +64,7 @@ import { AlertTriangle, X, CheckCircle, Search, Crosshair, Maximize2, CalendarDa
 // ========== DESIGN TOKENS, CONSTANTS & HELPERS (extrahováno do ./timeline) ==========
 import { C, TIMELINE_START_HOUR, ROOM_LABEL_WIDTH_CSS, roomLabelWidthPx, UTILIZATION_WIDTH_CSS, utilizationWidthPx, MIN_ROW_HEIGHT, MAX_ROW_HEIGHT } from './timeline/constants';
 import { getReadableTextColor, parseTimeToDate } from './timeline/utils';
-import { includeTimelineShiftEnds, liveTimelineRange, recordedTimelineRange, timelineMarkers, timelinePercent, timelinePosition } from '../lib/timeline-visible-range';
+import { liveTimelineRange, recordedTimelineRange, timelineMarkers, timelinePercent, timelinePosition } from '../lib/timeline-visible-range';
 import { useTimelineVisibleRange } from '../hooks/useTimelineVisibleRange';
 import RoomDetailPopup from './timeline/RoomDetailPopup';
 import { useCurrentRoomSpecialties } from '../hooks/useCurrentRoomSpecialties';
@@ -435,13 +435,14 @@ function TimelineModuleImpl({ rooms: sourceRooms, onRefresh, onOpenAcuteRequests
     }
   }, []);
 
-  // Keep the 07:00 origin and fit both activity and scheduled shift ends.
+  // Osa začíná v 07:00 a končí 2 hodiny po konci posledního statusu (nebo po
+  // aktuálním čase). Konec směny osu záměrně neprodlužuje — značka konce směny
+  // se ukáže, až ho osa dosáhne.
   const rangeNowMs = Math.ceil(operationalTimeMs / 60_000) * 60_000;
-  const requestedRange = useMemo(() => {
-    const range = isLiveDay ? liveTimelineRange(rooms, rangeNowMs, viewDayWindow)
-      : recordedTimelineRange(Array.from(datedRecords.values()).flat(), viewDayWindow);
-    return includeTimelineShiftEnds(range, rooms);
-  }, [isLiveDay, datedRecords, viewDayWindow, rooms, rangeNowMs, getAppLanguage()]);
+  const requestedRange = useMemo(() => (
+    isLiveDay ? liveTimelineRange(rooms, rangeNowMs, viewDayWindow)
+      : recordedTimelineRange(Array.from(datedRecords.values()).flat(), viewDayWindow)
+  ), [isLiveDay, datedRecords, viewDayWindow, rooms, rangeNowMs, getAppLanguage()]);
   const visibleRange = useTimelineVisibleRange(requestedRange, `${activeHospitalId}:${viewDayKey}:${isLiveDay ? 'live' : datedData.loading ? 'loading' : 'dated'}`,
     Boolean(hoveredOp || selectedRoomId || selectedRoom || statsRoomId || showHistory || showAroPopup || showForecast || showStats || showSimulator || showFingerprint || showAttention || showPhaseOptimizer));
   const axisHours = (visibleRange.endMs - visibleRange.startMs) / 3600_000;

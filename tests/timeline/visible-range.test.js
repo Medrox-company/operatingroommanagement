@@ -14,13 +14,13 @@ function load(path, dependencies = {}) {
   }, module, module.exports);
   return module.exports;
 }
-const { includeTimelineShiftEnds, liveTimelineRange, liveTimelineCycle, recordedTimelineRange, timelineRoomShiftEnd, timelineMarkers, timelinePosition, timelinePercent } = load('lib/timeline-visible-range.ts');
+const { liveTimelineRange, liveTimelineCycle, recordedTimelineRange, timelineRoomShiftEnd, timelineMarkers, timelinePosition, timelinePercent } = load('lib/timeline-visible-range.ts');
 const at = (hour, minute = 0, day = 2) => new Date(2026, 10, day, hour, minute).getTime();
 const iso = (...args) => new Date(at(...args)).toISOString();
 const day = { startMs: at(7), endMs: at(7, 0, 3) };
 const room = fields => ({ id: 'room', currentStepIndex: 0, ...fields });
 
-test('the axis fits each enabled shift for its displayed date, including before the first case', () => {
+test('the shift end does not stretch the axis; it ends 2 h after the last status', () => {
   const shift = { enabled: true, startHour: 7, startMinute: 0, endHour: 15, endMinute: 30 };
   const early = room({ weeklySchedule: { monday: shift, tuesday: { ...shift, endHour: 14 } } });
   const late = room({ weeklySchedule: { monday: { ...shift, endHour: 17, endMinute: 5 } } });
@@ -29,9 +29,8 @@ test('the axis fits each enabled shift for its displayed date, including before 
   const rooms = [early, late, closed, invalid, room({})];
   const live = liveTimelineRange(rooms, at(8), day);
   const recorded = recordedTimelineRange([{ startedAt: iso(8), observedUntil: iso(9) }], day);
-  for (const range of [live, recorded]) {
-    assert.deepEqual(includeTimelineShiftEnds(range, rooms), { startMs: at(7), endMs: at(17, 15) });
-  }
+  assert.deepEqual(live, { startMs: at(7), endMs: at(10) });
+  assert.deepEqual(recorded, { startMs: at(7), endMs: at(11) });
   assert.equal(timelineRoomShiftEnd(early, at(7)), at(15, 30));
   assert.equal(timelineRoomShiftEnd(early, at(7, 0, 3)), at(14, 30, 3));
   for (const unscheduled of rooms.slice(2)) assert.equal(timelineRoomShiftEnd(unscheduled, day.startMs), null);
