@@ -61,8 +61,14 @@ výrazy. Důsledky:
 - Poslední produkční nasazení: 7. 12. 2026 z `main` (PR #204, commit
   `8494518`) — automatické ukončení úklidu po 30 min na serveru; Vercel
   nasazení prošlo, `GET /api/rooms/cleaning-auto-finish` bez tokenu vrací
-  401. Plánovač (`scripts/25-cleaning-auto-finish-scheduler.sql`) zatím
-  nespuštěný, takže úklid ukončuje jen otevřená aplikace. Předtím téhož dne
+  401. Týž večer na pokyn uživatele spuštěn v SQL Editoru
+  `scripts/25-cleaning-auto-finish-scheduler.sql` (pg_cron úloha
+  `medrox-cleaning-auto-finish`, jobid 2): první běhy 21:52 a 21:53 vrátily
+  200 `{"checkedRooms":4,"finished":[],"failed":0}`. Znovu spuštěn i
+  idempotentní `scripts/add-operational-thresholds.sql` — sloupce prahů už
+  v produkci byly (spuštěn dříve, záznam chyběl); podmínka
+  `app_settings_thresholds_positive` existuje, všechny 3 nemocnice mají
+  limit úklidu 30 min. Předtím téhož dne
   PR #202 a #203 (commity `7656bde`, `85491d4`) z větve
   `medrox_op_room_ver_0_3` — nemocniční přihlášení přes Entra ID a AD FS.
   Předtím téhož dne PR #201 (commit `de2fdf1`) — iOS verze 1.0.5; Xcode Cloud build 29 prošel a je v
@@ -120,11 +126,9 @@ výrazy. Důsledky:
 
 | skript | co dělá |
 |---|---|
-| `scripts/add-operational-thresholds.sql` | sloupce pro provozní prahy; bez něj jedou výchozí hodnoty a panel hlásí upozornění. Práh úklidu je zároveň limit automatického ukončení úklidu (bez sloupce 30 min) |
 | `scripts/cleanup-anesthesiologist-column.sql` | odstranění `anesthesiologist_id`; **až po nasazení** verze, která ho nečte |
 | `scripts/check-schedules-usage.sql` | pouze čtení — ověří, jestli se rozpis sálů plní |
 | `scripts/check-security-grants.sql` | pouze čtení — vypíše práva a RLS politiky; podklad pro zpřísnění (audit 2026-10) |
-| `scripts/25-cleaning-auto-finish-scheduler.sql` | pg_cron každou minutu volá `GET /api/rooms/cleaning-auto-finish` (tajemství `ios_push_dispatch_secret` z Vault); **až po nasazení**. Bez něj úklid automaticky ukončuje jen otevřená aplikace |
 
 ## Domluvená rozhodnutí
 
