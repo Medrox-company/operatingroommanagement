@@ -19,6 +19,13 @@ import {
   resolveNativeGoogleHospitalId,
 } from '../lib/auth/native-google-client';
 import {
+  consumeNativeHospitalSsoCallback,
+  finishNativeHospitalSso,
+  isNativeHospitalSsoPlatform,
+  NATIVE_HOSPITAL_SSO_CALLBACK_EVENT,
+  startNativeHospitalSso,
+} from '../lib/auth/native-hospital-sso';
+import {
   Activity,
   AlertCircle,
   ArrowLeft,
@@ -46,7 +53,11 @@ interface LoginHospital {
   id: string;
   hospital_name: string;
   hospital_short_name: string | null;
+  hospital_sso_enabled?: boolean;
 }
+
+const HOSPITAL_SSO_ERROR = 'Přihlášení se nezdařilo.';
+const HOSPITAL_SSO_DENIED = 'Tento účet nemá přístup do aplikace.';
 
 /**
  * Role nabízené na přihlašovací stránce.
@@ -103,6 +114,12 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [nativeGoogleOpen, setNativeGoogleOpen] = useState(false);
   const [selectedRole, setSelectedRole] = useState<QuickRoleId | null>(null);
+  const [hospitalSsoLaunching, setHospitalSsoLaunching] = useState(false);
+  const [hospitalSsoCompleting, setHospitalSsoCompleting] = useState(false);
+  const hospitalSsoEnabled = hospitals.some(hospital =>
+    hospital.id === selectedHospitalId && hospital.hospital_sso_enabled === true
+  );
+  const hospitalSsoBusy = hospitalSsoLaunching || hospitalSsoCompleting;
 
   /** Údaje právě vybrané role — používá je rozbalený řádek s heslem. */
   const activeRole = QUICK_ROLES.find(role => role.id === selectedRole) ?? null;
@@ -143,6 +160,35 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
     // two operations cannot be missed during an iOS cold start.
     if (hasPendingNativeGoogleCallback()) resumeNativeGoogle();
     return () => window.removeEventListener(NATIVE_GOOGLE_CALLBACK_EVENT, resumeNativeGoogle);
+  }, []);
+
+  useEffect(() => {
+    if (!isNativeHospitalSsoPlatform()) {
+      const restoreButton = (event: PageTransitionEvent) => {
+        if (event.persisted) setHospitalSsoLaunching(false);
+      };
+      window.addEventListener('pageshow', restoreButton);
+      return () => window.removeEventListener('pageshow', restoreButton);
+    }
+
+    const resumeHospitalSso = async () => {
+      const callback = consumeNativeHospitalSsoCallback();
+      if (!callback) return;
+      setSelectedHospitalId(callback.attempt.hospitalId);
+      setError(null);
+      setHospitalSsoCompleting(true);
+      const result = await finishNativeHospitalSso(callback);
+      if (result === 'success') {
+        window.location.reload();
+        return;
+      }
+      setError(result === 'denied' ? HOSPITAL_SSO_DENIED : HOSPITAL_SSO_ERROR);
+      setHospitalSsoCompleting(false);
+    };
+
+    window.addEventListener(NATIVE_HOSPITAL_SSO_CALLBACK_EVENT, resumeHospitalSso);
+    void resumeHospitalSso();
+    return () => window.removeEventListener(NATIVE_HOSPITAL_SSO_CALLBACK_EVENT, resumeHospitalSso);
   }, []);
 
   useEffect(() => {
@@ -209,8 +255,30 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
     }
   };
 
+  const handleHospitalSso = async () => {
+    if (!hospitalSsoEnabled || hospitalSsoBusy || isLoading || googleLoading) return;
+    setError(null);
+    setHospitalSsoLaunching(true);
+    try {
+      if (isNativeHospitalSsoPlatform()) {
+        await startNativeHospitalSso(selectedHospitalId);
+        setHospitalSsoLaunching(false);
+      } else {
+        const query = new URLSearchParams({ hospitalId: selectedHospitalId });
+        window.location.assign(`/api/auth/hospital-sso/start?${query}`);
+      }
+    } catch {
+      setError(HOSPITAL_SSO_ERROR);
+      setHospitalSsoLaunching(false);
+    }
+  };
+
   useEffect(() => {
     let cancelled = false;
+    const loginUrl = new URL(window.location.href);
+    const ssoStatus = loginUrl.searchParams.get('hospitalSso');
+    const returnedFromSso = ssoStatus === 'failed' || ssoStatus === 'denied';
+    const callbackHospitalId = returnedFromSso ? loginUrl.searchParams.get('hospitalId') : null;
 
     void (async () => {
       try {
@@ -230,8 +298,10 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
           item.hospital_short_name?.trim().toLocaleLowerCase(getAppLocale()) === 'knl'
           || item.hospital_name.toLocaleLowerCase(getAppLocale()).includes('krajská nemocnice liberec')
         );
-        setSelectedHospitalId(
-          (next.some(item => item.id === stored) ? stored! : '')
+        setSelectedHospitalId(current =>
+          (next.some(item => item.id === callbackHospitalId) ? callbackHospitalId! : '')
+          || (next.some(item => item.id === current) ? current : '')
+          || (next.some(item => item.id === stored) ? stored! : '')
           || primaryHospital?.id
           || next[0]?.id
           || ''
@@ -239,7 +309,15 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
       } catch (cause) {
         if (!cancelled) setError(cause instanceof Error ? cause.message : 'Nemocnice nelze načíst');
       } finally {
-        if (!cancelled) setHospitalsLoading(false);
+        if (!cancelled) {
+          setHospitalsLoading(false);
+          if (returnedFromSso) {
+            loginUrl.searchParams.delete('hospitalSso');
+            loginUrl.searchParams.delete('hospitalId');
+            window.history.replaceState(window.history.state, '', loginUrl);
+            setError(ssoStatus === 'denied' ? HOSPITAL_SSO_DENIED : HOSPITAL_SSO_ERROR);
+          }
+        }
       }
     })();
 
@@ -268,7 +346,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
-    if (!activeRole || !password || isLoading) return;
+    if (!activeRole || !password || isLoading || hospitalSsoBusy) return;
     void submitCredentials(activeRole.email, password);
   };
 
@@ -316,7 +394,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
       <button
         type="button"
         onClick={() => void handleGoogleLogin()}
-        disabled={googleLoading || isLoading || !selectedHospitalId}
+        disabled={googleLoading || isLoading || hospitalSsoBusy || !selectedHospitalId}
         className={`${base} disabled:cursor-not-allowed disabled:opacity-45`}
       >
         {tr(googleLoading
@@ -327,12 +405,35 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
     );
   };
 
+  const renderHospitalSsoButton = (variant: 'mobile' | 'desktop') => {
+    if (!hospitalSsoEnabled) return null;
+
+    const base = variant === 'mobile'
+      ? 'mobile-login-sso flex w-full items-center justify-center'
+      : 'entry-sso';
+
+    return (
+      <button
+        type="button"
+        onClick={() => void handleHospitalSso()}
+        disabled={hospitalSsoBusy || isLoading || googleLoading || nativeGoogleOpen}
+        aria-busy={hospitalSsoBusy}
+        className={`${base} disabled:opacity-45`}
+      >
+        {hospitalSsoBusy
+          ? <Loader2 className="animate-spin" aria-hidden="true" />
+          : <Building2 strokeWidth={1.6} aria-hidden="true" />}
+        <span>{tr('Přihlásit se účtem nemocnice')}</span>
+      </button>
+    );
+  };
+
   const renderHospitalPicker = (id: string, className: string) => {
     const selectedHospital = hospitals.find(hospital => hospital.id === selectedHospitalId);
     return (
       <HospitalMenu.Root>
         <HospitalMenu.Trigger asChild>
-          <button id={id} type="button" aria-describedby={`${id}-value`} disabled={hospitalsLoading || hospitals.length === 0}
+          <button id={id} type="button" aria-describedby={`${id}-value`} disabled={hospitalsLoading || hospitalSsoBusy || hospitals.length === 0}
             className={`login-hospital-trigger ${className}`}>
             <Building2 aria-hidden="true" className="login-hospital-leading" strokeWidth={1.6} />
             <span id={`${id}-value`}>{hospitalsLoading ? tr('Načítání zařízení…') : selectedHospital?.hospital_name || tr('Žádné zařízení není dostupné')}</span>
@@ -499,7 +600,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
                       key={role.id}
                       type="button"
                       onClick={() => handleRoleSelect(role.id)}
-                      disabled={isLoading || !selectedHospitalId}
+                      disabled={isLoading || !selectedHospitalId || hospitalSsoBusy}
                       className="mobile-login-wheel-role disabled:opacity-40"
                       data-role={role.id}
                       aria-label={tr(role.label)}
@@ -520,16 +621,21 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
             {tr(renderHospitalPicker('login-hospital', 'mobile-login-field w-full disabled:opacity-50'))}
           </div>)}
 
-          {tr(googleEnabled && !selectedRole && (
+          {(googleEnabled || hospitalSsoEnabled) && !selectedRole && (
             <div className="mobile-login-system">
-              <div className="mb-4 flex items-center gap-3">
-                <span className="mobile-login-divider h-px flex-1" />
-                <span className="mobile-login-label">{tr("Správa systému")}</span>
-                <span className="mobile-login-divider h-px flex-1" />
-              </div>
-              {tr(renderGoogleButton('mobile'))}
+              {renderHospitalSsoButton('mobile')}
+              {googleEnabled && (
+                <>
+                  <div className="mb-4 flex items-center gap-3">
+                    <span className="mobile-login-divider h-px flex-1" />
+                    <span className="mobile-login-label">{tr("Správa systému")}</span>
+                    <span className="mobile-login-divider h-px flex-1" />
+                  </div>
+                  {renderGoogleButton('mobile')}
+                </>
+              )}
             </div>
-          ))}
+          )}
         </section>
 
         <footer className="mobile-login-powered-by">
@@ -610,7 +716,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
                   return (
                     <button key={role.id} id={`entry-role-${role.id}`} type="button" className="login-role-tile entry-role"
                       onClick={() => handleRoleSelect(role.id, 'desktop-role-password')}
-                      disabled={isLoading || !selectedHospitalId} aria-pressed="false" aria-label={tr(role.label)}
+                      disabled={isLoading || !selectedHospitalId || hospitalSsoBusy} aria-pressed="false" aria-label={tr(role.label)}
                       aria-controls="entry-role-credentials">
                       <Icon aria-hidden="true" />
                       <span className="entry-role-label">{tr(role.label)}</span>
@@ -619,6 +725,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
                 })}
               </div>
               {!activeRole && error && <p role="alert" className="entry-error"><AlertCircle size={16} aria-hidden="true" />{tr(error)}</p>}
+              {renderHospitalSsoButton('desktop')}
               {googleEnabled && (
                 <div className="entry-system">
                   <p className="entry-system-label">{tr('Správa systému')}</p>

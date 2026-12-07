@@ -56,7 +56,10 @@ const settle = async () => { await new Promise(resolve => setImmediate(resolve))
 // Render the actual component with deterministic state/effect and auth adapters.
 // This checks its form wiring and callbacks, not browser layout or real sign-in.
 // No production context, token, endpoint, credential or network is imported.
-function makeHarness({ hospitalList = hospitals, googleEnabled = true, native = false, loginResult = { success: true }, visualViewport, mobilePage = null } = {}) {
+function makeHarness({
+  hospitalList = hospitals, googleEnabled = true, native = false, loginResult = { success: true },
+  visualViewport, mobilePage = null, initialUrl = 'https://example.invalid/',
+} = {}) {
   const states = [];
   const effects = [];
   const effectCleanups = [];
@@ -64,6 +67,9 @@ function makeHarness({ hospitalList = hospitals, googleEnabled = true, native = 
   const calls = [];
   const requests = [];
   const oauthCalls = [];
+  const hospitalSsoCalls = [];
+  const navigations = [];
+  const replacements = [];
   const storage = new Map();
   const focusRequests = [];
   const reloads = [];
@@ -106,6 +112,12 @@ function makeHarness({ hospitalList = hospitals, googleEnabled = true, native = 
       getGoogleAuthClient: () => ({ auth: { signInWithOAuth: async options => { oauthCalls.push(options); return { error: null }; } } }),
       getGoogleRedirectUrl: () => 'https://example.invalid/prihlaseni/spravce',
     },
+    '../lib/auth/native-hospital-sso': {
+      NATIVE_HOSPITAL_SSO_CALLBACK_EVENT: 'test-native-hospital-callback',
+      consumeNativeHospitalSsoCallback: () => null,
+      isNativeHospitalSsoPlatform: () => native,
+      startNativeHospitalSso: async hospitalId => { hospitalSsoCalls.push(hospitalId); },
+    },
     'lucide-react': Object.fromEntries([
       'Activity', 'AlertCircle', 'ArrowLeft', 'ArrowRight', 'BriefcaseBusiness', 'Building2',
       'ChevronDown', 'ClipboardList', 'Eye', 'EyeOff', 'Loader2', 'Lock', 'Moon', 'Shield', 'Stethoscope', 'Sun',
@@ -122,8 +134,11 @@ function makeHarness({ hospitalList = hospitals, googleEnabled = true, native = 
       addEventListener: () => {},
       removeEventListener: () => {},
       setTimeout: callback => { timeouts.push(callback); },
-      location: { reload: () => reloads.push(true) },
+      location: { href: initialUrl, reload: () => reloads.push(true), assign: url => navigations.push(url) },
+      history: { replaceState: (_state, _title, url) => replacements.push(String(url)) },
     },
+    URL,
+    URLSearchParams,
     localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
     fetch: async (url, options) => {
       requests.push([url, options]);
@@ -144,6 +159,7 @@ function makeHarness({ hospitalList = hospitals, googleEnabled = true, native = 
   };
   return {
     render, calls, requests, oauthCalls, storage, focusRequests, timeouts, reloads, NativeGoogleAuthOverlay,
+    hospitalSsoCalls, navigations, replacements,
     ready: async () => {
       render();
       pendingEffects.splice(0).forEach(({ index, effect }) => {
@@ -433,4 +449,31 @@ test('native Google opens its existing overlay and authenticated callback reload
   assert.equal(findAll(app.render(), node => node.type === app.NativeGoogleAuthOverlay)[0].props.open, false);
   overlay.props.onAuthenticated();
   assert.deepEqual(app.reloads, [true]);
+});
+
+test('hospital sign-in appears only for the enabled facility on desktop and mobile', async () => {
+  const hospitalList = [hospitals[0], { ...hospitals[1], hospital_sso_enabled: true }];
+  const app = makeHarness({ hospitalList, googleEnabled: false });
+  let tree = await app.ready();
+  const buttons = () => findAll(tree, node => node.type === 'button' && text(node) === 'Přihlásit se účtem nemocnice');
+  assert.equal(buttons().length, 0);
+
+  findAll(tree, node => node.props['data-picker-id'] === 'login-hospital')[0].props.onValueChange('hospital-two');
+  tree = app.render();
+  assert.equal(buttons().length, 2);
+  buttons()[0].props.onClick();
+  assert.deepEqual(app.navigations, ['/api/auth/hospital-sso/start?hospitalId=hospital-two']);
+  assert.deepEqual(app.calls, []);
+});
+
+test('a failed hospital browser return restores the selected hospital and clears callback parameters', async () => {
+  const hospitalList = [hospitals[0], { ...hospitals[1], hospital_sso_enabled: true }];
+  const app = makeHarness({
+    hospitalList,
+    initialUrl: 'https://example.invalid/?hospitalSso=denied&hospitalId=hospital-two&keep=1',
+  });
+  const tree = await app.ready();
+  assert.equal(findAll(tree, node => node.props['data-picker-id'] === 'login-hospital')[0].props.value, 'hospital-two');
+  assert.match(text(mobile(tree)), /Tento účet nemá přístup do aplikace/);
+  assert.deepEqual(app.replacements, ['https://example.invalid/?keep=1']);
 });

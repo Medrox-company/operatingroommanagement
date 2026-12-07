@@ -26,6 +26,8 @@ export async function POST(request: NextRequest) {
   const secret = process.env.SUPABASE_JWT_SECRET;
   if (!secret) return NextResponse.json({ error: 'SUPABASE_JWT_SECRET není nastaven' }, { status: 500 });
   const now = Math.floor(Date.now() / 1000);
+  const expiresAt = Math.min(now + 3600, Math.floor(auth.user.exp / 1000));
+  if (expiresAt <= now) return NextResponse.json({ error: 'Přihlášení vypršelo' }, { status: 401 });
   const header = encode({ alg: 'HS256', typ: 'JWT' });
   const payload = encode({
     sub: auth.user.sub,
@@ -34,12 +36,12 @@ export async function POST(request: NextRequest) {
     app_role: auth.user.role,
     hospital_id: hospitalId,
     iat: now,
-    exp: now + 60 * 60,
+    exp: expiresAt,
     aud: 'authenticated',
   });
   const signature = createHmac('sha256', secret).update(`${header}.${payload}`).digest('base64url');
   return NextResponse.json(
-    { token: `${header}.${payload}.${signature}`, expiresIn: 3600 },
+    { token: `${header}.${payload}.${signature}`, expiresIn: expiresAt - now },
     { headers: { 'Cache-Control': 'no-store' } },
   );
 }

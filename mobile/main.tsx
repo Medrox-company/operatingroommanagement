@@ -8,6 +8,7 @@ import App from '../App';
 import '../app/globals.css';
 import { installNativeApiBridge } from './native-api';
 import { captureNativeGoogleCallback } from '../lib/auth/native-google-client';
+import { captureNativeHospitalSsoCallback } from '../lib/auth/native-hospital-sso';
 import { syncStoredAppTheme } from '../lib/app-theme';
 
 syncStoredAppTheme();
@@ -42,16 +43,15 @@ if (Capacitor.isNativePlatform()) {
   const platform = Capacitor.getPlatform();
   document.documentElement.classList.add(`platform-${platform}`);
 
-  if (platform === 'ios') {
-    // Google returns to the application through its registered custom scheme.
-    // Register before React mounts so even a cold-start callback is retained.
-    void CapacitorApp.addListener('appUrlOpen', ({ url }) => {
-      captureNativeGoogleCallback(url);
-    });
-    void CapacitorApp.getLaunchUrl().then((launch) => {
-      if (launch?.url) captureNativeGoogleCallback(launch.url);
-    });
-  }
+  // Capture browser returns before React mounts, including on a cold start.
+  const captureAuthCallback = (url: string) => {
+    if (captureNativeHospitalSsoCallback(url)) return;
+    if (platform === 'ios') captureNativeGoogleCallback(url);
+  };
+  void CapacitorApp.addListener('appUrlOpen', ({ url }) => captureAuthCallback(url));
+  void CapacitorApp.getLaunchUrl().then(launch => {
+    if (launch?.url) captureAuthCallback(launch.url);
+  });
 
   if (platform === 'android') {
     /* Hardwarové tlačítko Zpět: nejdřív zavře otevřený detail/overlay

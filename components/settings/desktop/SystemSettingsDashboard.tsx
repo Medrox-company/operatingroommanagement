@@ -52,7 +52,7 @@ export function SystemSettingsDashboard({ tabs, activeTab, onTab, stats, isSuper
     {section === 'modules' && <ModulesView {...modules} summary={summary} />}
     {section === 'diagnostics' && <DiagnosticsView {...diagnostics} summary={summary} />}
     {section === 'database' && <DatabaseView {...database} summary={summary} />}
-    {section === 'access' && <AccessView {...access} />}
+    {section === 'access' && <AccessView key={access.hospitalId} {...access} />}
     {tabs.length === 0 && <>
       <SettingsBar crumb="Nastavení systému" title="Bez oprávnění" />
       <SettingsBody section="" label="Nastavení systému" sideLabel="Souhrn konfigurace" side={null}>
