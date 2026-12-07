@@ -103,15 +103,13 @@
     opacity: 1 !important;
   }
   .timeline-module-root[data-timeline-tone='light']:not(.timeline-tv-mode) .timeline-desktop-workspace .timeline-hour-grid { z-index: 0; }
-  /* „Zbývá" a čas: tmavý štítek s bílým písmem jako v tmavém vzhledu — bez obrysu a záře. */
+  /* „Zbývá" a čas: tmavý štítek s bílým písmem jako v tmavém vzhledu — bez obrysu a záře; odsazení podle šířky bloku přebírá ze základního stylu. */
   .timeline-module-root[data-timeline-tone='light']:not(.timeline-tv-mode) .timeline-desktop-workspace .timeline-operation-live .timeline-remaining-pill {
-    padding: 4px 7px;
     background: rgb(7 16 25 / 62%);
     color: #fff;
     font-weight: 650;
     box-shadow: none;
   }
-  .timeline-module-root[data-timeline-tone='light']:not(.timeline-tv-mode) .timeline-desktop-workspace .timeline-operation-live .timeline-remaining-pill[data-overrun='true'] { background: #512b3e; color: #ffe8ed; }
   .timeline-module-root[data-timeline-tone='light']:not(.timeline-tv-mode) .timeline-desktop-workspace .timeline-operation-live :is(.timeline-remaining-pill, .timeline-remaining-pill > span) { text-shadow: none !important; }
   .timeline-module-root[data-timeline-tone='light']:not(.timeline-tv-mode) .timeline-desktop-workspace .timeline-remaining-caption { opacity: 1; color: rgb(255 255 255 / 85%) !important; font-weight: 500; }
   .timeline-module-root[data-timeline-tone='light']:not(.timeline-tv-mode) .timeline-desktop-workspace .timeline-room-track [style*='rgba(54, 217, 236'] { border-color: rgb(63 81 181 / 45%) !important; }
