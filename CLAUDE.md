@@ -43,9 +43,8 @@ výrazy. Důsledky:
   souboru. Po refaktoru je nutné testy upravit společně s kódem.
 - **Atrapy mají seznam povolených závislostí.** Nový import do komponenty
   shodí test hláškou `Unexpected dependency`. Doplň ho do atrapy.
-- **3 testy selhávají dlouhodobě.** Tvrdí věci o rozvržení, které bylo záměrně
-  změněno (zrušené hledání sálu v mobilu, ikony akcí nahrazené dlouhým
-  stiskem, jiný token pozadí). Nejsou to vady aplikace.
+- **Sada je od 7. 12. 2026 celá zelená** (0 selhání). Nové selhání je
+  regrese, ne známý stav.
 
 **Před tvrzením „nezpůsobil jsem regresi" porovnej s `main`:** pusť sadu na
 `main` ve worktree a odečti selhání. Absolutní počet sám o sobě nic neříká.
@@ -118,15 +117,12 @@ výrazy. Důsledky:
   `AppCharts.tsx`, `performance-tab.css`). Sjednotit na jednu vrstvu tokenů
   a sadu primitivů.
 
-## Mrtvý kód (nikdo neimportuje)
+## Mrtvý kód
 
-`lib/statistics-helpers.ts`, `components/EmailTemplate.tsx`,
-`hooks/useEmailNotifications.ts`, `hooks/useWorkflowStatuses.ts`,
-`lib/designTokens.ts`, `components/FitGrid.tsx`,
-`lib/realtime-notifications.ts`, `components/timeline/StatBox.tsx`,
-`components/TopBar.tsx`, `hooks/useRealtimeSubscription.ts`,
-`components/AnimatedCounter.tsx`, `components/ShiftScheduleManager.tsx`.
-Část vypadá jako rozdělaná funkcionalita — před smazáním se zeptat.
+Odstraněn 7. 12. 2026 (26 souborů, mj. starý `CalendarManager.tsx` nahrazený
+`ScheduleCalendarManager.tsx`, `TimelineHistory`, `statistics-helpers`,
+`EmailTemplate`, `FlowMapView`, `components/ui/index.ts` s `Tooltip` a
+`DropdownMenu`). Kdyby bylo něco potřeba, je v historii gitu před tímto datem.
 
 ## Přístupnost
 

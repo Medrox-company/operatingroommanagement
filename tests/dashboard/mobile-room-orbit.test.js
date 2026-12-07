@@ -30,7 +30,9 @@ test('every orbit appearance rule is restricted to an open phone-sized room deta
   let count = 0;
   stylesheet.walkRules(rule => {
     count += 1;
-    assert.ok(rule.selectors.every(selector => selector.includes('.mobile-room-orbit')), `${rule.selector} must not style other modules or desktop`);
+    // Obrazovka notifikací sálu se otevírá z detailu sálu v portálu (Radix Dialog),
+    // takže ji nelze zacílit přes `.mobile-room-orbit`; jinde se třída nepoužívá.
+    assert.ok(rule.selectors.every(selector => selector.includes('.mobile-room-orbit') || selector.startsWith('.room-notifications-screen')), `${rule.selector} must not style other modules or desktop`);
     const media = [];
     for (let parent = rule.parent; parent; parent = parent.parent) {
       if (parent.type === 'atrule' && parent.name === 'media') media.push(parent.params);
