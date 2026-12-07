@@ -34,8 +34,8 @@ Před prvním použitím správy v aplikaci aplikujte databázovou migraci, kter
 | Proměnná | Hodnota |
 | --- | --- |
 | `HOSPITAL_SSO_ORIGIN` | Kanonická HTTPS adresa aplikace bez cesty a parametrů. Musí odpovídat oběma registrovaným adresám. |
-| `SESSION_SECRET` | Stávající serverový podpisový klíč aplikace o délce alespoň 32 znaků. |
-| `HOSPITAL_SSO_CONFIG_KEY` | Samostatný šifrovací klíč pro uložené klientské tajné klíče, 32 náhodných bajtů ve formátu 64 hexadecimálních znaků. Vygenerujte jej například pomocí `openssl rand -hex 32` a bezpečně jej zálohujte. |
+| `SESSION_SECRET` | Stávající serverový klíč pro podepisování relací. U starší konfigurace bez samostatného klíče SSO musí mít alespoň 32 znaků. |
+| `HOSPITAL_SSO_CONFIG_KEY` | Samostatný šifrovací klíč pro uložené klientské tajné klíče a probíhající ověřovací pokusy SSO, 32 náhodných bajtů ve formátu 64 hexadecimálních znaků. Vygenerujte jej například pomocí `openssl rand -hex 32` a bezpečně jej zálohujte. |
 | `HOSPITAL_SSO_ADFS_ORIGINS` | Pro AD FS uveďte schválené HTTPS adresy serverů oddělené čárkami, například `https://fs.nemocnice.example,https://fs.dalsi-nemocnice.example`. V panelu se pak zadává úplný vydavatel včetně cesty `/adfs`. |
 
 Pro obnovu nastavení použijte serverovou zálohu tabulky `hospital_sso_settings` a odpovídající šifrovací klíč uložený odděleně.

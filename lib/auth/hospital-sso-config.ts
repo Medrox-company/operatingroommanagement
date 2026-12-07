@@ -18,7 +18,7 @@ interface HospitalSsoConnection extends HospitalSsoRegistration {
 
 interface HospitalSsoSettings {
   origin: string;
-  sessionSecret: string;
+  transactionSecret: string;
   connections: ReadonlyMap<string, HospitalSsoConnection>;
 }
 
@@ -105,9 +105,15 @@ function parseConnection(value: unknown): HospitalSsoConnection | null {
   return { ...registration, clientSecret: value.clientSecret, accounts };
 }
 
+export function getHospitalSsoConfigKeyHex() {
+  const key = process.env.HOSPITAL_SSO_CONFIG_KEY;
+  return key && /^[0-9a-f]{64}$/i.test(key) ? key.toLowerCase() : null;
+}
+
 export function getHospitalSsoSettings(): HospitalSsoSettings | null {
   const { HOSPITAL_SSO_CONNECTIONS, HOSPITAL_SSO_ORIGIN, SESSION_SECRET } = process.env;
-  if (!HOSPITAL_SSO_ORIGIN || !SESSION_SECRET || SESSION_SECRET.length < 32) {
+  const transactionSecret = getHospitalSsoConfigKeyHex() ?? SESSION_SECRET;
+  if (!HOSPITAL_SSO_ORIGIN || !SESSION_SECRET || !transactionSecret || transactionSecret.length < 32) {
     return null;
   }
 
@@ -134,7 +140,7 @@ export function getHospitalSsoSettings(): HospitalSsoSettings | null {
       // The settings-managed connections remain available if legacy JSON is invalid.
     }
 
-    return { origin: url.origin, sessionSecret: SESSION_SECRET, connections };
+    return { origin: url.origin, transactionSecret, connections };
   } catch {
     return null;
   }

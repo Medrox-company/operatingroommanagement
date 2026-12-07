@@ -157,6 +157,7 @@ function harness(t, {
   membershipHospital = hospitalId,
   legacy = [],
   key = '8a'.repeat(32),
+  applicationSessionSecret = sessionSecret,
   unavailable = false,
   wrongKeyHost = false,
 } = {}) {
@@ -166,7 +167,7 @@ function harness(t, {
     HOSPITAL_SSO_CONFIG_KEY: key,
     HOSPITAL_SSO_ADFS_ORIGINS: `${adfsOrigin},${otherAdfsOrigin}`,
     HOSPITAL_SSO_CONNECTIONS: JSON.stringify(legacy),
-    SESSION_SECRET: sessionSecret,
+    SESSION_SECRET: applicationSessionSecret,
   };
   const db = fixtureDatabase({ membershipHospital, appUser, unavailable });
   const providerCalls = fixtureProvider(t, { wrongKeyHost });
@@ -250,7 +251,7 @@ test('settings require a superadministrator and validate the selected hospital',
 });
 
 test('superadministrator can save, reload, rotate and disable a facility connection without exposing the secret', async t => {
-  const app = harness(t);
+  const app = harness(t, { applicationSessionSecret: 'existing-short-test-key' });
   const initial = await assertStatus(await app.call('GET'), 200);
   assert.equal(initial.config.source, 'none');
   assert.equal(initial.config.hasSecret, false);

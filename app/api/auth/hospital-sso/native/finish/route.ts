@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
   if (!settings) return hospitalSsoJson({ error: 'Přihlášení účtem nemocnice není dostupné.' }, 404);
   const body = await readHospitalSsoJson(request);
   const code = readHospitalSsoCode(body?.code);
-  const transaction = readHospitalSsoTransaction(body?.transaction, settings.sessionSecret, 'native', body?.state);
+  const transaction = readHospitalSsoTransaction(body?.transaction, settings.transactionSecret, 'native', body?.state);
   if (!code || !transaction) return hospitalSsoJson({ error: 'Přihlášení vypršelo nebo je neplatné.' }, 400);
 
   const issuer = typeof body?.iss === 'string' && body.iss.length <= 2048 ? body.iss : undefined;

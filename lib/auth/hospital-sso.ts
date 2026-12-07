@@ -149,7 +149,7 @@ export async function beginHospitalSso(
   return {
     authorizationUrl: authorizationUrl.href,
     state: transaction.state,
-    transaction: encryptTransaction(transaction, settings.sessionSecret),
+    transaction: encryptTransaction(transaction, settings.transactionSecret),
   };
 }
 

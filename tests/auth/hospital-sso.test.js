@@ -186,6 +186,8 @@ function harness(t, {
   configureSecondHospital = false,
   member = true,
   account = {},
+  applicationSessionSecret = sessionSecret,
+  configKey,
 } = {}) {
   const connection = {
     hospitalId,
@@ -210,7 +212,8 @@ function harness(t, {
       NODE_ENV: 'production',
       HOSPITAL_SSO_ORIGIN: origin,
       HOSPITAL_SSO_CONNECTIONS: JSON.stringify(connections ?? defaultConnections),
-      SESSION_SECRET: sessionSecret,
+      HOSPITAL_SSO_CONFIG_KEY: configKey,
+      SESSION_SECRET: applicationSessionSecret,
     },
   });
 
@@ -291,6 +294,20 @@ for (const provider of ['entra', 'adfs']) {
       && filters.user_id === appUserId && filters.hospital_id === hospitalId));
   });
 }
+
+test('a dedicated SSO key protects web transactions with an existing short application session key', async t => {
+  const applicationSessionSecret = 'existing-short-test-key';
+  const app = harness(t, { applicationSessionSecret, configKey: '8A'.repeat(32) });
+  const flow = await app.startWeb();
+  const code = app.identityProvider.registerCode(flow.authorizationUrl);
+  const success = await app.get('callback', { code, state: flow.state }, flow.cookie);
+  assertHospitalSession(app, success);
+
+  const unconfigured = harness(t, { applicationSessionSecret, configKey: 'invalid' });
+  const response = await unconfigured.get('start', { hospitalId });
+  assert.equal(redirect(response).searchParams.get('hospitalSso'), 'failed');
+  assertNoSession(response);
+});
 
 test('an unconfigured hospital cannot initiate authentication or pick an external redirect target', async t => {
   const app = harness(t);
@@ -379,7 +396,7 @@ test('wrong Entra tenant, nonce, issuer, audience, expiry or signature never rea
 });
 
 test('native authentication bridges only the code and state and installs the session during finish', async t => {
-  const app = harness(t);
+  const app = harness(t, { applicationSessionSecret: 'existing-short-test-key', configKey: '8a'.repeat(32) });
   const initial = await app.post('native/start', { hospitalId });
   assert.equal(initial.status, 200);
   const { authorizationUrl, state, transaction } = await initial.json();
