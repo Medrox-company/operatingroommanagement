@@ -2691,6 +2691,10 @@
     "Automatic download to browser",
     "Automatischer Download in den Browser"
   ],
+  "Automatické ukončení úklidu selhalo.": [
+    "Automatic end of cleaning failed.",
+    "Automatisches Beenden der Reinigung ist fehlgeschlagen."
+  ],
   "Automaticky": [
     "Auto",
     "Automatisch"
@@ -15607,9 +15611,9 @@
     "It shall release after approval",
     "Sie wird nach der Genehmigung freigegeben."
   ],
-  "Po této době se v detailu sálu objeví upozornění, že úklid trvá déle než obvykle.": [
-    "After this time, the details of the operating room show that cleaning takes longer than usual.",
-    "Nach dieser Zeit zeigen die Details der OP-Saal, dass die Reinigung länger dauert als üblich."
+  "Po této době se v detailu sálu objeví upozornění a úklid se automaticky ukončí, jako by ho personál odklikl.": [
+    "After this time, the operating room detail shows a warning and cleaning ends automatically, as if staff had confirmed it.",
+    "Nach dieser Zeit zeigt die OP-Saal-Ansicht einen Hinweis und die Reinigung endet automatisch, als hätte das Personal sie bestätigt."
   ],
   "po výkonu": [
     "After procedure",

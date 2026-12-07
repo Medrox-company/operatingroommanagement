@@ -16,7 +16,7 @@ export const THRESHOLD_FIELDS: Array<{ key: keyof OperationalThresholds; label: 
   {
     key: 'cleaningWarningMinutes',
     label: 'Přesah úklidu sálu',
-    hint: 'Po této době se v detailu sálu objeví upozornění, že úklid trvá déle než obvykle.',
+    hint: 'Po této době se v detailu sálu objeví upozornění a úklid se automaticky ukončí, jako by ho personál odklikl.',
   },
   {
     key: 'rapidSurgeryMinutes',

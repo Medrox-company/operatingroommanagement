@@ -61,7 +61,9 @@ function configuredHexColor(value: string | null | undefined): string | undefine
     : undefined;
 }
 
-/** Presentation only: never infer a phase from its UUID, index or room flags. */
+/** Phase kind from the configured name only: never from its UUID, index or room flags.
+ * The cleaning kind also drives automatic cleaning completion (lib/cleaning-auto-finish.ts),
+ * so the automation applies to exactly the phase staff see as cleaning. */
 export function mobileRoomPhaseVisual(status?: MobileRoomPhaseVisualStatus | null): {
   kind: MobileRoomPhaseVisualKind;
   color: string;

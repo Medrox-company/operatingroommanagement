@@ -3,7 +3,8 @@
 --
 -- Do teď byly zadrátované v kódu:
 --   • 5 minut  — dotaz při potvrzení podezřele krátké fáze
---   • 30 minut — varování, že úklid sálu přesahuje obvyklou dobu
+--   • 30 minut — varování, že úklid sálu přesahuje obvyklou dobu, a po něm
+--                automatické ukončení úklidu (scripts/25-cleaning-auto-finish-scheduler.sql)
 --   • 5 minut  — banner „podezřele rychlý výkon"
 --   • 15 minut — tolerance pozdního startu prvního výkonu dne
 --
@@ -42,7 +43,7 @@ $$;
 COMMENT ON COLUMN public.app_settings.threshold_short_phase_minutes IS
   'Kratší fáze vyvolá dotaz při potvrzení přechodu.';
 COMMENT ON COLUMN public.app_settings.threshold_cleaning_warning_minutes IS
-  'Úklid delší než tato doba hlásí varování v detailu sálu.';
+  'Úklid delší než tato doba hlásí varování v detailu sálu a server ho automaticky ukončí.';
 COMMENT ON COLUMN public.app_settings.threshold_rapid_surgery_minutes IS
   'Výkon kratší než tato doba označí banner podezřele rychlého výkonu.';
 COMMENT ON COLUMN public.app_settings.threshold_first_case_grace_minutes IS
