@@ -59,8 +59,9 @@ výrazy. Důsledky:
 - **Merge do `main` = automatické produkční nasazení** na Vercel (projekt
   `operatingroom`, doména operatingroom.eu). Push do jiné větve vytvoří jen
   náhledové nasazení chráněné přihlášením do Vercelu.
-- Poslední produkční nasazení: 7. 12. 2026 z `main` (PR #197, commit
-  `5b048fc`) — časová osa opět od 7:00 do konce posledního statusu + 2 h
+- Poslední produkční nasazení: 7. 12. 2026 z `main` (PR #198, commit
+  `9131056`) — světlý vzhled časové osy: štítek „Zbývá“ s tmavým podkladem
+  a bílým písmem. Téhož dne předtím PR #197 (commit `5b048fc`) — časová osa opět od 7:00 do konce posledního statusu + 2 h
   (konec směny ji už neprodlužuje). Předtím 5. 12. 2026 (PR #196, commit
   `11726c7`) — Power BI: `GET /api/statistics/powerbi` (agregované
   statistiky, klíč na nemocnici, jen otisky) a správa klíčů v Nastavení →
