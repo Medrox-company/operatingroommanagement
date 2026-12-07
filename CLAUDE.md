@@ -58,8 +58,14 @@ výrazy. Důsledky:
 - **Merge do `main` = automatické produkční nasazení** na Vercel (projekt
   `operatingroom`, doména operatingroom.eu). Push do jiné větve vytvoří jen
   náhledové nasazení chráněné přihlášením do Vercelu.
-- Poslední produkční nasazení: 7. 12. 2026 z `main` (PR #201, commit
-  `de2fdf1`) — iOS verze 1.0.5; Xcode Cloud build 29 prošel a je v
+- Poslední produkční nasazení: 7. 12. 2026 z `main` (PR #204, commit
+  `8494518`) — automatické ukončení úklidu po 30 min na serveru; Vercel
+  nasazení prošlo, `GET /api/rooms/cleaning-auto-finish` bez tokenu vrací
+  401. Plánovač (`scripts/25-cleaning-auto-finish-scheduler.sql`) zatím
+  nespuštěný, takže úklid ukončuje jen otevřená aplikace. Předtím téhož dne
+  PR #202 a #203 (commity `7656bde`, `85491d4`) z větve
+  `medrox_op_room_ver_0_3` — nemocniční přihlášení přes Entra ID a AD FS.
+  Předtím téhož dne PR #201 (commit `de2fdf1`) — iOS verze 1.0.5; Xcode Cloud build 29 prošel a je v
   TestFlightu („Ready to Submit“). Předtím téhož dne PR #200 (commit
   `3614f7f`) — údržba: knihovny aktualizované v rámci povolených verzí a
   `npm audit fix` (zbývá `tar` přes `@capacitor/cli`, jen vývojový nástroj),
