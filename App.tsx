@@ -706,7 +706,6 @@ const AppContent: React.FC = () => {
 
       <div className="flex-1 flex flex-col relative z-20 w-full overflow-hidden">
         {/* Horní lišta se nezobrazuje – všechny moduly mají plnou stránku jako dashboard */}
-        {/* <TopBar /> */}
 
         <main key={currentView} className={`flex-1 overflow-hidden relative isolate pb-0 ${currentView === 'timeline' ? 'mobile-plan-host' : ''}`}>
           {/* Granulární error-boundary kolem obsahu modulů — pád jednoho modulu

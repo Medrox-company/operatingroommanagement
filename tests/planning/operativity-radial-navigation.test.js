@@ -41,7 +41,7 @@ function harness({ isAdmin = false, allowedViews = inventory.OPERATIVITY_NAVIGAT
     '../LiveClock': { __esModule: true, default: () => null },
     '../../contexts/AuthContext': { useAuth: () => ({ isAdmin }) },
     '../../lib/operativity-navigation': inventory,
-    './operativity-workspace.module.css': {}, './operativity-radial-navigation.css': {},
+    './operativity-workspace.module.css': {},
   };
   const mod = { exports: {} };
   new LocalizedFunction('require', 'module', 'exports', compiled)(name => {
