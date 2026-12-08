@@ -41,6 +41,9 @@ const STATUSES = [
   { id: 'hygiene', hospital_id: 'h1', name: 'Hygienický režim', sort_order: 5, accent_color: '#F87171', icon: 'shield-alert', is_active: true, is_special: true },
   { id: 'off', hospital_id: 'h1', name: 'Vypnutá fáze', sort_order: 0, accent_color: '#000000', icon: 'x', is_active: false, is_special: false },
   { id: 'other', hospital_id: 'h2', name: 'Cizí fáze', sort_order: 1, accent_color: '#123456', icon: 'x', is_active: true, is_special: false },
+  // Jiná nemocnice má statusy se stejným id a vlastní barvou (primární klíč je id + hospital_id).
+  { id: 'ready', hospital_id: 'h2', name: 'Sál připraven', sort_order: 1, accent_color: '#0B9D94', icon: 'check-circle', is_active: true, is_special: false },
+  { id: 'surgery', hospital_id: 'h2', name: 'Chirurgický výkon', sort_order: 3, accent_color: '#4050B5', icon: 'scissors', is_active: true, is_special: false },
 ];
 const NOW_ISO = () => new Date().toISOString();
 const BASE = Date.now();
@@ -355,6 +358,19 @@ test('klíč hodinek: při každém požadavku znovu ověří účet, nemocnici 
   assert.equal((await get(token)).status, 401, 'konec platnosti');
   env.tables.watch_devices[0].expires_at = new Date(Date.now() + 86_400_000).toISOString();
   assert.equal((await get(token)).status, 200);
+});
+
+test('barvy fází jsou z nastavení nemocnice, se kterou jsou hodinky spárované', async () => {
+  const env = environment();
+  const token = await pair(env);
+  const { status, body } = await json(await env.rooms.GET(request('/api/watch/rooms', { token })));
+  assert.equal(status, 200);
+  const byId = Object.fromEntries(body.rooms.map(room => [room.id, room]));
+  assert.equal(byId['room-1'].phase.name, 'Chirurgický výkon');
+  assert.equal(byId['room-1'].phase.color, '#FDE047', 'barva z h1, ne #4050B5 ze stejného statusu v h2');
+  assert.equal(byId['room-2'].phase.color, '#5EEAD4', 'barva z h1, ne #0B9D94 ze stejného statusu v h2');
+  assert.equal(byId['room-2'].nextPhase.color, '#C4B5FD');
+  assert.equal(byId['room-1'].nextPhase.color, null, 'neplatnou barvu nenahradí barva jiné nemocnice');
 });
 
 test('odpojení: uživatel odpojí jen své hodinky a klíč okamžitě přestane platit', async () => {

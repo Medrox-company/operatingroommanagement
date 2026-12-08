@@ -129,6 +129,9 @@ výrazy. Důsledky:
   `workflow_statuses`, druh fáze z `mobileRoomPhaseVisual`), funguje i bez
   spárování. Vzhled podle aplikace Cvičení: černé pozadí se
   září v barvě fáze, tematická ikona, název sálu vždy na jednom řádku.
+  Statusy mají ve všech nemocnicích stejná `id` (primární klíč je `id` +
+  `hospital_id`) a každá nemocnice vlastní barvu: barvu a ikonu fáze vždy
+  hledat i podle nemocnice (rozesílání upozornění to do 8. 12. 2026 nedělalo).
   **Ovládání z hodinek** (8. 12. 2026): hodinky ukážou šestimístný kód,
   uživatel ho zadá v aplikaci (Upozornění → Apple Watch,
   `components/WatchPairingCard.tsx`) a hodinky dostanou vlastní klíč na

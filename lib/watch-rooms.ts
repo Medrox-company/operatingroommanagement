@@ -89,7 +89,8 @@ export function watchPhase(status: WatchStatusRow | undefined): WatchPhase | nul
   const name = (status.name ?? '').trim();
   return {
     name: name || 'Fáze bez názvu',
-    color: normalizePhaseColor(status.accent_color ?? status.color) ?? null,
+    // Stejné pořadí jako karta sálu a upozornění: accent_color, jinak starší sloupec color.
+    color: normalizePhaseColor(status.accent_color) ?? normalizePhaseColor(status.color) ?? null,
     kind: mobileRoomPhaseVisual({ name }).kind,
     icon: normalizePhaseIcon(status.icon) ?? null,
   };
