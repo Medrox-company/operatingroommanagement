@@ -187,3 +187,17 @@
 .push-ios-screen .push-room-boxes .push-room-item[aria-pressed='true'] { border-color: rgba(220,232,255,.65); background: rgba(192,209,244,.2); }
 .push-ios-screen .push-room-boxes .push-room-item[aria-pressed='true'] strong { color: #fff; font-weight: 600; }
 @media (max-width: 1100px) { .push-ios-screen .push-workspace { grid-template-columns: minmax(0, 1fr); } }
+
+/* Apple Watch: párování kódem z hodinek a seznam spárovaných hodinek. */
+.push-ios-screen .push-watch { margin-top: 0; }
+.push-ios-screen .push-watch-form { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.push-ios-screen .push-watch-code { display: grid; gap: 6px; flex: 1 1 160px; min-width: 0; color: var(--push-muted); font-size: 11px; }
+.push-ios-screen .push-watch-code input { min-height: 44px; padding: 8px 14px; border: 1px solid var(--push-border); border-radius: 12px; background: var(--push-well); color: var(--push-strong); font-size: 22px; letter-spacing: .3em; font-variant-numeric: tabular-nums; }
+.push-ios-screen .push-watch-code input:focus-visible { outline: 2px solid var(--push-accent); outline-offset: 1px; }
+.push-ios-screen .push-watch-form .push-button { min-height: 44px; }
+.push-ios-screen .push-watch-message { margin: 0; color: var(--push-ink); font-size: 12px; }
+.push-ios-screen .push-watch-list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--push-border); }
+.push-ios-screen .push-watch-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; border-bottom: 1px solid var(--push-border); }
+.push-ios-screen .push-watch-list strong { display: block; color: var(--push-strong); font-size: 14px; font-weight: 500; }
+.push-ios-screen .push-watch-list small { display: block; color: var(--push-muted); font-size: 11px; }
+.push-ios-screen .push-watch-list .push-text-button { min-height: 44px; }

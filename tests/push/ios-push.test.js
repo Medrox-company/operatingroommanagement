@@ -34,7 +34,7 @@ const {privateKey,publicKey}=generateKeyPairSync('ec',{namedCurve:'prime256v1'})
 function configure(){Object.assign(process.env,{PUSH_NOTIFICATIONS_ENABLED:'true',APNS_KEY_ID:'ABCDEFGHIJ',APNS_TEAM_ID:'1234567890',APNS_BUNDLE_ID:'operatingroom.eu',APNS_ENVIRONMENT:'sandbox',APNS_PRIVATE_KEY:privateKey.export({type:'pkcs8',format:'pem'})});}
 function apnsHarness(status=200){
   const requests=[];
-  const api=compile('lib/apns.ts',{'server-only':{},'./push-preferences':prefs,'./mobile-room-phase-visual':compile('lib/mobile-room-phase-visual.ts'),'node:http2':{connect(host){const client=new EventEmitter();client.destroy=()=>{};client.request=headers=>{const req=new EventEmitter();req.end=body=>{requests.push({host,headers,body:JSON.parse(body)});queueMicrotask(()=>{req.emit('response',{':status':status});req.emit('end');});};return req;};return client;}}});
+  const api=compile('lib/apns.ts',{'server-only':{},'./push-preferences':prefs,'./mobile-room-phase-visual':compile('lib/mobile-room-phase-visual.ts'),'./phase-style':compile('lib/phase-style.ts'),'node:http2':{connect(host){const client=new EventEmitter();client.destroy=()=>{};client.request=headers=>{const req=new EventEmitter();req.end=body=>{requests.push({host,headers,body:JSON.parse(body)});queueMicrotask(()=>{req.emit('response',{':status':status});req.emit('end');});};return req;};return client;}}});
   return {...api,requests};
 }
 test('APNs stays off until explicitly configured and signs a correct ES256 provider JWT',()=>{

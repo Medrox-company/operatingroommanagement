@@ -3,6 +3,7 @@ import { createPrivateKey, sign } from 'node:crypto';
 import { connect, type ClientHttp2Session } from 'node:http2';
 import { PUSH_TONES, type PushEvent, type PushTone } from './push-preferences';
 import { mobileRoomPhaseVisual } from './mobile-room-phase-visual';
+import { normalizePhaseColor, normalizePhaseIcon } from './phase-style';
 
 export function apnsConfigured() {
   return process.env.PUSH_NOTIFICATIONS_ENABLED === 'true' && /^[A-Z0-9]{10}$/.test(process.env.APNS_KEY_ID || '')
@@ -31,17 +32,9 @@ export function apnsAuthorization(now = Date.now()): string {
  * Musí se shodovat s `RoomNotificationContent.category` ve Swiftu. */
 export const APNS_ROOM_EVENT_CATEGORY = 'MEDROX_ROOM_EVENT';
 /** Barva fáze z nastavení nemocnice jako #RRGGBB; cokoli jiného se do zprávy nepošle. */
-export function apnsPhaseColor(value: string | null | undefined): string | undefined {
-  const color = value?.trim() ?? '';
-  if (/^#[\da-f]{6}$/i.test(color)) return color.toUpperCase();
-  if (/^#[\da-f]{3}$/i.test(color)) return `#${[...color.slice(1)].map(digit => digit + digit).join('')}`.toUpperCase();
-  return undefined;
-}
+export const apnsPhaseColor = normalizePhaseColor;
 /** Ikona statusu z nastavení nemocnice (název ikony Lucide). Výchozí „activity“ nenese význam, proto se neposílá. */
-export function apnsPhaseIcon(value: string | null | undefined): string | undefined {
-  const icon = value?.trim().toLowerCase() ?? '';
-  return icon.length <= 40 && icon !== 'activity' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(icon) ? icon : undefined;
-}
+export const apnsPhaseIcon = normalizePhaseIcon;
 /** Vzhled fáze z nastavení nemocnice pro upozornění na hodinkách. */
 export interface ApnsPhaseStyle { color?: string | null; icon?: string | null }
 /** No patient names, custom messages or clinical payloads on a locked phone. */

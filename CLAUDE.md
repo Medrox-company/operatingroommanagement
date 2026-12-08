@@ -124,11 +124,24 @@ výrazy. Důsledky:
 - **Aplikace pro Apple Watch** (větev `medrox_op_room_ver_0_4`, od 8. 12. 2026,
   zatím nesloučená): cíl `OperatingroomWatch` ve složce `ios/App/Watch`,
   identifikátor `operatingroom.eu.watchkitapp`, přibalená k aplikaci pro
-  iPhone. Nemá přihlášení ani data, jen vlastní vzhled upozornění, která
-  iPhone přeposílá na hodinky (kategorie `MEDROX_ROOM_EVENT` z `lib/apns.ts`,
-  barva a ikona fáze z `workflow_statuses`, druh fáze z
-  `mobileRoomPhaseVisual`). Vzhled podle aplikace Cvičení: černé pozadí se
+  iPhone. Vlastní vzhled upozornění, která iPhone přeposílá na hodinky
+  (kategorie `MEDROX_ROOM_EVENT` z `lib/apns.ts`, barva a ikona fáze z
+  `workflow_statuses`, druh fáze z `mobileRoomPhaseVisual`), funguje i bez
+  spárování. Vzhled podle aplikace Cvičení: černé pozadí se
   září v barvě fáze, tematická ikona, název sálu vždy na jednom řádku.
+  **Ovládání z hodinek** (8. 12. 2026): hodinky ukážou šestimístný kód,
+  uživatel ho zadá v aplikaci (Upozornění → Apple Watch,
+  `components/WatchPairingCard.tsx`) a hodinky dostanou vlastní klíč na
+  30 dní (v DB jen otisk, `scripts/26-apple-watch.sql`). Server
+  (`lib/watch-server.ts`) při každém požadavku znovu ověří účet (aktivní,
+  stejná role, heslo nezměněné od spárování), přístup k nemocnici a modul
+  `dashboard`. Hodinky vidí přehled sálů (fáze, barva, ikona, doba fáze —
+  nic o pacientech) a smí jen „Další fáze“ s potvrzením: stejná pravidla
+  jako detail sálu (`lib/watch-rooms.ts`), stejný zápis
+  (`lib/room-step-transition.ts`), podmíněný revizí, kterou uživatel viděl.
+  Akutní stav, pauzu ani zámek hodinky nemění. Zkouška v simulátoru jen
+  proti místnímu serveru se smyšlenými daty (klíč `WatchAPIBaseURL` platí
+  jen v ladicím sestavení pro simulátor).
   `MARKETING_VERSION` a
   `CURRENT_PROJECT_VERSION` musí být u hodinek stejné jako u iPhonu, hlídá to
   `tests/mobile/ios-watch-app.test.js`. Ověřovací sestavení používá
@@ -142,6 +155,7 @@ výrazy. Důsledky:
 | `scripts/cleanup-anesthesiologist-column.sql` | odstranění `anesthesiologist_id`; **až po nasazení** verze, která ho nečte |
 | `scripts/check-schedules-usage.sql` | pouze čtení — ověří, jestli se rozpis sálů plní |
 | `scripts/check-security-grants.sql` | pouze čtení — vypíše práva a RLS politiky; podklad pro zpřísnění (audit 2026-10) |
+| `scripts/26-apple-watch.sql` | tabulky `watch_pairings` a `watch_devices` pro ovládání z Apple Watch (jen service_role); bez nich párování ohlásí chybějící tabulky |
 
 ## Domluvená rozhodnutí
 

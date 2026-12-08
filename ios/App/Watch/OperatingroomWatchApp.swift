@@ -2,15 +2,16 @@ import SwiftUI
 import UserNotifications
 import WatchKit
 
-/// Aplikace pro Apple Watch. Nemá přihlášení ani vlastní data: zobrazuje upozornění,
-/// která iPhone přeposílá na hodinky, ve vlastním vzhledu (RoomNotificationController).
+/// Aplikace pro Apple Watch. Upozornění, která iPhone přeposílá na hodinky, ukazuje
+/// ve vlastním vzhledu (RoomNotificationController) i bez spárování. Po spárování
+/// kódem z aplikace (WatchStore) ukazuje fáze sálů a umí posunout sál na další fázi.
 @main
 struct OperatingroomWatchApp: App {
     @WKApplicationDelegateAdaptor(WatchAppDelegate.self) private var appDelegate
 
     var body: some Scene {
         WindowGroup {
-            HomeView()
+            WatchRootView()
         }
         WKNotificationScene(controller: RoomNotificationController.self, category: RoomNotificationContent.category)
     }
@@ -53,30 +54,5 @@ final class NotificationTapHandler: NSObject, UNUserNotificationCenterDelegate {
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
         [.banner, .list, .sound]
-    }
-}
-
-struct HomeView: View {
-    @ObservedObject private var store = LastNotificationStore.shared
-
-    var body: some View {
-        ScrollView {
-            if let content = store.content {
-                RoomNotificationCard(content: content)
-            } else {
-                VStack(alignment: .leading, spacing: 8) {
-                    Image(systemName: "bell.badge.fill")
-                        .font(.title2)
-                        .foregroundStyle(.white)
-                        .accessibilityHidden(true)
-                    Text("Upozornění ze sálů")
-                        .font(.headline)
-                    Text("Sály a fáze si vyberete v aplikaci Operatingroom Manager na iPhonu, v části Upozornění. Hodinky je ukážou, když je iPhone zamčený.")
-                        .font(.footnote)
-                        .foregroundStyle(.white.opacity(0.75))
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
     }
 }

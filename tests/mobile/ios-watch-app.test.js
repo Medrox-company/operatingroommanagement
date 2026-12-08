@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 
 // Aplikace pro Apple Watch je přibalená k aplikaci pro iPhone a Xcode Cloud ji
@@ -95,4 +95,29 @@ test('každá fáze a provozní událost má na hodinkách tematickou ikonu', ()
   const seeded = [...read('scripts/03-create-workflow-statuses.sql').matchAll(/'#[0-9A-F]{6}', '([a-z0-9-]+)'\)/gi)].map(match => match[1]);
   assert.ok(seeded.length >= 10);
   for (const icon of seeded) assert.ok(configured.has(icon), `ikona statusu ${icon} z nastavení nemá obdobu na hodinkách`);
+});
+
+test('hodinky volají jen existující trasy app/api/watch a produkční adresu mění jen ladicí sestavení v simulátoru', () => {
+  const api = read(`${watchDir}/WatchAPI.swift`);
+  assert.match(api, /static let productionBaseURL = URL\(string: "https:\/\/www\.operatingroom\.eu"\)!/);
+  const paths = [...api.matchAll(/request\("(api\/watch\/[a-z/]+)"/g)].map(match => match[1]);
+  assert.deepEqual([...new Set(paths)].sort(), ['api/watch/advance', 'api/watch/device', 'api/watch/pair/poll', 'api/watch/pair/start', 'api/watch/rooms']);
+  for (const path of paths) assert.ok(existsSync(new URL(`../../app/${path}/route.ts`, import.meta.url)), `chybí trasa ${path}`);
+  const overrides = watchSources.match(/WatchAPIBaseURL/g) ?? [];
+  assert.ok(overrides.length >= 1);
+  assert.match(api, /#if DEBUG && targetEnvironment\(simulator\)\n[^#]*forKey: "WatchAPIBaseURL"[^#]*#endif/);
+  assert.equal(api.match(/forKey: "WatchAPIBaseURL"/g).length, 1, 'adresa serveru se jinde přepsat nesmí');
+});
+
+test('klíč hodinek je jen v Klíčence tohoto zařízení a přechod fáze vždy potvrzuje uživatel', () => {
+  const api = read(`${watchDir}/WatchAPI.swift`);
+  assert.match(api, /kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly/);
+  assert.doesNotMatch(watchSources, /UserDefaults[^\n]*(token|Token)/);
+  const views = read(`${watchDir}/WatchViews.swift`);
+  // Jediné volání přechodu je v akci potvrzovacího dialogu.
+  assert.equal((views.match(/await advance\(room\)/g) ?? []).length, 1);
+  assert.match(views, /confirmationDialog\("Posunout sál\?"[\s\S]*?Button\("Potvrdit"\) \{ Task \{ await advance\(room\) \} \}/);
+  assert.equal((watchSources.match(/WatchAPI\.advance\(/g) ?? []).length, 1);
+  // Hodinky posílají jen sál, fázi a revizi, kterou uživatel viděl; akutní stav, pauzu ani zámek nemění.
+  assert.match(api, /let body: \[String: Any\] = \["roomId": room\.id, "fromIndex": room\.stepIndex, "stateRevision": revision\]/);
 });
