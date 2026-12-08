@@ -58,7 +58,17 @@ výrazy. Důsledky:
 - **Merge do `main` = automatické produkční nasazení** na Vercel (projekt
   `operatingroom`, doména operatingroom.eu). Push do jiné větve vytvoří jen
   náhledové nasazení chráněné přihlášením do Vercelu.
-- Poslední produkční nasazení: 7. 12. 2026 z `main` (PR #204, commit
+- Poslední produkční nasazení: 8. 12. 2026 z `main` (PR #205, commit
+  `044ddd6`) — aplikace pro Apple Watch (vzhled upozornění, ovládání sálů).
+  Vercel nasazení prošlo; `GET /api/watch/rooms` bez klíče vrací 401
+  „Hodinky nejsou spárované.“, `POST /api/watch/pair/confirm` bez relace 401.
+  Xcode Cloud build 33 (1.0.5) selhal na podepisování („Exporting for App
+  Store Distribution failed“): identifikátor hodinek
+  `operatingroom.eu.watchkitapp` nebyl v Apple Developer → Identifiers
+  zaregistrovaný (jsou tam jen `operatingroom.eu` a
+  `eu.operatingroom.operatingroommanager`). Po registraci spustit v Xcode
+  Cloud Rebuild. Nová verze pro iPhone tedy zatím v TestFlightu není.
+  Předtím 7. 12. 2026 z `main` (PR #204, commit
   `8494518`) — automatické ukončení úklidu po 30 min na serveru; Vercel
   nasazení prošlo, `GET /api/rooms/cleaning-auto-finish` bez tokenu vrací
   401. Týž večer na pokyn uživatele spuštěn v SQL Editoru
@@ -121,8 +131,8 @@ výrazy. Důsledky:
   prošel). Číslo buildu
   přiděluje Xcode Cloud sám. Před dalším vydáním ověř verzi v App Store
   Connect → TestFlight.
-- **Aplikace pro Apple Watch** (větev `medrox_op_room_ver_0_4`, od 8. 12. 2026,
-  zatím nesloučená): cíl `OperatingroomWatch` ve složce `ios/App/Watch`,
+- **Aplikace pro Apple Watch** (větev `medrox_op_room_ver_0_4`, v `main` od
+  8. 12. 2026, PR #205): cíl `OperatingroomWatch` ve složce `ios/App/Watch`,
   identifikátor `operatingroom.eu.watchkitapp`, přibalená k aplikaci pro
   iPhone. Vlastní vzhled upozornění, která iPhone přeposílá na hodinky
   (kategorie `MEDROX_ROOM_EVENT` z `lib/apns.ts`, barva a ikona fáze z
@@ -148,7 +158,9 @@ výrazy. Důsledky:
   `watch_devices` (`scripts/26-apple-watch.sql`) jsou v produkční databázi
   od 8. 12. 2026 (spuštěno v SQL Editoru na pokyn uživatele; ověřeno: RLS
   zapnuté bez politik, žádná práva anon/authenticated, service_role plná
-  práva, 6 indexů, 0 řádků). Kód, který je používá, zatím není nasazený.
+  práva, 6 indexů, 0 řádků).
+  Identifikátor hodinek musí být zaregistrovaný v Apple Developer →
+  Identifiers, Xcode Cloud ho sám nevytvoří.
   `MARKETING_VERSION` a
   `CURRENT_PROJECT_VERSION` musí být u hodinek stejné jako u iPhonu, hlídá to
   `tests/mobile/ios-watch-app.test.js`. Ověřovací sestavení používá
