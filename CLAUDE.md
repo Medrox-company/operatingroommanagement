@@ -65,9 +65,10 @@ výrazy. Důsledky:
   Xcode Cloud build 33 (1.0.5) selhal na podepisování („Exporting for App
   Store Distribution failed“): identifikátor hodinek
   `operatingroom.eu.watchkitapp` nebyl v Apple Developer → Identifiers
-  zaregistrovaný (jsou tam jen `operatingroom.eu` a
-  `eu.operatingroom.operatingroommanager`). Po registraci spustit v Xcode
-  Cloud Rebuild. Nová verze pro iPhone tedy zatím v TestFlightu není.
+  zaregistrovaný. Na pokyn uživatele zaregistrován (popis „Operatingroom
+  Watch“, tým 2J4JJ3SYPV) a build 34 ze stejného commitu prošel; v
+  TestFlightu je 1.0.5 (34) s hodinkami jako „Ready to Submit“, bez
+  přiřazené skupiny testerů.
   Předtím 7. 12. 2026 z `main` (PR #204, commit
   `8494518`) — automatické ukončení úklidu po 30 min na serveru; Vercel
   nasazení prošlo, `GET /api/rooms/cleaning-auto-finish` bez tokenu vrací
@@ -159,8 +160,8 @@ výrazy. Důsledky:
   od 8. 12. 2026 (spuštěno v SQL Editoru na pokyn uživatele; ověřeno: RLS
   zapnuté bez politik, žádná práva anon/authenticated, service_role plná
   práva, 6 indexů, 0 řádků).
-  Identifikátor hodinek musí být zaregistrovaný v Apple Developer →
-  Identifiers, Xcode Cloud ho sám nevytvoří.
+  Identifikátor hodinek je v Apple Developer → Identifiers zaregistrovaný
+  od 8. 12. 2026 (Xcode Cloud ho sám nevytvoří).
   `MARKETING_VERSION` a
   `CURRENT_PROJECT_VERSION` musí být u hodinek stejné jako u iPhonu, hlídá to
   `tests/mobile/ios-watch-app.test.js`. Ověřovací sestavení používá
