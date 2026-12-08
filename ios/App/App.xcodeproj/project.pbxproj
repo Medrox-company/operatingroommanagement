@@ -20,7 +20,30 @@
 		C7D40AE8A2C9037E09125501 /* medrox-chime.wav in Resources */ = {isa = PBXBuildFile; fileRef = C7D40AE8A2C9037E09125401 /* medrox-chime.wav */; };
 		C7D40AE8A2C9037E09125502 /* medrox-double.wav in Resources */ = {isa = PBXBuildFile; fileRef = C7D40AE8A2C9037E09125402 /* medrox-double.wav */; };
 		C7D40AE8A2C9037E09125503 /* medrox-signal.wav in Resources */ = {isa = PBXBuildFile; fileRef = C7D40AE8A2C9037E09125403 /* medrox-signal.wav */; };
+		D7A1E001000000000000000B /* OperatingroomWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = D7A1E0010000000000000002 /* OperatingroomWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		D7A1E001000000000000000C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D7A1E0010000000000000003;
+			remoteInfo = OperatingroomWatch;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		D7A1E001000000000000000A /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				D7A1E001000000000000000B /* OperatingroomWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
@@ -38,13 +61,27 @@
 		C7D40AE8A2C9037E09125401 /* medrox-chime.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; name = "medrox-chime.wav"; path = "../../../public/notification-sounds/medrox-chime.wav"; sourceTree = "<group>"; };
 		C7D40AE8A2C9037E09125402 /* medrox-double.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; name = "medrox-double.wav"; path = "../../../public/notification-sounds/medrox-double.wav"; sourceTree = "<group>"; };
 		C7D40AE8A2C9037E09125403 /* medrox-signal.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; name = "medrox-signal.wav"; path = "../../../public/notification-sounds/medrox-signal.wav"; sourceTree = "<group>"; };
+		D7A1E0010000000000000002 /* OperatingroomWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OperatingroomWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		D7A1E0010000000000000001 /* Watch */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Watch;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		504EC3011FED79650016851F /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			files = (
 				4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */,
+			);
+		};
+		D7A1E0010000000000000005 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
 			);
 		};
 /* End PBXFrameworksBuildPhase section */
@@ -55,6 +92,7 @@
 			children = (
 				958DCC722DB07C7200EA8C5F /* debug.xcconfig */,
 				504EC3061FED79650016851F /* App */,
+				D7A1E0010000000000000001 /* Watch */,
 				504EC3051FED79650016851F /* Products */,
 			);
 			sourceTree = "<group>";
@@ -63,6 +101,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				D7A1E0010000000000000002 /* OperatingroomWatch.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -97,8 +136,12 @@
 				504EC3001FED79650016851F /* Sources */,
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
+				D7A1E001000000000000000A /* Embed Watch Content */,
 			);
 			buildRules = (
+			);
+			dependencies = (
+				D7A1E001000000000000000D /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -106,6 +149,24 @@
 			);
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
+			productType = "com.apple.product-type.application";
+		};
+		D7A1E0010000000000000003 /* OperatingroomWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D7A1E0010000000000000007 /* Build configuration list for PBXNativeTarget "OperatingroomWatch" */;
+			buildPhases = (
+				D7A1E0010000000000000004 /* Sources */,
+				D7A1E0010000000000000005 /* Frameworks */,
+				D7A1E0010000000000000006 /* Resources */,
+			);
+			buildRules = (
+			);
+			fileSystemSynchronizedGroups = (
+				D7A1E0010000000000000001 /* Watch */,
+			);
+			name = OperatingroomWatch;
+			productName = OperatingroomWatch;
+			productReference = D7A1E0010000000000000002 /* OperatingroomWatch.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -126,6 +187,9 @@
 							com.apple.Push = { enabled = 1; };
 						};
 					};
+					D7A1E0010000000000000003 = {
+						CreatedOnToolsVersion = 26.3;
+					};
 				};
 			};
 			buildConfigurationList = 504EC2FF1FED79650016851F /* Build configuration list for PBXProject "App" */;
@@ -145,6 +209,7 @@
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
+				D7A1E0010000000000000003 /* OperatingroomWatch */,
 			);
 		};
 /* End PBXProject section */
@@ -165,6 +230,11 @@
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
 			);
 		};
+		D7A1E0010000000000000006 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+			);
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -175,7 +245,20 @@
 				A1B2C3D4E5F60718293A4B5D /* SceneDelegate.swift in Sources */,
 			);
 		};
+		D7A1E0010000000000000004 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		D7A1E001000000000000000D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D7A1E0010000000000000003 /* OperatingroomWatch */;
+			targetProxy = D7A1E001000000000000000C /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
 		504EC30B1FED79650016851F /* Main.storyboard */ = {
@@ -366,6 +449,58 @@
 			};
 			name = Release;
 		};
+		D7A1E0010000000000000008 /* Debug configuration for PBXNativeTarget "OperatingroomWatch" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Operatingroom;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = operatingroom.eu;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.5;
+				PRODUCT_BUNDLE_IDENTIFIER = operatingroom.eu.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		D7A1E0010000000000000009 /* Release configuration for PBXNativeTarget "OperatingroomWatch" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Operatingroom;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = operatingroom.eu;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.5;
+				PRODUCT_BUNDLE_IDENTIFIER = operatingroom.eu.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -382,6 +517,14 @@
 			buildConfigurations = (
 				504EC3171FED79650016851F /* Debug configuration for PBXNativeTarget "App" */,
 				504EC3181FED79650016851F /* Release configuration for PBXNativeTarget "App" */,
+			);
+			defaultConfigurationName = Release;
+		};
+		D7A1E0010000000000000007 /* Build configuration list for PBXNativeTarget "OperatingroomWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D7A1E0010000000000000008 /* Debug configuration for PBXNativeTarget "OperatingroomWatch" */,
+				D7A1E0010000000000000009 /* Release configuration for PBXNativeTarget "OperatingroomWatch" */,
 			);
 			defaultConfigurationName = Release;
 		};

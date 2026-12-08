@@ -41,6 +41,7 @@ async function harness(mobile = true, nativeIos = false) {
     './alerts/AlertsDashboard': { AlertsDashboard: 'alerts-dashboard' },
     '../hooks/useMediaQuery': { useMediaQuery: () => mobile },
     './mobile/MobileShell': { MobileHeader: () => null },
+    './WatchPairingCard': { WatchPairingCard: 'watch-pairing-card' },
     '../contexts/AuthContext': { useAuth: () => ({ user: { id: 'user', name: 'Test', role: 'admin' } }), ROLE_LABELS: { admin: 'Admin' } },
     '../contexts/HospitalContext': { useHospital: () => ({ activeHospitalId: 'hospital' }) },
     '../contexts/WorkflowStatusesContext': { useWorkflowStatusesContext: () => ({ workflowStatuses: [{ id: 'ready', name: 'Ready', accent_color: '#aaa' }, { id: 'arrival', name: 'Arrival', accent_color: '#bbb' }] }) },

@@ -9,6 +9,7 @@ import { Bell, BellOff, Smartphone, Save, Trash2, Search, Check, ChevronDown, Ac
 import { AlertsDashboard, type AlertRoom } from './alerts/AlertsDashboard';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { MobileHeader } from './mobile/MobileShell';
+import { WatchPairingCard } from './WatchPairingCard';
 import { useAuth, ROLE_LABELS } from '../contexts/AuthContext';
 import { useHospital } from '../contexts/HospitalContext';
 import { useWorkflowStatusesContext } from '../contexts/WorkflowStatusesContext';
@@ -244,6 +245,8 @@ export default function PushNotificationSettings({ rooms }: { rooms: OperatingRo
         {tr(!busy && !device && error && <button type="button" className="push-button" onClick={() => setLoadAttempt(n => n + 1)}>{tr("Zkusit znovu načíst nastavení")}</button>)}
       </section>
         </details>
+
+        <WatchPairingCard />
 
         <section ref={editorRef} tabIndex={-1} className="push-editor m-unified-card" aria-labelledby="push-editor-title">
           <h2 id="push-editor-title" className="sr-only">{tr("Upozornění pro ")}{tr(activeRoom?.name || 'operační sál')}</h2>
