@@ -141,7 +141,11 @@ výrazy. Důsledky:
   (`lib/room-step-transition.ts`), podmíněný revizí, kterou uživatel viděl.
   Akutní stav, pauzu ani zámek hodinky nemění. Zkouška v simulátoru jen
   proti místnímu serveru se smyšlenými daty (klíč `WatchAPIBaseURL` platí
-  jen v ladicím sestavení pro simulátor).
+  jen v ladicím sestavení pro simulátor). Tabulky `watch_pairings` a
+  `watch_devices` (`scripts/26-apple-watch.sql`) jsou v produkční databázi
+  od 8. 12. 2026 (spuštěno v SQL Editoru na pokyn uživatele; ověřeno: RLS
+  zapnuté bez politik, žádná práva anon/authenticated, service_role plná
+  práva, 6 indexů, 0 řádků). Kód, který je používá, zatím není nasazený.
   `MARKETING_VERSION` a
   `CURRENT_PROJECT_VERSION` musí být u hodinek stejné jako u iPhonu, hlídá to
   `tests/mobile/ios-watch-app.test.js`. Ověřovací sestavení používá
@@ -155,7 +159,6 @@ výrazy. Důsledky:
 | `scripts/cleanup-anesthesiologist-column.sql` | odstranění `anesthesiologist_id`; **až po nasazení** verze, která ho nečte |
 | `scripts/check-schedules-usage.sql` | pouze čtení — ověří, jestli se rozpis sálů plní |
 | `scripts/check-security-grants.sql` | pouze čtení — vypíše práva a RLS politiky; podklad pro zpřísnění (audit 2026-10) |
-| `scripts/26-apple-watch.sql` | tabulky `watch_pairings` a `watch_devices` pro ovládání z Apple Watch (jen service_role); bez nich párování ohlásí chybějící tabulky |
 
 ## Domluvená rozhodnutí
 
