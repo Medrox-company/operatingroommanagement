@@ -26,13 +26,24 @@ export function apnsAuthorization(now = Date.now()): string {
   cached = { jwt: `${content}.${signature}`, at: now, key };
   return cached.jwt;
 }
-/** No patient names, custom messages or clinical payloads on a locked phone. */
-export function apnsPayload(event: PushEvent, sound: boolean, tone?: PushTone) {
-  const soundFile = PUSH_TONES.find(option => option.id === tone)?.file ?? 'default';
-  return { aps: { alert: { title: event.room_name.slice(0, 120), body: event.label.slice(0, 180) }, ...(sound ? { sound: soundFile } : {}), 'thread-id': `${event.hospital_id}:${event.room_id}` },
-    roomId: event.room_id, hospitalId: event.hospital_id, eventId: event.id };
+/** Kategorie, podle které aplikace pro hodinky (ios/App/Watch) vykreslí vlastní vzhled upozornění.
+ * Musí se shodovat s `RoomNotificationContent.category` ve Swiftu. */
+export const APNS_ROOM_EVENT_CATEGORY = 'MEDROX_ROOM_EVENT';
+/** Barva fáze z nastavení nemocnice jako #RRGGBB; cokoli jiného se do zprávy nepošle. */
+export function apnsPhaseColor(value: string | null | undefined): string | undefined {
+  const color = value?.trim() ?? '';
+  if (/^#[\da-f]{6}$/i.test(color)) return color.toUpperCase();
+  if (/^#[\da-f]{3}$/i.test(color)) return `#${[...color.slice(1)].map(digit => digit + digit).join('')}`.toUpperCase();
+  return undefined;
 }
-export async function sendApns(token: string, event: PushEvent, sound: boolean, tone?: PushTone): Promise<{ accepted: boolean; invalidToken: boolean; retry: boolean }> {
+/** No patient names, custom messages or clinical payloads on a locked phone. */
+export function apnsPayload(event: PushEvent, sound: boolean, tone?: PushTone, phaseColor?: string | null) {
+  const soundFile = PUSH_TONES.find(option => option.id === tone)?.file ?? 'default';
+  const color = event.kind === 'phase' ? apnsPhaseColor(phaseColor) : undefined;
+  return { aps: { alert: { title: event.room_name.slice(0, 120), body: event.label.slice(0, 180) }, ...(sound ? { sound: soundFile } : {}), 'thread-id': `${event.hospital_id}:${event.room_id}`, category: APNS_ROOM_EVENT_CATEGORY },
+    roomId: event.room_id, hospitalId: event.hospital_id, eventId: event.id, kind: event.kind, ...(color ? { phaseColor: color } : {}) };
+}
+export async function sendApns(token: string, event: PushEvent, sound: boolean, tone?: PushTone, phaseColor?: string | null): Promise<{ accepted: boolean; invalidToken: boolean; retry: boolean }> {
   if (!/^[a-f0-9]{64,200}$/i.test(token)) return { accepted: false, invalidToken: true, retry: false };
   const authorization = apnsAuthorization();
   return new Promise(resolve => {
@@ -51,6 +62,6 @@ export async function sendApns(token: string, event: PushEvent, sound: boolean, 
     req.on('data', () => {});
     req.on('error', () => finish());
     req.on('end', () => finish(status === 200, status === 410, status === 429 || status >= 500));
-    req.end(JSON.stringify(apnsPayload(event, sound, tone)));
+    req.end(JSON.stringify(apnsPayload(event, sound, tone, phaseColor)));
   });
 }

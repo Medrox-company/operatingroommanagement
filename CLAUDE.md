@@ -121,6 +121,16 @@ výrazy. Důsledky:
   prošel). Číslo buildu
   přiděluje Xcode Cloud sám. Před dalším vydáním ověř verzi v App Store
   Connect → TestFlight.
+- **Aplikace pro Apple Watch** (větev `medrox_op_room_ver_0_4`, od 8. 12. 2026,
+  zatím nesloučená): cíl `OperatingroomWatch` ve složce `ios/App/Watch`,
+  identifikátor `operatingroom.eu.watchkitapp`, přibalená k aplikaci pro
+  iPhone. Nemá přihlášení ani data, jen vlastní vzhled upozornění, která
+  iPhone přeposílá na hodinky (kategorie `MEDROX_ROOM_EVENT` z `lib/apns.ts`,
+  barva fáze z `workflow_statuses`). `MARKETING_VERSION` a
+  `CURRENT_PROJECT_VERSION` musí být u hodinek stejné jako u iPhonu, hlídá to
+  `tests/mobile/ios-watch-app.test.js`. Ověřovací sestavení používá
+  `-destination`, ne `-sdk iphonesimulator` (ten by hodinky sestavil pro
+  iPhone).
 
 ## Nespuštěné skripty
 

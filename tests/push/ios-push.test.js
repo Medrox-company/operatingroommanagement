@@ -49,6 +49,16 @@ test('APNs payload contains only the room/event identifiers and a generic label,
   const api=apnsHarness();const payload=api.apnsPayload({...event,patient:'Sensitive',custom_reason:'Sensitive',notice_message:'Sensitive'},false);
   assert.equal(payload.aps.alert.title,'Sál 5');assert.equal(payload.aps.alert.body,'Ukončení výkonu');assert.equal(payload.aps.sound,undefined);assert.ok(!JSON.stringify(payload).includes('Sensitive'));
 });
+test('hodinky dostanou kategorii vlastního vzhledu, druh události a jen ověřenou barvu fáze',()=>{
+  const api=apnsHarness();
+  const phase=api.apnsPayload(event,true,undefined,'#22c55e');
+  assert.equal(phase.aps.category,'MEDROX_ROOM_EVENT');assert.equal(phase.aps.category,api.APNS_ROOM_EVENT_CATEGORY);
+  assert.equal(phase.kind,'phase');assert.equal(phase.phaseColor,'#22C55E');
+  assert.equal(api.apnsPayload(event,true,undefined,'#0af').phaseColor,'#00AAFF');
+  for(const invalid of [null,undefined,'','red','#12345','#1234567','url(#x)','#22c55e; color:red'])assert.equal(api.apnsPayload(event,true,undefined,invalid).phaseColor,undefined);
+  const notice=api.apnsPayload({...event,kind:'emergency_on',label:'Aktivace stavu nouze'},true,undefined,'#22c55e');
+  assert.equal(notice.aps.category,'MEDROX_ROOM_EVENT');assert.equal(notice.kind,'emergency_on');assert.equal(notice.phaseColor,undefined,'barva fáze patří jen k přechodu fáze');
+});
 test('notification tones use bundled audio, preserve the legacy default and respect the sound switch', async () => {
   configure();
   const api = apnsHarness();
@@ -68,12 +78,13 @@ test('every phase and operational notification identifies its originating room i
   const kinds=[['phase','Ukončení výkonu'],...prefs.PUSH_EVENTS];
   for(const room of rooms)for(const [kind,label]of kinds){
     const source={...event,id:randomUUID(),room_id:room.id,room_name:room.name,kind,label};
-    const result=await api.sendApns('a'.repeat(64),source,false);
+    const result=await api.sendApns('a'.repeat(64),source,false,undefined,'#22C55E');
     assert.equal(result.accepted,true);
     const payload=api.requests.at(-1).body;
     assert.deepEqual(payload.aps.alert,{title:room.name,body:label});
     assert.equal(payload.roomId,room.id);
     assert.equal(payload.aps['thread-id'],`${event.hospital_id}:${room.id}`);
+    assert.equal(payload.phaseColor,kind==='phase'?'#22C55E':undefined);
   }
 });
 test('APNs delivery distinguishes acceptance, invalid token, and retryable failures',async()=>{
@@ -138,11 +149,19 @@ test('dispatcher uses current device preferences, cancels revoked selections, an
   for(const mode of ['accepted','disabled','changed-rule','expired-token','retry']){
     let sent=0;const updates=[];
     const currentPreferences = { ...preference, tone: 'double', rules: mode === 'changed-rule' ? [] : preference.rules };
-    const db={rpc:async name=>({error:null,data:name==='claim_ios_push_batch'?[{deliveryId:'job',leaseId:'lease',deviceId:'device',token:'a'.repeat(64),preferences:preference,event}]:null}),from(table){let mutation;const query={select(){return query;},eq(){return query;},update(v){mutation=v;return query;},maybeSingle:async()=>({data:{enabled:mode!=='disabled',token:'a'.repeat(64),preferences:currentPreferences},error:null}),then(resolve){updates.push({table,...mutation});return Promise.resolve({error:null}).then(resolve);}};return query;}};
-    const api=compile('app/api/notifications/push/dispatch/route.ts',{'next/server':{NextResponse:ResponseMock},'@/lib/supabase-server':{getSupabaseAdmin:()=>db},'@/lib/apns':{apnsConfigured:()=>true,sendApns:async (_token,_event,sound,tone)=>{sent++;assert.equal(sound,true);assert.equal(tone,'double');return{accepted:mode==='accepted',retry:mode==='retry',invalidToken:mode==='expired-token'};}},'@/lib/push-preferences':prefs});
+    const db={rpc:async name=>({error:null,data:name==='claim_ios_push_batch'?[{deliveryId:'job',leaseId:'lease',deviceId:'device',token:'a'.repeat(64),preferences:preference,event}]:null}),from(table){let mutation;const query={select(){return query;},eq(){return query;},update(v){mutation=v;return query;},in(column,values){assert.equal(table,'workflow_statuses');assert.equal(column,'id');assert.deepEqual(values,['end']);return query;},maybeSingle:async()=>({data:{enabled:mode!=='disabled',token:'a'.repeat(64),preferences:currentPreferences},error:null}),then(resolve){if(table==='workflow_statuses')return Promise.resolve({error:null,data:[{id:'end',color:'#22c55e',accent_color:null}]}).then(resolve);updates.push({table,...mutation});return Promise.resolve({error:null}).then(resolve);}};return query;}};
+    const api=compile('app/api/notifications/push/dispatch/route.ts',{'next/server':{NextResponse:ResponseMock},'@/lib/supabase-server':{getSupabaseAdmin:()=>db},'@/lib/apns':{apnsConfigured:()=>true,apnsPhaseColor:value=>/^#[\da-f]{6}$/i.test(value??'')?value.toUpperCase():undefined,sendApns:async (_token,_event,sound,tone,phaseColor)=>{sent++;assert.equal(sound,true);assert.equal(tone,'double');assert.equal(phaseColor,'#22C55E');return{accepted:mode==='accepted',retry:mode==='retry',invalidToken:mode==='expired-token'};}},'@/lib/push-preferences':prefs});
     const response=await api.GET(new Request('https://test/',{headers:{authorization:'Bearer '+secret}}));assert.equal(response.status,200);
     assert.equal(sent,['disabled','changed-rule'].includes(mode)?0:1);
     assert.equal(updates[0].state,mode==='accepted'?'accepted':mode==='retry'?'pending':['disabled','changed-rule'].includes(mode)?'cancelled':'failed');
     if(mode==='expired-token')assert.ok(updates.some(x=>x.table==='push_devices'&&x.enabled===false&&x.token===null));
   }
+});
+test('když barvu fáze nejde načíst, upozornění odejde bez ní',async()=>{
+  const secret='x'.repeat(48);process.env.PUSH_DISPATCH_SECRET=secret;
+  const colors=[];
+  const db={rpc:async name=>({error:null,data:name==='claim_ios_push_batch'?[{deliveryId:'job',leaseId:'lease',deviceId:'device',token:'a'.repeat(64),preferences:preference,event}]:null}),from(){const query={select(){return query;},eq(){return query;},update(){return query;},in(){throw Error('Databáze barev nedostupná');},maybeSingle:async()=>({data:{enabled:true,token:'a'.repeat(64),preferences:preference},error:null}),then(resolve){return Promise.resolve({error:null}).then(resolve);}};return query;}};
+  const api=compile('app/api/notifications/push/dispatch/route.ts',{'next/server':{NextResponse:ResponseMock},'@/lib/supabase-server':{getSupabaseAdmin:()=>db},'@/lib/apns':{apnsConfigured:()=>true,apnsPhaseColor:()=>undefined,sendApns:async(_t,_e,_s,_tone,phaseColor)=>{colors.push(phaseColor);return{accepted:true,retry:false,invalidToken:false};}},'@/lib/push-preferences':prefs});
+  const response=await api.GET(new Request('https://test/',{headers:{authorization:'Bearer '+secret}}));
+  assert.equal(response.status,200);assert.deepEqual(colors,[undefined]);
 });

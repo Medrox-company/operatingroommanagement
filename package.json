@@ -18,7 +18,7 @@
     "mobile:build": "vite build --config vite.mobile.config.ts",
     "mobile:sync": "npm run mobile:build && npm exec cap sync",
     "ios:sync": "npm run mobile:build && npm exec cap sync ios",
-    "ios:verify": "npm run ios:sync && xcodebuild -project ios/App/App.xcodeproj -scheme App -sdk iphonesimulator -configuration Debug -derivedDataPath /tmp/orm-derived-data CODE_SIGNING_ALLOWED=NO build",
+    "ios:verify": "npm run ios:sync && xcodebuild -project ios/App/App.xcodeproj -scheme App -destination 'generic/platform=iOS Simulator' -configuration Debug -derivedDataPath /tmp/orm-derived-data CODE_SIGNING_ALLOWED=NO build",
     "ios:open": "npm exec cap open ios",
     "ios:build": "npm run ios:sync && npm run ios:open",
     "android:add": "npm exec cap add android",
