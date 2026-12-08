@@ -2,6 +2,7 @@ import 'server-only';
 import { createPrivateKey, sign } from 'node:crypto';
 import { connect, type ClientHttp2Session } from 'node:http2';
 import { PUSH_TONES, type PushEvent, type PushTone } from './push-preferences';
+import { mobileRoomPhaseVisual } from './mobile-room-phase-visual';
 
 export function apnsConfigured() {
   return process.env.PUSH_NOTIFICATIONS_ENABLED === 'true' && /^[A-Z0-9]{10}$/.test(process.env.APNS_KEY_ID || '')
@@ -36,14 +37,25 @@ export function apnsPhaseColor(value: string | null | undefined): string | undef
   if (/^#[\da-f]{3}$/i.test(color)) return `#${[...color.slice(1)].map(digit => digit + digit).join('')}`.toUpperCase();
   return undefined;
 }
-/** No patient names, custom messages or clinical payloads on a locked phone. */
-export function apnsPayload(event: PushEvent, sound: boolean, tone?: PushTone, phaseColor?: string | null) {
-  const soundFile = PUSH_TONES.find(option => option.id === tone)?.file ?? 'default';
-  const color = event.kind === 'phase' ? apnsPhaseColor(phaseColor) : undefined;
-  return { aps: { alert: { title: event.room_name.slice(0, 120), body: event.label.slice(0, 180) }, ...(sound ? { sound: soundFile } : {}), 'thread-id': `${event.hospital_id}:${event.room_id}`, category: APNS_ROOM_EVENT_CATEGORY },
-    roomId: event.room_id, hospitalId: event.hospital_id, eventId: event.id, kind: event.kind, ...(color ? { phaseColor: color } : {}) };
+/** Ikona statusu z nastavení nemocnice (název ikony Lucide). Výchozí „activity“ nenese význam, proto se neposílá. */
+export function apnsPhaseIcon(value: string | null | undefined): string | undefined {
+  const icon = value?.trim().toLowerCase() ?? '';
+  return icon.length <= 40 && icon !== 'activity' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(icon) ? icon : undefined;
 }
-export async function sendApns(token: string, event: PushEvent, sound: boolean, tone?: PushTone, phaseColor?: string | null): Promise<{ accepted: boolean; invalidToken: boolean; retry: boolean }> {
+/** Vzhled fáze z nastavení nemocnice pro upozornění na hodinkách. */
+export interface ApnsPhaseStyle { color?: string | null; icon?: string | null }
+/** No patient names, custom messages or clinical payloads on a locked phone. */
+export function apnsPayload(event: PushEvent, sound: boolean, tone?: PushTone, phase?: ApnsPhaseStyle) {
+  const soundFile = PUSH_TONES.find(option => option.id === tone)?.file ?? 'default';
+  const isPhase = event.kind === 'phase';
+  const color = isPhase ? apnsPhaseColor(phase?.color) : undefined;
+  const icon = isPhase ? apnsPhaseIcon(phase?.icon) : undefined;
+  // Druh fáze podle názvu, stejně jako ikona na kartě sálu v mobilní aplikaci; hodinky podle něj volí ikonu.
+  const phaseKind = isPhase ? mobileRoomPhaseVisual({ name: event.label }).kind : undefined;
+  return { aps: { alert: { title: event.room_name.slice(0, 120), body: event.label.slice(0, 180) }, ...(sound ? { sound: soundFile } : {}), 'thread-id': `${event.hospital_id}:${event.room_id}`, category: APNS_ROOM_EVENT_CATEGORY },
+    roomId: event.room_id, hospitalId: event.hospital_id, eventId: event.id, kind: event.kind, ...(color ? { phaseColor: color } : {}), ...(phaseKind ? { phaseKind } : {}), ...(icon ? { phaseIcon: icon } : {}) };
+}
+export async function sendApns(token: string, event: PushEvent, sound: boolean, tone?: PushTone, phase?: ApnsPhaseStyle): Promise<{ accepted: boolean; invalidToken: boolean; retry: boolean }> {
   if (!/^[a-f0-9]{64,200}$/i.test(token)) return { accepted: false, invalidToken: true, retry: false };
   const authorization = apnsAuthorization();
   return new Promise(resolve => {
@@ -62,6 +74,6 @@ export async function sendApns(token: string, event: PushEvent, sound: boolean, 
     req.on('data', () => {});
     req.on('error', () => finish());
     req.on('end', () => finish(status === 200, status === 410, status === 429 || status >= 500));
-    req.end(JSON.stringify(apnsPayload(event, sound, tone, phaseColor)));
+    req.end(JSON.stringify(apnsPayload(event, sound, tone, phase)));
   });
 }

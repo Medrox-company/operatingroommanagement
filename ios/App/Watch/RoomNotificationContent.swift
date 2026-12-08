@@ -26,13 +26,19 @@ struct RoomNotificationContent: Equatable, Sendable {
     let label: String
     let kind: String
     let phaseColorHex: String?
+    /// Druh fáze podle jejího názvu (lib/mobile-room-phase-visual.ts), jen pro ikonu.
+    let phaseKind: String?
+    /// Ikona statusu z nastavení nemocnice (název ikony Lucide), záloha pro fáze, které název nepozná.
+    let phaseIcon: String?
     let date: Date?
 
-    init(roomName: String, label: String, kind: String, phaseColor: String?, date: Date?) {
+    init(roomName: String, label: String, kind: String, phaseColor: String?, phaseKind: String? = nil, phaseIcon: String? = nil, date: Date?) {
         self.roomName = roomName
         self.label = label
         self.kind = kind
         self.phaseColorHex = phaseColor.flatMap(RGBColor.init(hex:)) == nil ? nil : phaseColor
+        self.phaseKind = phaseKind
+        self.phaseIcon = phaseIcon
         self.date = date
     }
 
@@ -43,6 +49,8 @@ struct RoomNotificationContent: Equatable, Sendable {
             label: content.body,
             kind: content.userInfo["kind"] as? String ?? "",
             phaseColor: content.userInfo["phaseColor"] as? String,
+            phaseKind: content.userInfo["phaseKind"] as? String,
+            phaseIcon: content.userInfo["phaseIcon"] as? String,
             date: notification.date
         )
     }
@@ -68,14 +76,93 @@ struct RoomNotificationContent: Equatable, Sendable {
         return RGBColor(hex: hex) ?? RGBColor(hex: Self.neutralHex)!
     }
 
+    /// Tematická ikona statusu nebo události. U fáze rozhoduje její název stejně jako
+    /// u ikony na kartě sálu v mobilní aplikaci (MobileRoomOrbit); fázi, kterou název
+    /// nepozná, zastoupí ikona z nastavení nemocnice.
     var symbolName: String {
-        switch tone {
-        case .phase: return "arrow.right.circle.fill"
-        case .emergency: return "exclamationmark.triangle.fill"
-        case .limit: return "clock.fill"
-        case .other: return "bell.fill"
-        }
+        guard tone == .phase else { return Self.eventSymbols[kind] ?? "bell.fill" }
+        if let kind = phaseKind, let symbol = Self.phaseKindSymbols[kind] { return symbol }
+        if let icon = phaseIcon, let symbol = Self.configuredIconSymbols[icon] { return symbol }
+        return "arrow.right.circle.fill"
     }
+
+    static let phaseKindSymbols: [String: String] = [
+        "ready": "checkmark.circle.fill",
+        "preparation": "cross.case.fill",
+        "arrival": "bed.double.fill",
+        "anesthesia": "syringe.fill",
+        "anesthesia-end": "waveform.path.ecg",
+        "surgery": "scissors",
+        "surgery-end": "list.clipboard.fill",
+        "departure": "bed.double.fill",
+        "handover": "person.2.fill",
+        "cleaning": "bubbles.and.sparkles.fill",
+        "documentation": "doc.text.fill",
+    ]
+
+    /// Ikony Lucide z nastavení statusů převedené na SF Symbols.
+    static let configuredIconSymbols: [String: String] = [
+        "check-circle": "checkmark.circle.fill",
+        "check-circle-2": "checkmark.circle.fill",
+        "circle-check": "checkmark.circle.fill",
+        "check": "checkmark.circle.fill",
+        "truck": "bed.double.fill",
+        "bed": "bed.double.fill",
+        "bed-single": "bed.double.fill",
+        "bed-double": "bed.double.fill",
+        "heart-pulse": "waveform.path.ecg",
+        "heart": "heart.fill",
+        "scissors": "scissors",
+        "syringe": "syringe.fill",
+        "stethoscope": "stethoscope",
+        "sparkles": "bubbles.and.sparkles.fill",
+        "brush": "bubbles.and.sparkles.fill",
+        "phone": "phone.fill",
+        "phone-call": "phone.fill",
+        "user-check": "person.fill.checkmark",
+        "user": "person.fill",
+        "users": "person.2.fill",
+        "hand-helping": "person.2.fill",
+        "pause": "pause.circle.fill",
+        "pause-circle": "pause.circle.fill",
+        "shield-alert": "exclamationmark.shield.fill",
+        "shield-check": "checkmark.shield.fill",
+        "clipboard-check": "list.clipboard.fill",
+        "clipboard-list": "list.clipboard.fill",
+        "clipboard": "list.clipboard.fill",
+        "file-text": "doc.text.fill",
+        "clock": "clock.fill",
+        "timer": "timer",
+        "door-open": "door.left.hand.open",
+        "lock": "lock.fill",
+        "bell": "bell.fill",
+        "alert-triangle": "exclamationmark.triangle.fill",
+        "triangle-alert": "exclamationmark.triangle.fill",
+    ]
+
+    /// Provozní události (PUSH_EVENTS v lib/push-preferences.ts).
+    static let eventSymbols: [String: String] = [
+        "hygiene_on": "exclamationmark.shield.fill",
+        "hygiene_off": "checkmark.shield.fill",
+        "patient_called": "phone.fill",
+        "patient_arrived": "bed.double.fill",
+        "pause_on": "pause.circle.fill",
+        "pause_off": "play.circle.fill",
+        "time_limit": "clock.fill",
+        "phase_limit": "timer",
+        "working_hours": "moon.fill",
+        "expected_overtime": "hourglass",
+        "late_surgeon": "person.badge.clock.fill",
+        "late_anesthesiologist": "person.badge.clock.fill",
+        "late_arrival": "clock.badge.exclamationmark.fill",
+        "patient_not_ready": "person.fill.xmark",
+        "emergency_on": "exclamationmark.triangle.fill",
+        "emergency_off": "checkmark.circle.fill",
+        "room_locked": "lock.fill",
+        "room_unlocked": "lock.open.fill",
+        "room_message": "message.fill",
+        "other": "bell.fill",
+    ]
 }
 
 /// Barva zadaná jako #RRGGBB s výběrem čitelné barvy písma (kontrast alespoň 4,5:1).
@@ -112,4 +199,22 @@ struct RGBColor: Equatable, Sendable {
     }
 
     var readableText: Color { prefersDarkText ? .black : .white }
+
+    /// Tatáž barva zesvětlená tak, aby na černém pozadí měla kontrast alespoň 4,5:1.
+    /// Světlé barvy zůstanou beze změny, tmavé (např. tmavě modrá) se přimíchají k bílé.
+    var onBlack: RGBColor {
+        var mixed = self
+        var step = 0.0
+        while (mixed.luminance + 0.05) / 0.05 < 4.5 && step < 1 {
+            step += 0.05
+            mixed = RGBColor(red: red + (1 - red) * step, green: green + (1 - green) * step, blue: blue + (1 - blue) * step)
+        }
+        return mixed
+    }
+
+    init(red: Double, green: Double, blue: Double) {
+        self.red = red
+        self.green = green
+        self.blue = blue
+    }
 }

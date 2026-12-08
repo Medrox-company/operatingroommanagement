@@ -126,7 +126,10 @@ výrazy. Důsledky:
   identifikátor `operatingroom.eu.watchkitapp`, přibalená k aplikaci pro
   iPhone. Nemá přihlášení ani data, jen vlastní vzhled upozornění, která
   iPhone přeposílá na hodinky (kategorie `MEDROX_ROOM_EVENT` z `lib/apns.ts`,
-  barva fáze z `workflow_statuses`). `MARKETING_VERSION` a
+  barva a ikona fáze z `workflow_statuses`, druh fáze z
+  `mobileRoomPhaseVisual`). Vzhled podle aplikace Cvičení: černé pozadí se
+  září v barvě fáze, tematická ikona, název sálu vždy na jednom řádku.
+  `MARKETING_VERSION` a
   `CURRENT_PROJECT_VERSION` musí být u hodinek stejné jako u iPhonu, hlídá to
   `tests/mobile/ios-watch-app.test.js`. Ověřovací sestavení používá
   `-destination`, ne `-sdk iphonesimulator` (ten by hodinky sestavil pro

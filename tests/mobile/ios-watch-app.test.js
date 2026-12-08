@@ -75,3 +75,24 @@ test('ověřovací sestavení nepřepisuje SDK, aby se cíl hodinek sestavil pro
   assert.doesNotMatch(verify, /-sdk /);
   assert.match(verify, /-destination 'generic\/platform=iOS Simulator'/);
 });
+
+test('každá fáze a provozní událost má na hodinkách tematickou ikonu', () => {
+  const dictionary = name => {
+    const body = watchSources.match(new RegExp(`static let ${name}: \\[String: String\\] = \\[([\\s\\S]*?)\\n    \\]`))?.[1];
+    assert.ok(body, `chybí slovník ${name}`);
+    return new Set([...body.matchAll(/"([^"]+)": "[^"]+"/g)].map(match => match[1]));
+  };
+  const events = dictionary('eventSymbols');
+  const eventKinds = [...read('lib/push-preferences.ts').matchAll(/\['([a-z_]+)', '/g)].map(match => match[1]);
+  assert.ok(eventKinds.length >= 20);
+  for (const kind of eventKinds) assert.ok(events.has(kind), `událost ${kind} nemá ikonu`);
+
+  const phases = dictionary('phaseKindSymbols');
+  const phaseKinds = [...read('lib/mobile-room-phase-visual.ts').match(/MobileRoomPhaseVisualKind =([\s\S]*?);/)[1].matchAll(/'([a-z-]+)'/g)].map(match => match[1]);
+  for (const kind of phaseKinds.filter(kind => kind !== 'unknown')) assert.ok(phases.has(kind), `druh fáze ${kind} nemá ikonu`);
+
+  const configured = dictionary('configuredIconSymbols');
+  const seeded = [...read('scripts/03-create-workflow-statuses.sql').matchAll(/'#[0-9A-F]{6}', '([a-z0-9-]+)'\)/gi)].map(match => match[1]);
+  assert.ok(seeded.length >= 10);
+  for (const icon of seeded) assert.ok(configured.has(icon), `ikona statusu ${icon} z nastavení nemá obdobu na hodinkách`);
+});
